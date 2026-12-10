@@ -55,6 +55,8 @@ class _EmployeeExpenseClaimsViewState
   bool _withdrawBusy = false;
   int _listGeneration = 0;
   int _detailGeneration = 0;
+  int _scopeGeneration = 0;
+  bool _draftEditorOpen = false;
   final Map<String, String> _pendingOperations = {};
 
   @override
@@ -62,6 +64,69 @@ class _EmployeeExpenseClaimsViewState
     super.initState();
     _directory = widget.directory;
   }
+
+  @override
+  void didUpdateWidget(covariant EmployeeExpenseClaimsView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final scopeChanged = oldWidget.company.id != widget.company.id ||
+        oldWidget.employee.id != widget.employee.id ||
+        oldWidget.employee.branchId != widget.employee.branchId ||
+        oldWidget.employee.version != widget.employee.version ||
+        oldWidget.employee.canReadSensitive !=
+            widget.employee.canReadSensitive ||
+        oldWidget.employee.canManage != widget.employee.canManage ||
+        oldWidget.directory != widget.directory;
+    if (!scopeChanged) return;
+
+    final generation = ++_scopeGeneration;
+    _listGeneration++;
+    _detailGeneration++;
+    _directory = (
+      claims: const [],
+      canRead: false,
+      canCreateDraft: false,
+      canReviseDraft: false,
+      canWithdrawDraft: false,
+      canSubmit: false,
+      canReview: false,
+    );
+    _detail = null;
+    _selectedClaimId = null;
+    _error = null;
+    _loadingList = true;
+    _loadingDetail = false;
+    _loadingActiveCategories = false;
+    _activeCategoriesReady = false;
+    _activeCategoriesUnavailable = false;
+    _activeExpenseCategoryIds = const {};
+    _activeExpenseCurrencyCodes = const {};
+    _withdrawBusy = false;
+    _pendingOperations.clear();
+
+    if (_draftEditorOpen) {
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        if (!mounted || generation != _scopeGeneration || !_draftEditorOpen) {
+          return;
+        }
+        final navigator = Navigator.of(context, rootNavigator: true);
+        await navigator.maybePop();
+        await Future<void>.delayed(Duration.zero);
+        if (mounted &&
+            generation == _scopeGeneration &&
+            _draftEditorOpen) {
+          await navigator.maybePop();
+        }
+      });
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && generation == _scopeGeneration) {
+        _loadList();
+      }
+    });
+  }
+
+  bool _isCurrentScope(int generation) =>
+      mounted && generation == _scopeGeneration;
 
   Future<String> _token() async {
     final token = ref.read(sessionProvider);
@@ -71,6 +136,9 @@ class _EmployeeExpenseClaimsViewState
 
   Future<void> _loadList({bool showSpinner = false}) async {
     final generation = ++_listGeneration;
+    final scopeGeneration = _scopeGeneration;
+    final companyId = widget.company.id;
+    final employee = widget.employee;
     if (showSpinner && mounted) {
       setState(() {
         _loadingList = true;
@@ -82,16 +150,24 @@ class _EmployeeExpenseClaimsViewState
           .read(hostProvider)
           .employeeExpenseClaims(
             await _token(),
-            widget.company.id,
-            widget.employee,
+            companyId,
+            employee,
           );
-      if (!mounted || generation != _listGeneration) return;
+      if (!mounted ||
+          generation != _listGeneration ||
+          !_isCurrentScope(scopeGeneration)) {
+        return;
+      }
       setState(() {
         _directory = result;
         _error = null;
       });
     } catch (error) {
-      if (!mounted || generation != _listGeneration) return;
+      if (!mounted ||
+          generation != _listGeneration ||
+          !_isCurrentScope(scopeGeneration)) {
+        return;
+      }
       setState(() {
         _directory = (
           claims: const [],
@@ -112,7 +188,9 @@ class _EmployeeExpenseClaimsViewState
         _error = _failureText(context, error, loadingList: true);
       });
     } finally {
-      if (mounted && generation == _listGeneration) {
+      if (mounted &&
+          generation == _listGeneration &&
+          _isCurrentScope(scopeGeneration)) {
         setState(() => _loadingList = false);
       }
     }
@@ -142,6 +220,9 @@ class _EmployeeExpenseClaimsViewState
 
   Future<void> _loadDetail(String claimId, {bool showSpinner = true}) async {
     final generation = ++_detailGeneration;
+    final scopeGeneration = _scopeGeneration;
+    final companyId = widget.company.id;
+    final employee = widget.employee;
     if (showSpinner && mounted) {
       setState(() {
         _selectedClaimId = claimId;
@@ -160,11 +241,15 @@ class _EmployeeExpenseClaimsViewState
           .read(hostProvider)
           .employeeExpenseClaimDetail(
             await _token(),
-            widget.company.id,
-            widget.employee,
+            companyId,
+            employee,
             claimId,
           );
-      if (!mounted || generation != _detailGeneration) return;
+      if (!mounted ||
+          generation != _detailGeneration ||
+          !_isCurrentScope(scopeGeneration)) {
+        return;
+      }
       final claimValue = detail['claim'];
       final claim = claimValue is Map
           ? Map<String, dynamic>.from(claimValue)
@@ -189,10 +274,16 @@ class _EmployeeExpenseClaimsViewState
           claimId,
           generation,
           claim,
+          companyId,
+          scopeGeneration,
         );
       }
     } catch (error) {
-      if (!mounted || generation != _detailGeneration) return;
+      if (!mounted ||
+          generation != _detailGeneration ||
+          !_isCurrentScope(scopeGeneration)) {
+        return;
+      }
       setState(() {
         _selectedClaimId = claimId;
         _detail = null;
@@ -212,6 +303,8 @@ class _EmployeeExpenseClaimsViewState
     String claimId,
     int generation,
     Map<String, dynamic> claim,
+    String companyId,
+    int scopeGeneration,
   ) async {
     try {
       if (!claim.containsKey('branch_id_at_submission')) {
@@ -225,12 +318,12 @@ class _EmployeeExpenseClaimsViewState
       final host = ref.read(hostProvider);
       final activeIds = await host.activeExpenseClaimCategoryIds(
         token,
-        widget.company.id,
+        companyId,
         branchId: rawBranch as String?,
       );
       final currencyChoices = await host.expenseClaimDraftCurrencies(
         token,
-        widget.company.id,
+        companyId,
         branchId: rawBranch as String?,
       );
       if (!currencyChoices.canReadChoices) {
@@ -238,6 +331,7 @@ class _EmployeeExpenseClaimsViewState
       }
       if (!mounted ||
           generation != _detailGeneration ||
+          !_isCurrentScope(scopeGeneration) ||
           _selectedClaimId != claimId) {
         return;
       }
@@ -251,6 +345,7 @@ class _EmployeeExpenseClaimsViewState
     } catch (_) {
       if (!mounted ||
           generation != _detailGeneration ||
+          !_isCurrentScope(scopeGeneration) ||
           _selectedClaimId != claimId) {
         return;
       }
@@ -474,6 +569,9 @@ class _EmployeeExpenseClaimsViewState
   }
 
   Future<void> _transitionClaim(String action) async {
+    final scopeGeneration = _scopeGeneration;
+    final companyId = widget.company.id;
+    final employee = widget.employee;
     final claimValue = _detail?['claim'];
     final claim = claimValue is Map ? Map<String, dynamic>.from(claimValue) : null;
     final claimId = _selectedClaimId;
@@ -493,11 +591,12 @@ class _EmployeeExpenseClaimsViewState
     try {
       final host = ref.read(hostProvider);
       final token = await _token();
+      if (!_isCurrentScope(scopeGeneration)) return;
       if (action == 'submit') {
         await host.submitEmployeeExpenseClaim(
           token,
-          widget.company.id,
-          widget.employee,
+          companyId,
+          employee,
           claimId,
           version,
           _operationId(signature),
@@ -505,17 +604,19 @@ class _EmployeeExpenseClaimsViewState
       } else {
         await host.resubmitEmployeeExpenseClaim(
           token,
-          widget.company.id,
-          widget.employee,
+          companyId,
+          employee,
           claimId,
           version,
           _operationId(signature),
         );
       }
+      if (!_isCurrentScope(scopeGeneration)) return;
       _clearOperation(signature);
       await _loadDetail(claimId);
       await _loadList();
     } catch (error) {
+      if (!_isCurrentScope(scopeGeneration)) return;
       if (error is HostError && error.reason == ApiFailure.conflict) {
         _clearOperation(signature);
         try {
@@ -533,7 +634,9 @@ class _EmployeeExpenseClaimsViewState
         ));
       }
     } finally {
-      if (mounted) setState(() => _withdrawBusy = false);
+      if (_isCurrentScope(scopeGeneration)) {
+        setState(() => _withdrawBusy = false);
+      }
     }
   }
 
@@ -567,21 +670,26 @@ class _EmployeeExpenseClaimsViewState
     required String? choiceBranchId,
     bool correcting = false,
   }) async {
+    final scopeGeneration = _scopeGeneration;
+    final companyId = widget.company.id;
+    final employee = widget.employee;
     final locale = Localizations.localeOf(context).languageCode;
     if (!_directory.canCreateDraft && !_directory.canReviseDraft) return null;
     late final List<ExpenseClaimCategoryChoice> categories;
     late final List<String> currencies;
     try {
       final token = await _token();
+      if (!_isCurrentScope(scopeGeneration)) return null;
       final host = ref.read(hostProvider);
       final categoryChoices = await host.expenseClaimDraftCategories(
         token,
-        widget.company.id,
+        companyId,
         branchId: choiceBranchId,
       );
+      if (!_isCurrentScope(scopeGeneration)) return null;
       final currencyChoices = await host.expenseClaimDraftCurrencies(
         token,
-        widget.company.id,
+        companyId,
         branchId: choiceBranchId,
       );
       if (!categoryChoices.canReadChoices || !currencyChoices.canReadChoices) {
@@ -589,9 +697,9 @@ class _EmployeeExpenseClaimsViewState
       }
       categories = categoryChoices.choices;
       currencies = currencyChoices.choices;
-      if (!mounted) return null;
+      if (!_isCurrentScope(scopeGeneration)) return null;
     } catch (error) {
-      if (!mounted) return null;
+      if (!_isCurrentScope(scopeGeneration)) return null;
       setState(() {
         _error = _choiceFailureText(context, error);
       });
@@ -620,6 +728,7 @@ class _EmployeeExpenseClaimsViewState
     if (rawDate is String) incurredOn = DateTime.tryParse(rawDate);
     String? formError;
     bool saving = false;
+    _draftEditorOpen = true;
     try {
       return await showDialog<Map<String, Object?>>(
         context: context,
@@ -664,6 +773,12 @@ class _EmployeeExpenseClaimsViewState
                                 firstDate: DateTime(1),
                                 lastDate: DateTime(9999),
                               );
+                              if (!_isCurrentScope(scopeGeneration)) {
+                                if (dialogContext.mounted) {
+                                  Navigator.pop(dialogContext);
+                                }
+                                return;
+                              }
                               if (selected != null) {
                                 setDialogState(
                                   () => incurredOn = DateTime(
@@ -935,6 +1050,10 @@ class _EmployeeExpenseClaimsViewState
                 onPressed: saving
                     ? null
                     : () async {
+                        if (!_isCurrentScope(scopeGeneration)) {
+                          Navigator.pop(dialogContext);
+                          return;
+                        }
                         final amountValue = amount.text.trim();
                         final currencyValue = currencyCode;
                         final purposeValue = purpose.text.trim();
@@ -1041,9 +1160,20 @@ class _EmployeeExpenseClaimsViewState
                         });
                         try {
                           if (correcting) {
-                            await _saveCorrection(fields);
+                            await _saveCorrection(
+                              fields,
+                              scopeGeneration: scopeGeneration,
+                              companyId: companyId,
+                              employee: employee,
+                            );
                           } else {
-                            await _saveDraft(fields, creating: creating);
+                            await _saveDraft(
+                              fields,
+                              creating: creating,
+                              scopeGeneration: scopeGeneration,
+                              companyId: companyId,
+                              employee: employee,
+                            );
                           }
                           if (dialogContext.mounted) {
                             Navigator.pop(dialogContext, fields);
@@ -1085,6 +1215,7 @@ class _EmployeeExpenseClaimsViewState
         ),
       );
     } finally {
+      _draftEditorOpen = false;
       amount.dispose();
       purpose.dispose();
       project.dispose();
@@ -1094,16 +1225,22 @@ class _EmployeeExpenseClaimsViewState
   Future<void> _saveDraft(
     Map<String, Object?> fields, {
     required bool creating,
+    required int scopeGeneration,
+    required String companyId,
+    required EmployeeRecord employee,
   }) async {
     final token = await _token();
+    if (!_isCurrentScope(scopeGeneration)) {
+      throw const HostError(ApiFailure.conflict);
+    }
     final claim = _detail?['claim'];
     final claimRow = claim is Map ? Map<String, dynamic>.from(claim) : null;
     final claimId = _selectedClaimId;
     final version = claimRow?['version'];
     final signature = jsonEncode({
       'action': creating ? 'create' : 'revise',
-      'employee_id': widget.employee.id,
-      if (creating) 'employee_version': widget.employee.version,
+      'employee_id': employee.id,
+      if (creating) 'employee_version': employee.version,
       'claim_id': creating ? null : claimId,
       'claim_version': creating ? null : version,
       'fields': fields,
@@ -1115,8 +1252,8 @@ class _EmployeeExpenseClaimsViewState
                 .read(hostProvider)
                 .createEmployeeExpenseClaimDraft(
                   token,
-                  widget.company.id,
-                  widget.employee,
+                  companyId,
+                  employee,
                   operation,
                   fields,
                 )
@@ -1124,13 +1261,16 @@ class _EmployeeExpenseClaimsViewState
                 .read(hostProvider)
                 .reviseEmployeeExpenseClaimDraft(
                   token,
-                  widget.company.id,
-                  widget.employee,
+                  companyId,
+                  employee,
                   claimId!,
                   version as int,
                   operation,
                   fields,
                 );
+      if (!_isCurrentScope(scopeGeneration)) {
+        throw const HostError(ApiFailure.conflict);
+      }
       final savedId = result['id'] as String? ?? claimId;
       if (savedId == null) throw const FormatException('Missing claim id');
       await _loadDetail(savedId);
@@ -1138,7 +1278,7 @@ class _EmployeeExpenseClaimsViewState
       _clearOperation(signature);
     } catch (error) {
       if (error is HostError && error.reason == ApiFailure.conflict && !creating) {
-        if (claimId != null) {
+        if (claimId != null && _isCurrentScope(scopeGeneration)) {
           try {
             await _loadDetail(claimId);
           } catch (_) {}
@@ -1148,15 +1288,23 @@ class _EmployeeExpenseClaimsViewState
     }
   }
 
-  Future<void> _saveCorrection(Map<String, Object?> fields) async {
+  Future<void> _saveCorrection(
+    Map<String, Object?> fields, {
+    required int scopeGeneration,
+    required String companyId,
+    required EmployeeRecord employee,
+  }) async {
     final claimValue = _detail?['claim'];
     final claim = claimValue is Map ? Map<String, dynamic>.from(claimValue) : null;
     final claimId = _selectedClaimId;
     final version = claim?['version'];
     if (claimId == null || version is! int) return;
+    if (!_isCurrentScope(scopeGeneration)) {
+      throw const HostError(ApiFailure.conflict);
+    }
     final signature = jsonEncode({
       'action': 'correction',
-      'employee_id': widget.employee.id,
+      'employee_id': employee.id,
       'claim_id': claimId,
       'claim_version': version,
       'fields': fields,
@@ -1164,20 +1312,25 @@ class _EmployeeExpenseClaimsViewState
     try {
       final response = await ref.read(hostProvider).correctEmployeeExpenseClaim(
         await _token(),
-        widget.company.id,
-        widget.employee,
+        companyId,
+        employee,
         claimId,
         version,
         _operationId(signature),
         fields,
       );
+      if (!_isCurrentScope(scopeGeneration)) {
+        throw const HostError(ApiFailure.conflict);
+      }
       final receipt = response['claim'];
       final id = receipt is Map ? receipt['id'] : null;
       _clearOperation(signature);
       await _loadDetail(id is String ? id : claimId);
       await _loadList();
     } catch (error) {
-      if (error is HostError && error.reason == ApiFailure.conflict) {
+      if (error is HostError &&
+          error.reason == ApiFailure.conflict &&
+          _isCurrentScope(scopeGeneration)) {
         _clearOperation(signature);
         try {
           await _loadDetail(claimId);
@@ -1189,6 +1342,9 @@ class _EmployeeExpenseClaimsViewState
   }
 
   Future<void> _withdraw() async {
+    final scopeGeneration = _scopeGeneration;
+    final companyId = widget.company.id;
+    final employee = widget.employee;
     final claimId = _selectedClaimId;
     final claim = _detail?['claim'];
     if (claimId == null || claim is! Map) return;
@@ -1232,7 +1388,7 @@ class _EmployeeExpenseClaimsViewState
         ],
       ),
     );
-    if (confirmed != true || !mounted) return;
+    if (confirmed != true || !_isCurrentScope(scopeGeneration)) return;
     final signature = jsonEncode({
       'action': 'withdraw',
       'employee_id': widget.employee.id,
@@ -1245,21 +1401,25 @@ class _EmployeeExpenseClaimsViewState
       _error = null;
     });
     try {
+      final token = await _token();
+      if (!_isCurrentScope(scopeGeneration)) return;
       final result = await ref
           .read(hostProvider)
           .withdrawEmployeeExpenseClaimDraft(
-            await _token(),
-            widget.company.id,
-            widget.employee,
+            token,
+            companyId,
+            employee,
             claimId,
             version,
             _operationId(signature),
           );
+      if (!_isCurrentScope(scopeGeneration)) return;
       final resultId = result['id'] as String? ?? claimId;
       await _loadDetail(resultId);
       await _loadList();
       _clearOperation(signature);
     } catch (error) {
+      if (!_isCurrentScope(scopeGeneration)) return;
       if (error is HostError && error.reason == ApiFailure.conflict) {
         try {
           await _loadDetail(claimId);
@@ -1276,7 +1436,9 @@ class _EmployeeExpenseClaimsViewState
         );
       }
     } finally {
-      if (mounted) setState(() => _withdrawBusy = false);
+      if (_isCurrentScope(scopeGeneration)) {
+        setState(() => _withdrawBusy = false);
+      }
     }
   }
 
