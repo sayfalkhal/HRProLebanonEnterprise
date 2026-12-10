@@ -109,6 +109,10 @@ class _EmployeePromotionDialogState
       _useManagedTitle = false;
       _managedTitleId = null;
       _includeSalary = false;
+      if (identityChanged) {
+        _jobTitles = [];
+        _catalogError = null;
+      }
       if (identityChanged || !widget.employee.canReadSensitive) {
         _newTitle.clear();
         _reason.clear();
@@ -211,7 +215,7 @@ class _EmployeePromotionDialogState
         });
       }
     } catch (_) {
-      if (mounted) {
+      if (mounted && generation == _historyGeneration) {
         setState(
           () => _catalogError = _promotionText(
             context,

@@ -305,6 +305,9 @@ void main() {
       expect(promotionPrivacyUpdate, contains('_saved = false'));
       expect(promotionPrivacyUpdate, contains('_useManagedTitle = false'));
       expect(promotionPrivacyUpdate, contains('_managedTitleId = null'));
+      expect(promotionPrivacyUpdate, contains('if (identityChanged)'));
+      expect(promotionPrivacyUpdate, contains('_jobTitles = []'));
+      expect(promotionPrivacyUpdate, contains('_catalogError = null'));
       expect(promotionDialog, contains('You do not have permission to view promotion history.'));
       expect(promotionDialog, contains('widget.canManage && widget.employee.canReadSensitive'));
       expect(promotionSave, contains('!_canManagePromotion'));
