@@ -680,6 +680,24 @@ void main() {
       expect(reservationUpdatePolicy, contains('WITH CHECK (hr.recruitment_request_has_access('));
     });
 
+    test('decision and close/cancel reject unsupported operations before persistence', () {
+      expect(decide, contains("if (!{'approve', 'reject'}.contains(decision))"));
+      expect(decide, contains('reason.trim().length > 2000'));
+      expect(decide, contains('A valid decision reason is required.'));
+      expect(closeOrCancel, contains("if (!{'close', 'cancel'}.contains(action))"));
+      expect(closeOrCancel, contains('A valid close or cancellation reason is required.'));
+      _expectBefore(
+        decide,
+        "if (!{'approve', 'reject'}.contains(decision))",
+        'final stage = await _currentStage(actor, company, request);',
+      );
+      _expectBefore(
+        closeOrCancel,
+        "if (!{'close', 'cancel'}.contains(action))",
+        'return operations.apply(',
+      );
+    });
+
     test('decision and close/cancel enforce expected version before writes', () {
       expect(decide, contains("if (before['version'] != version ||"));
       expect(decide, contains("before['status'] != 'pending_approval'"));

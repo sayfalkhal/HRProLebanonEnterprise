@@ -422,6 +422,15 @@ final class RecruitmentRequests {
     required bool approveHeadcountException,
     required bool approveBudgetException,
   }) async {
+    if (!{'approve', 'reject'}.contains(decision)) {
+      throw const FormatException('Invalid recruitment decision.');
+    }
+    if (reason.trim().length > 2000 ||
+        ((decision == 'reject' || approveHeadcountException ||
+                approveBudgetException) &&
+            reason.trim().isEmpty)) {
+      throw const FormatException('A valid decision reason is required.');
+    }
     final stage = await _currentStage(actor, company, request);
     final permission = stage['permission'] as String;
     final permissions = <String>{permission};
@@ -667,6 +676,12 @@ final class RecruitmentRequests {
     required String action,
     required String reason,
   }) async {
+    if (!{'close', 'cancel'}.contains(action)) {
+      throw const FormatException('Invalid recruitment request action.');
+    }
+    if (reason.trim().isEmpty || reason.trim().length > 2000) {
+      throw const FormatException('A valid close or cancellation reason is required.');
+    }
     final status = action == 'close' ? 'closed' : 'cancelled';
     final eventType = action == 'close' ? 'request_closed' : 'request_cancelled';
     return operations.apply(
