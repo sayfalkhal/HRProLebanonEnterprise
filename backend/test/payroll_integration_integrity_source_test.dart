@@ -56,6 +56,41 @@ void main() {
       expect(calculate, contains('delete_payroll_employee_calculation'));
     });
 
+    test('period dates are validated and overlapping periods are serialized', () {
+      final validation = _section(
+        payrollRuns,
+        'void validatePayrollPeriodDates({',
+        'final class PayrollRuns {',
+      );
+      final createPeriod = _section(
+        payrollRuns,
+        'Future<Map<String, dynamic>> createPeriod({',
+        'Future<List<Map<String, dynamic>>> runs({',
+      );
+
+      expect(validation, contains('DateTime.tryParse(startsOn)'));
+      expect(validation, contains('DateTime.tryParse(endsOn)'));
+      expect(validation, contains('ends.isBefore(starts)'));
+      expect(validation, contains("if (frequency == 'custom') return;"));
+      expect(validation, contains('supportsPayrollPeriod('));
+
+      expect(createPeriod, contains('validatePayrollPeriodDates('));
+      expect(createPeriod, contains('pg_advisory_xact_lock('));
+      expect(createPeriod, contains("'payroll.period:'"));
+      expect(createPeriod, contains('starts_on<=CAST(@ends AS date)'));
+      expect(createPeriod, contains('ends_on>=CAST(@starts AS date)'));
+      expect(createPeriod, contains('if (overlappingPeriods.isNotEmpty)'));
+      expect(createPeriod, contains('throw const OperationConflict();'));
+      expect(
+        createPeriod.indexOf('pg_advisory_xact_lock('),
+        lessThan(createPeriod.indexOf('final overlappingPeriods')),
+      );
+      expect(
+        createPeriod.indexOf('if (overlappingPeriods.isNotEmpty)'),
+        lessThan(createPeriod.indexOf('INSERT INTO hr.payroll_period')),
+      );
+    });
+
     test('tax and NSSF require sourced inputs and preserve ledger linkage', () {
       final tax = _section(
         payrollRuns,
@@ -84,6 +119,8 @@ void main() {
       expect(nssf, contains('NssfPayrollEligibility.splitRequired'));
       expect(nssf, contains('nssf_policy_required'));
       expect(nssf, contains('nssf_policy_source_invalid'));
+      expect(nssf, contains('if (employerRate == null)'));
+      expect(nssf, contains('nssf_employer_rate_required'));
       expect(nssf, contains('_formulaEngine.nssfEmployeeContributionMinor('));
       expect(nssf, contains("'nssf_policy'"));
       expect(nssf, contains("_addTotal(totals, currency, 'deduction'"));

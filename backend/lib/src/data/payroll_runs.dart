@@ -5,6 +5,7 @@ import 'package:crypto/crypto.dart';
 import 'package:postgres/postgres.dart';
 
 import 'attendance.dart';
+import '../application/payroll_calculator.dart' show supportsPayrollPeriod;
 import '../application/payroll_formula_engine.dart';
 import '../application/idempotent_operations.dart';
 import '../application/work_schedule_on_date.dart';
@@ -13,6 +14,26 @@ import 'schedule_timeline.dart';
 
 final class PayrollPeriodUnsupported implements Exception {
   const PayrollPeriodUnsupported();
+}
+
+void validatePayrollPeriodDates({
+  required String frequency,
+  required String startsOn,
+  required String endsOn,
+}) {
+  final starts = DateTime.tryParse(startsOn);
+  final ends = DateTime.tryParse(endsOn);
+  if (starts == null || ends == null || ends.isBefore(starts)) {
+    throw const PayrollPeriodUnsupported();
+  }
+  if (frequency == 'custom') return;
+  if (!supportsPayrollPeriod(
+    frequency: frequency,
+    startsOn: starts,
+    endsOn: ends,
+  )) {
+    throw const PayrollPeriodUnsupported();
+  }
 }
 
 final class PayrollRuns {
@@ -833,56 +854,92 @@ final class PayrollRuns {
     required String startsOn,
     required String endsOn,
     required String? salaryProrationBasis,
-  }) => operations.apply(
-    actor: actor,
-    company: company,
-    operation: operation,
-    permission: 'employee.manage',
-    canonicalInput: jsonEncode([
-      'payroll.period.create',
-      name,
-      frequency,
-      startsOn,
-      endsOn,
-      salaryProrationBasis,
-    ]),
-    mutate: (tx) async {
-      await _requireSensitive(tx, company);
-      final id = _uuidV4();
-      await tx.execute(
-        Sql.named('''
-          INSERT INTO hr.payroll_period(company_id,id,name,frequency,
-            starts_on,ends_on,salary_proration_basis,created_by)
-          VALUES(CAST(@company AS uuid),CAST(@id AS uuid),@name,@frequency,
-            CAST(@starts AS date),CAST(@ends AS date),@basis,CAST(@actor AS uuid))
-        '''),
-        parameters: {
-          'company': company,
+  }) => pool.runTx(
+    (transaction) => operations.apply(
+      actor: actor,
+      company: company,
+      operation: operation,
+      permission: 'employee.manage',
+      canonicalInput: jsonEncode([
+        'payroll.period.create',
+        name,
+        frequency,
+        startsOn,
+        endsOn,
+        salaryProrationBasis,
+      ]),
+      withinTransaction: transaction,
+      mutate: (tx) async {
+        await _requireSensitive(tx, company);
+        validatePayrollPeriodDates(
+          frequency: frequency,
+          startsOn: startsOn,
+          endsOn: endsOn,
+        );
+        await tx.execute(
+          Sql.named('''
+            SELECT pg_advisory_xact_lock(
+              hashtextextended(
+                'payroll.period:' || CAST(CAST(@company AS uuid) AS text),0))
+          '''),
+          parameters: {'company': company},
+        );
+        final overlappingPeriods = await tx.execute(
+          Sql.named('''
+            SELECT 1 FROM hr.payroll_period
+            WHERE company_id=CAST(@company AS uuid)
+              AND starts_on<=CAST(@ends AS date)
+              AND ends_on>=CAST(@starts AS date)
+            LIMIT 1
+          '''),
+          parameters: {
+            'company': company,
+            'starts': startsOn,
+            'ends': endsOn,
+          },
+        );
+        if (overlappingPeriods.isNotEmpty) {
+          throw const OperationConflict();
+        }
+        final id = _uuidV4();
+        await tx.execute(
+          Sql.named('''
+            INSERT INTO hr.payroll_period(company_id,id,name,frequency,
+              starts_on,ends_on,salary_proration_basis,created_by)
+            VALUES(CAST(@company AS uuid),CAST(@id AS uuid),@name,@frequency,
+              CAST(@starts AS date),CAST(@ends AS date),@basis,CAST(@actor AS uuid))
+          '''),
+          parameters: {
+            'company': company,
+            'id': id,
+            'name': name,
+            'frequency': frequency,
+            'starts': startsOn,
+            'ends': endsOn,
+            'basis': salaryProrationBasis,
+            'actor': actor,
+          },
+        );
+        await _audit(tx, actor, company, 'payroll.period_created', {
+          'period_id': id,
+          'frequency': frequency,
+          'starts_on': startsOn,
+          'ends_on': endsOn,
+          'salary_proration_basis': salaryProrationBasis,
+        });
+        return {
           'id': id,
           'name': name,
           'frequency': frequency,
-          'starts': startsOn,
-          'ends': endsOn,
-          'basis': salaryProrationBasis,
-          'actor': actor,
-        },
-      );
-      await _audit(tx, actor, company, 'payroll.period_created', {
-        'period_id': id,
-        'frequency': frequency,
-        'starts_on': startsOn,
-        'ends_on': endsOn,
-        'salary_proration_basis': salaryProrationBasis,
-      });
-      return {
-        'id': id,
-        'name': name,
-        'frequency': frequency,
-        'starts_on': startsOn,
-        'ends_on': endsOn,
-        'salary_proration_basis': salaryProrationBasis,
-      };
-    },
+          'starts_on': startsOn,
+          'ends_on': endsOn,
+          'salary_proration_basis': salaryProrationBasis,
+        };
+      },
+    ),
+    settings: TransactionSettings(
+      isolationLevel: IsolationLevel.readCommitted,
+    ),
   );
 
   Future<List<Map<String, dynamic>>> runs({
@@ -6638,6 +6695,19 @@ final class PayrollRuns {
       if (eligibleWages == BigInt.zero) continue;
       final rate = policy[2] as int;
       final employerRate = policy[3] as int?;
+      if (employerRate == null) {
+        await _insertIssue(
+          tx,
+          company,
+          run,
+          firstIssue + issues,
+          employee,
+          'nssf_employer_rate_required',
+          {'currency': currency, 'policy_id': policy[0]},
+        );
+        issues++;
+        continue;
+      }
       final cap = policy[4] == null ? null : int.tryParse(policy[4] as String);
       final wagesMinor = eligibleWages > BigInt.from(0x7fffffffffffffff)
           ? null
@@ -6649,8 +6719,8 @@ final class PayrollRuns {
               employeeRateBasisPoints: rate,
               wageBaseCapMinor: cap,
             );
-      final employerContribution = wagesMinor == null || employerRate == null
-          ? (wagesMinor == null ? null : 0)
+      final employerContribution = wagesMinor == null
+          ? null
           : _formulaEngine.nssfEmployeeContributionMinor(
               eligibleWagesMinor: wagesMinor,
               employeeRateBasisPoints: employerRate,
