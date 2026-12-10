@@ -32,6 +32,9 @@ void main() {
   final reconciliationMigration =
       File('../db/migrations/162_leave_carryover_reconciliation.sql')
           .readAsStringSync();
+  final policyValidationMigration =
+      File('../db/migrations/163_leave_balance_policy_validation.sql')
+          .readAsStringSync();
   final balance = section(
     engine,
     'Future<Map<String, dynamic>> balance({',
@@ -213,5 +216,42 @@ void main() {
       expect(leaves, contains("action: 'employee.leave_cancelled'"));
       expect(leaves, contains("UPDATE hr.employee_leave SET status='cancelled',version=@next"));
     });
+
+    test('database rejects non-canonical leave policies on direct writes', () {
+      expect(policyValidationMigration, contains(
+        'CREATE OR REPLACE FUNCTION hr.leave_balance_policy_has_exact_keys',
+      ));
+      expect(policyValidationMigration, contains(
+        'CREATE OR REPLACE FUNCTION hr.leave_balance_policy_is_canonical',
+      ));
+      expect(policyValidationMigration, contains("'schema_version'"));
+      expect(policyValidationMigration, contains("'rules'"));
+      expect(policyValidationMigration, contains("'rule_id'"));
+      expect(policyValidationMigration, contains('jsonb_typeof'));
+      expect(policyValidationMigration, contains('> 256'));
+      expect(policyValidationMigration, contains('jsonb_object_length(p_value) = cardinality(p_keys)'));
+      expect(policyValidationMigration, contains("p_value - p_keys = '{}'::jsonb"));
+      expect(policyValidationMigration, contains('v_rule_id = ANY(v_ids)'));
+      expect(policyValidationMigration, contains('v_number::numeric > 1000000'));
+      expect(policyValidationMigration, contains('carryover'));
+      expect(policyValidationMigration, contains("'all'"));
+      expect(policyValidationMigration, contains("'maximum_units'"));
+      expect(policyValidationMigration, contains("ARRAY['mode']"));
+      expect(policyValidationMigration, contains("'calendar_year','calendar_month','policy_year','custom_period'"));
+      expect(policyValidationMigration, contains("v_rule->>'unit' IS NULL"));
+      expect(policyValidationMigration, contains("v_rule->>'proration' IS NULL"));
+      expect(policyValidationMigration, contains("v_basis->>'holiday_treatment' IS NULL"));
+      expect(policyValidationMigration, contains("v_carryover->>'reset_anchor' IS NULL"));
+      expect(policyValidationMigration, contains('EXCEPTION WHEN others THEN'));
+      expect(policyValidationMigration, contains(
+        'company_leave_balance_policy_configuration_canonical',
+      ));
+      expect(policyValidationMigration, contains('NOT VALID'));
+      expect(policyValidationMigration, matches(RegExp(
+        r'CHECK\s*\(\s*hr\.leave_balance_policy_is_canonical\s*\(\s*configuration\s*,\s*effective_from\s*\)\s*\)',
+        caseSensitive: false,
+      )));
+    });
   });
 }
+
