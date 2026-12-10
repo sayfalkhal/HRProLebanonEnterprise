@@ -865,7 +865,9 @@ final class AttendanceRequest {
           throw const FormatException('Invalid overtime decision');
         }
         final rawMinutes = body['approved_minutes'];
-        if (rawMinutes != null && rawMinutes is! int) {
+        if ((decision == 'approved' &&
+                (rawMinutes is! int || rawMinutes < 1 || rawMinutes > 2880)) ||
+            (decision == 'rejected' && rawMinutes != null)) {
           throw const FormatException('Invalid approved overtime minutes');
         }
         final result = await attendance.decideOvertime(
