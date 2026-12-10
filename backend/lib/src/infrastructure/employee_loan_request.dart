@@ -24,7 +24,7 @@ final class EmployeeLoanRequest {
     final company = match.group(1)!.toLowerCase();
     final employee = match.group(2)!.toLowerCase();
     final loan = match.group(3)?.toLowerCase();
-    final action = match.group(4);
+    final action = match.group(4)?.toLowerCase();
     final token = bearerToken(request);
     final actor = token == null ? null : await store.sessionUser(token);
     if (actor == null) {
@@ -154,6 +154,8 @@ final class EmployeeLoanRequest {
       jsonReply(request.response, 403, {'error': 'forbidden'});
     } on OperationConflict {
       jsonReply(request.response, 409, {'error': 'employee_conflict'});
+    } on FormatException {
+      jsonReply(request.response, 400, {'error': 'invalid_loan'});
     } on ServerException catch (error) {
       switch (error.code) {
         case '23505' || 'P0409':
