@@ -265,17 +265,101 @@ final class BranchRoles {
               Sql.named('''
                 SELECT EXISTS (
                   SELECT 1 FROM unnest(CAST(@permissions AS text[])) AS changed(permission)
-                  WHERE NOT hr.can_access_branch(
-                    CAST(@company AS uuid),CAST(@branch AS uuid),changed.permission)
+                  WHERE NOT hr.can_delegate_branch(
+                    CAST(@company AS uuid),CAST(@branch AS uuid),
+                    CAST(@actor AS uuid),changed.permission)
                 )
               '''),
               parameters: {
                 'company': company,
                 'branch': branch,
+                'actor': actor,
                 'permissions': changedPermissions.toList(),
               },
             );
             if (unauthorized.single[0] == true) throw const OperationDenied();
+          }
+
+          final administratorChanged =
+              currentRoles.contains('administrator') !=
+              roles.contains('administrator');
+          await tx.execute(
+            Sql.named('''
+              SELECT pg_advisory_xact_lock(hashtextextended(
+                CAST(@company AS text) || ':role_approval_policy',0))
+            '''),
+            parameters: {'company': company},
+          );
+          final approvalRows = await tx.execute(
+            Sql.named('''
+              SELECT DISTINCT ON (permission) permission,approval_levels
+              FROM hr.role_approval_policy
+              WHERE company_id=CAST(@company AS uuid)
+                AND permission=ANY(CAST(@permissions AS text[]))
+                AND (branch_id=CAST(@branch AS uuid) OR branch_id IS NULL)
+              ORDER BY permission,(branch_id IS NOT NULL) DESC
+            '''),
+            parameters: {
+              'company': company,
+              'branch': branch,
+              'permissions': changedPermissions.toList(),
+            },
+          );
+          if (administratorChanged || approvalRows.isNotEmpty) {
+            var approvalLevels = administratorChanged ? 2 : 0;
+            for (final row in approvalRows) {
+              final levels = row[1] as int;
+              if (levels > approvalLevels) approvalLevels = levels;
+            }
+            final requestRows = await tx.execute(
+              Sql.named('''
+                INSERT INTO hr.role_change_request(
+                  company_id,branch_id,member_id,requested_by,requested_roles,
+                  expected_version,approval_levels,current_level,status,operation_id)
+                VALUES(CAST(@company AS uuid),CAST(@branch AS uuid),
+                  CAST(@member AS uuid),CAST(@actor AS uuid),CAST(@roles AS text[]),
+                  @expected,@levels,1,'pending_approval',CAST(@operation AS uuid))
+                RETURNING id::text,approval_levels,current_level,version
+              '''),
+              parameters: {
+                'company': company,
+                'branch': branch,
+                'member': member,
+                'actor': actor,
+                'roles': roles,
+                'expected': currentVersion,
+                'levels': approvalLevels,
+                'operation': operation,
+              },
+            );
+            final request = requestRows.single;
+            await tx.execute(
+              Sql.named('''
+                INSERT INTO hr.audit_event(company_id,user_id,action,resource_id,details)
+                VALUES(CAST(@company AS uuid),CAST(@actor AS uuid),
+                  'branch.member.roles_change_requested',CAST(@member AS uuid),
+                  CAST(@details AS jsonb))
+              '''),
+              parameters: {
+                'company': company,
+                'actor': actor,
+                'member': member,
+                'details': jsonEncode({
+                  'branch_id': branch,
+                  'request_id': request[0],
+                  'previous_roles': currentRoles,
+                  'requested_roles': roles,
+                  'approval_levels': request[1],
+                }),
+              },
+            );
+            return {
+              'status': 'pending_approval',
+              'request_id': request[0],
+              'approval_levels': request[1],
+              'current_level': request[2],
+              'version': request[3],
+            };
           }
 
           final nextVersion = currentVersion + 1;
