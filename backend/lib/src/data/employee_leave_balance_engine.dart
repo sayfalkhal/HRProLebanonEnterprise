@@ -1742,14 +1742,24 @@ final class EmployeeLeaveBalanceEngine {
     );
     final result = <_PolicyVersion>[];
     for (final row in rows) {
-      final decoded = row[3] is Map
-          ? Map<String, dynamic>.from(row[3] as Map)
-          : jsonDecode(row[3] as String) as Map<String, dynamic>;
+      late final Map<String, dynamic> decoded;
       late final List<LeaveBalanceRule> rules;
       try {
+        final raw = row[3] is String ? jsonDecode(row[3] as String) : row[3];
+        if (raw is! Map || raw.keys.any((key) => key is! String)) {
+          throw const LeaveBalanceConfiguration();
+        }
+        decoded = Map<String, dynamic>.from(raw);
         rules = LeaveBalanceRule.parse(decoded);
         LeaveBalanceRule.validateEffectiveBoundary(row[2] as String, rules);
       } on FormatException {
+        throw const LeaveBalanceUnresolved();
+      } on TypeError {
+        // A legacy or malformed row that cannot be decoded into the policy
+        // contract is unresolved; do not let a cast error bypass the
+        // fail-closed balance and reconciliation paths.
+        throw const LeaveBalanceUnresolved();
+      } on ArgumentError {
         throw const LeaveBalanceUnresolved();
       }
       result.add(_PolicyVersion(
@@ -3551,3 +3561,4 @@ final class _HistoryContext {
     return found;
   }
 }
+
