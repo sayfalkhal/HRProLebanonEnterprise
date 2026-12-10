@@ -30,7 +30,11 @@ final class LeaveConsumptionLedger {
   ///
   /// The caller supplies an exact positive decimal quantity and its unit; this
   /// method does not derive legal or policy quantities from dates. A unique
-  /// database constraint and operation receipt prevent duplicate deductions.
+  /// database constraint and operation receipt prevent duplicate consumption
+  /// records. This method does not debit the leave balance or allocate balance
+  /// lots. A caller must include this call in the same transaction as the
+  /// matching balance reduction and lot allocations; a standalone call only
+  /// records consumption and is not a balance deduction.
   Future<Map<String, dynamic>> recordConsumption({
     required String actor,
     required String company,
@@ -421,3 +425,4 @@ final class LeaveConsumptionLedger {
     }
   }
 }
+
