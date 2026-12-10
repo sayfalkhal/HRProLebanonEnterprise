@@ -260,7 +260,15 @@ class _CompanyAccessPageState extends ConsumerState<CompanyAccessPage> {
         roles: _roles,
       ),
     );
-    if (roles == null || !mounted) return;
+    if (roles == null || !mounted || !_canManage) return;
+    final currentMember = _members.where(
+      (row) => row.userId == member.userId,
+    );
+    if (currentMember.isEmpty ||
+        currentMember.first.disabled ||
+        currentMember.first.roleVersion != member.roleVersion) {
+      return;
+    }
     final sortedRoles = [...roles]..sort();
     final currentRoles = [...member.roles]..sort();
     if (_sameRoles(sortedRoles, currentRoles)) return;
@@ -300,10 +308,12 @@ class _CompanyAccessPageState extends ConsumerState<CompanyAccessPage> {
       if (mounted) {
         final stale =
             error is HostError && error.reason == ApiFailure.conflict;
+        final forbidden =
+            error is HostError && error.reason == ApiFailure.forbidden;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(_saveError(error))),
         );
-        if (stale) await _load();
+        if (stale || forbidden) await _load();
       }
     } finally {
       if (mounted) setState(() => _saving.remove(member.userId));
@@ -326,7 +336,21 @@ class _CompanyAccessPageState extends ConsumerState<CompanyAccessPage> {
         roles: _branchRoles,
       ),
     );
-    if (roles == null || !mounted || _selectedBranchId != branchId) return;
+    if (roles == null ||
+        !mounted ||
+        !_canManage ||
+        !_branchCanManage ||
+        _selectedBranchId != branchId) {
+      return;
+    }
+    final currentMember = _branchAssignments.where(
+      (row) => row.userId == member.userId,
+    );
+    if (currentMember.isEmpty ||
+        currentMember.first.disabled ||
+        currentMember.first.version != member.version) {
+      return;
+    }
     final sortedRoles = [...roles]..sort();
     final currentRoles = [...member.roles]..sort();
     if (_sameRoles(sortedRoles, currentRoles)) return;
@@ -381,7 +405,9 @@ class _CompanyAccessPageState extends ConsumerState<CompanyAccessPage> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(_branchSaveError(error))),
         );
-        if (error is HostError && error.reason == ApiFailure.conflict) {
+        if (error is HostError &&
+            (error.reason == ApiFailure.conflict ||
+                error.reason == ApiFailure.forbidden)) {
           await _loadBranchAssignments(token, branchId);
         }
       }
