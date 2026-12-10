@@ -972,4 +972,198 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets('effective date validation is localized and blocks bad input', (
+    tester,
+  ) async {
+    final client = MockClient((request) async => _json({'changes': []}, 200));
+    addTearDown(client.close);
+    await tester.binding.setSurfaceSize(const Size(1080, 980));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    Future<void> open(Locale locale) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            sessionProvider.overrideWith(_SignedIn.new),
+            hostProvider.overrideWithValue(
+              HostClient(
+                Uri.parse('https://server200:8788'),
+                client,
+                allowLoopbackHttp: false,
+              ),
+            ),
+          ],
+          child: MaterialApp(
+            locale: locale,
+            supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            home: const Scaffold(
+              body: EmployeeWorkScheduleDialog(
+                company: company,
+                employee: employee,
+                canManage: true,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey('work-schedule-name')),
+        'Synthetic schedule',
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('work-schedule-effective-date')),
+        '2026-02-30',
+      );
+      await tester.tap(
+        find.text(
+          switch (locale.languageCode) {
+            'ar' => 'مراجعة التغيير',
+            'fr' => 'Vérifier',
+            _ => 'Review change',
+          },
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    await open(const Locale('en'));
+    expect(
+      find.text('Enter a valid date in YYYY-MM-DD format.'),
+      findsOneWidget,
+    );
+    expect(find.text('Confirm schedule change'), findsNothing);
+
+    await open(const Locale('fr'));
+    expect(
+      find.text('Saisissez une date valide au format AAAA-MM-JJ.'),
+      findsOneWidget,
+    );
+    expect(find.text('Confirmer'), findsNothing);
+
+    await open(const Locale('ar'));
+    expect(
+      find.text('أدخل تاريخاً صحيحاً بصيغة YYYY-MM-DD.'),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('split schedule rejects overlapping and missing periods', (
+    tester,
+  ) async {
+    final client = MockClient((request) async => _json({'changes': []}, 200));
+    addTearDown(client.close);
+    await tester.binding.setSurfaceSize(const Size(1080, 980));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sessionProvider.overrideWith(_SignedIn.new),
+          hostProvider.overrideWithValue(
+            HostClient(
+              Uri.parse('https://server200:8788'),
+              client,
+              allowLoopbackHttp: false,
+            ),
+          ),
+        ],
+        child: const MaterialApp(
+          locale: Locale('en'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: Scaffold(
+            body: EmployeeWorkScheduleDialog(
+              company: company,
+              employee: employee,
+              canManage: true,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Review change'));
+    await tester.pumpAndSettle();
+    expect(find.text('Enter a schedule name up to 120 characters.'), findsOneWidget);
+
+    await tester.enterText(
+      find.byKey(const ValueKey('work-schedule-name')),
+      'Synthetic split',
+    );
+    await tester.tap(find.byKey(const ValueKey('work-schedule-type')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Split').last);
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('work-schedule-segment-start-1')),
+      '11:30',
+    );
+    await tester.tap(find.text('Review change'));
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('For an overnight shift, enable the next-day option.'),
+      findsOneWidget,
+    );
+    expect(find.text('Confirm schedule change'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('one-day work history without recurring weekdays renders', (
+    tester,
+  ) async {
+    final client = MockClient(
+      (request) async => _json({
+        'changes': [
+          {
+            'id': '20000000-0000-4000-a000-000000000030',
+            'effective_from': '2028-01-15',
+            'override_kind': 'work',
+            'name': 'Synthetic one-day work',
+            'type': 'fixed',
+            'start_time': '09:00',
+            'end_time': '12:00',
+            'ends_next_day': false,
+          },
+        ],
+      }, 200),
+    );
+    addTearDown(client.close);
+    await tester.binding.setSurfaceSize(const Size(900, 760));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sessionProvider.overrideWith(_SignedIn.new),
+          hostProvider.overrideWithValue(
+            HostClient(
+              Uri.parse('https://server200:8788'),
+              client,
+              allowLoopbackHttp: false,
+            ),
+          ),
+        ],
+        child: const MaterialApp(
+          locale: Locale('en'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: Scaffold(
+            body: EmployeeWorkScheduleDialog(
+              company: company,
+              employee: employee,
+              canManage: false,
+              oneDay: true,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Synthetic one-day work'), findsOneWidget);
+    expect(find.textContaining('09:00 – 12:00'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }
+
