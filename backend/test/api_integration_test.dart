@@ -11427,6 +11427,25 @@ void main() {
               .single['reason'],
           'Synthetic approved payroll correction request',
         );
+        final loansBeforeCorrectedSourceSettlement = await call(
+          'GET',
+          '$companyPath/employees/$payrollEmployeeId/loans',
+          token: token,
+        );
+        final advanceBeforeCorrectedSourceSettlement =
+            (loansBeforeCorrectedSourceSettlement.body['loans'] as List)
+                .singleWhere((loan) => loan['id'] == payrollAdvanceId);
+        final loanBeforeCorrectedSourceSettlement =
+            (loansBeforeCorrectedSourceSettlement.body['loans'] as List)
+                .singleWhere((loan) => loan['id'] == payrollLoanId);
+        expect(
+          advanceBeforeCorrectedSourceSettlement['details']['balance'],
+          '100.00',
+        );
+        expect(
+          loanBeforeCorrectedSourceSettlement['details']['balance'],
+          '75.00',
+        );
         final settlementRun = await call(
           'POST',
           '/v1/companies/$firstId/payroll/periods/$payrollPeriodId/runs',
@@ -11577,6 +11596,34 @@ void main() {
             (expected - first).toString(),
           );
         }
+        final partialLoanList = await call(
+          'GET',
+          '$companyPath/employees/$payrollEmployeeId/loans',
+          token: token,
+        );
+        expect(partialLoanList.status, 200);
+        final partialAdvance =
+            (partialLoanList.body['loans'] as List).singleWhere(
+              (loan) => loan['id'] == payrollAdvanceId,
+            );
+        final partialLoan =
+            (partialLoanList.body['loans'] as List).singleWhere(
+              (loan) => loan['id'] == payrollLoanId,
+            );
+        expect(partialAdvance['details']['balance'], '100.00');
+        expect(partialLoan['details']['balance'], '75.00');
+        final loanHistoryBeforeSettlement = <String, List<dynamic>>{};
+        for (final loanId in [payrollAdvanceId, payrollLoanId]) {
+          final loanHistory = await call(
+            'GET',
+            '$companyPath/employees/$payrollEmployeeId/loans/$loanId/history',
+            token: token,
+          );
+          expect(loanHistory.status, 200);
+          loanHistoryBeforeSettlement[loanId] = List<dynamic>.from(
+            loanHistory.body['history'] as List,
+          );
+        }
         final secondPaymentBody = {
           'payments': [
             for (final entry in settlementTotals.entries)
@@ -11593,8 +11640,115 @@ void main() {
               },
           ],
         };
+        final loanPayloadBeforeSettlement = await owner.execute(
+          Sql.named('''
+            SELECT payload_ciphertext FROM hr.employee_loan
+            WHERE company_id=CAST(@company AS uuid)
+              AND employee_id=CAST(@employee AS uuid)
+              AND id=CAST(@loan AS uuid)
+          '''),
+          parameters: {
+            'company': firstId,
+            'employee': payrollEmployeeId,
+            'loan': payrollLoanId,
+          },
+        );
+        final tamperedLoan = await cipher.decrypt(
+          loanPayloadBeforeSettlement.single[0] as List<int>,
+          company: firstId!,
+          employee: payrollEmployeeId,
+        );
+        tamperedLoan['balance_minor'] = '7499';
+        (tamperedLoan['installments'] as List).single['remaining_minor'] =
+            '7499';
+        await owner.execute(
+          Sql.named('''
+            UPDATE hr.employee_loan SET payload_ciphertext=@payload
+            WHERE company_id=CAST(@company AS uuid)
+              AND employee_id=CAST(@employee AS uuid)
+              AND id=CAST(@loan AS uuid)
+          '''),
+          parameters: {
+            'company': firstId,
+            'employee': payrollEmployeeId,
+            'loan': payrollLoanId,
+            'payload': await cipher.encrypt(
+              tamperedLoan,
+              company: firstId!,
+              employee: payrollEmployeeId,
+            ),
+          },
+        );
+        final rejectedMismatchedDebtSettlement = await call(
+          'POST',
+          '/v1/companies/$firstId/payroll/periods/$payrollPeriodId/runs/$settlementRunId/payment',
+          token: token,
+          body: secondPaymentBody,
+          headers: {'x-operation-id': '46900000-0000-4000-a000-000000000163'},
+        );
+        expect(
+          rejectedMismatchedDebtSettlement.status,
+          409,
+          reason: 'A changed loan schedule must abort the final settlement.',
+        );
+        final rolledBackSettlement = await call(
+          'GET',
+          '/v1/companies/$firstId/payroll/periods/$payrollPeriodId/runs/$settlementRunId',
+          token: token,
+        );
+        expect(rolledBackSettlement.body['details']['run']['status'], 'locked');
+        expect(
+          rolledBackSettlement.body['details']['payments'],
+          hasLength(settlementTotals.length),
+        );
+        expect(
+          rolledBackSettlement.body['details']['transitions'],
+          hasLength(5),
+        );
+        final loansAfterRejectedSettlement = await call(
+          'GET',
+          '$companyPath/employees/$payrollEmployeeId/loans',
+          token: token,
+        );
+        final advanceAfterRejectedSettlement =
+            (loansAfterRejectedSettlement.body['loans'] as List).singleWhere(
+              (loan) => loan['id'] == payrollAdvanceId,
+            );
+        expect(advanceAfterRejectedSettlement['details']['balance'], '100.00');
+        for (final loanId in [payrollAdvanceId, payrollLoanId]) {
+          final loanHistory = await call(
+            'GET',
+            '$companyPath/employees/$payrollEmployeeId/loans/$loanId/history',
+            token: token,
+          );
+          final history = loanHistory.body['history'] as List;
+          expect(
+            history,
+            hasLength(loanHistoryBeforeSettlement[loanId]!.length),
+          );
+          expect(
+            history.any(
+              (event) => event['details']['payroll_run_id'] == settlementRunId,
+            ),
+            isFalse,
+          );
+        }
+        await owner.execute(
+          Sql.named('''
+            UPDATE hr.employee_loan SET payload_ciphertext=@payload
+            WHERE company_id=CAST(@company AS uuid)
+              AND employee_id=CAST(@employee AS uuid)
+              AND id=CAST(@loan AS uuid)
+          '''),
+          parameters: {
+            'company': firstId,
+            'employee': payrollEmployeeId,
+            'loan': payrollLoanId,
+            'payload': loanPayloadBeforeSettlement.single[0],
+          },
+        );
         final secondPaymentHeaders = {
-          'x-operation-id': '46900000-0000-4000-a000-000000000158',
+          'x-operation-id': '46900000-0000-4000-a000-000000000163',
         };
         final secondPayment = await call(
           'POST',
@@ -11606,14 +11760,6 @@ void main() {
         expect(secondPayment.status, 200, reason: '${secondPayment.body}');
         expect(secondPayment.body['payment']['status'], 'paid');
         expect(secondPayment.body['payment']['voucher_no'], 2);
-        final replayedSecondPayment = await call(
-          'POST',
-          '/v1/companies/$firstId/payroll/periods/$payrollPeriodId/runs/$settlementRunId/payment',
-          token: token,
-          body: secondPaymentBody,
-          headers: secondPaymentHeaders,
-        );
-        expect(replayedSecondPayment.body, secondPayment.body);
         final paidDetails = await call(
           'GET',
           '/v1/companies/$firstId/payroll/periods/$payrollPeriodId/runs/$settlementRunId',
@@ -11649,14 +11795,135 @@ void main() {
               .toSet(),
           {'Synthetic first installment', 'Synthetic second installment'},
         );
+        final settledLoanList = await call(
+          'GET',
+          '$companyPath/employees/$payrollEmployeeId/loans',
+          token: token,
+        );
+        final settledAdvance =
+            (settledLoanList.body['loans'] as List).singleWhere(
+              (loan) => loan['id'] == payrollAdvanceId,
+            );
+        final settledLoan =
+            (settledLoanList.body['loans'] as List).singleWhere(
+              (loan) => loan['id'] == payrollLoanId,
+            );
+        for (final loan in [settledAdvance, settledLoan]) {
+          expect(loan['status'], 'paid');
+          expect(loan['version'], 2);
+          expect(loan['details']['balance'], '0.00');
+          expect(loan['details']['payments'].last['method'], 'payroll_deduction');
+          expect(
+            loan['details']['payments'].last['reference'],
+            'Payroll run $settlementRunId',
+          );
+        }
+        final loanHistoryAfterSettlement = <String, List<dynamic>>{};
+        for (final loanId in [payrollAdvanceId, payrollLoanId]) {
+          final loanHistory = await call(
+            'GET',
+            '$companyPath/employees/$payrollEmployeeId/loans/$loanId/history',
+            token: token,
+          );
+          expect(loanHistory.status, 200);
+          final history = loanHistory.body['history'] as List;
+          expect(
+            history,
+            hasLength(loanHistoryBeforeSettlement[loanId]!.length + 1),
+          );
+          expect(history.first['action'], 'paid');
+          expect(
+            history.first['details']['payroll_run_id'],
+            settlementRunId,
+          );
+          loanHistoryAfterSettlement[loanId] = List<dynamic>.from(history);
+        }
+        final debtSettlementAudits = await owner.execute(
+          Sql.named('''
+            SELECT count(*) FROM hr.audit_event
+            WHERE company_id=CAST(@company AS uuid)
+              AND action='employee.loan_payment_recorded'
+              AND details->>'payroll_run_id'=@run
+          '''),
+          parameters: {'company': firstId, 'run': settlementRunId},
+        );
+        expect(debtSettlementAudits.single[0], 2);
+        final replayedSecondPayment = await call(
+          'POST',
+          '/v1/companies/$firstId/payroll/periods/$payrollPeriodId/runs/$settlementRunId/payment',
+          token: token,
+          body: secondPaymentBody,
+          headers: secondPaymentHeaders,
+        );
+        expect(replayedSecondPayment.status, 200);
+        expect(replayedSecondPayment.body, secondPayment.body);
+        final loansAfterPaymentReplay = await call(
+          'GET',
+          '$companyPath/employees/$payrollEmployeeId/loans',
+          token: token,
+        );
+        for (final loanId in [payrollAdvanceId, payrollLoanId]) {
+          final loan =
+              (loansAfterPaymentReplay.body['loans'] as List).singleWhere(
+                (loan) => loan['id'] == loanId,
+              );
+          expect(loan['status'], 'paid');
+          expect(loan['version'], 2);
+          expect(loan['details']['balance'], '0.00');
+          expect(
+            loan['details']['payments']
+                .where((payment) => payment['method'] == 'payroll_deduction')
+                .length,
+            1,
+          );
+          final historyReplay = await call(
+            'GET',
+            '$companyPath/employees/$payrollEmployeeId/loans/$loanId/history',
+            token: token,
+          );
+          expect(
+            historyReplay.body['history'],
+            equals(loanHistoryAfterSettlement[loanId]),
+          );
+        }
+        final debtSettlementAuditsAfterReplay = await owner.execute(
+          Sql.named('''
+            SELECT count(*) FROM hr.audit_event
+            WHERE company_id=CAST(@company AS uuid)
+              AND action='employee.loan_payment_recorded'
+              AND details->>'payroll_run_id'=@run
+          '''),
+          parameters: {'company': firstId, 'run': settlementRunId},
+        );
+        expect(
+          debtSettlementAuditsAfterReplay.single[0],
+          debtSettlementAudits.single[0],
+        );
         final duplicatePayment = await call(
           'POST',
           '/v1/companies/$firstId/payroll/periods/$payrollPeriodId/runs/$settlementRunId/payment',
           token: token,
           body: secondPaymentBody,
-          headers: {'x-operation-id': '46900000-0000-4000-a000-000000000159'},
+          headers: {'x-operation-id': '46900000-0000-4000-a000-000000000165'},
         );
         expect(duplicatePayment.status, 409);
+        final loansAfterDuplicatePayment = await call(
+          'GET',
+          '$companyPath/employees/$payrollEmployeeId/loans',
+          token: token,
+        );
+        for (final loanId in [payrollAdvanceId, payrollLoanId]) {
+          final loan =
+              (loansAfterDuplicatePayment.body['loans'] as List).singleWhere(
+                (loan) => loan['id'] == loanId,
+              );
+          expect(
+            loan['details']['payments']
+                .where((payment) => payment['method'] == 'payroll_deduction')
+                .length,
+            1,
+          );
+        }
         final exportHeaders = {
           'x-operation-id': '46900000-0000-4000-a000-000000000160',
         };

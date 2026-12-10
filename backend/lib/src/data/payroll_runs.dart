@@ -5,7 +5,7 @@ import 'package:crypto/crypto.dart';
 import 'package:postgres/postgres.dart';
 
 import 'attendance.dart';
-import '../application/payroll_calculator.dart';
+import '../application/payroll_formula_engine.dart';
 import '../application/idempotent_operations.dart';
 import '../application/work_schedule_on_date.dart';
 import '../security/field_cipher.dart';
@@ -23,6 +23,7 @@ final class PayrollRuns {
   final FieldCipher cipher;
   final Attendance attendance;
   final IdempotentOperations operations;
+  static const PayrollFormulaEngine _formulaEngine = PayrollFormulaEngine();
 
   Future<List<Map<String, dynamic>>> nssfDeductionPolicies({
     required String actor,
@@ -1831,10 +1832,13 @@ final class PayrollRuns {
         await _requireSensitive(tx, company);
         final runRows = await tx.execute(
           Sql.named('''
-            SELECT status FROM hr.payroll_run
-            WHERE company_id=CAST(@company AS uuid)
-              AND period_id=CAST(@period AS uuid) AND id=CAST(@run AS uuid)
-            FOR UPDATE
+            SELECT r.status,p.starts_on::text,p.ends_on::text
+            FROM hr.payroll_run r
+            JOIN hr.payroll_period p
+              ON p.company_id=r.company_id AND p.id=r.period_id
+            WHERE r.company_id=CAST(@company AS uuid)
+              AND r.period_id=CAST(@period AS uuid) AND r.id=CAST(@run AS uuid)
+            FOR UPDATE OF r
           '''),
           parameters: {'company': company, 'period': period, 'run': run},
         );
@@ -1981,6 +1985,26 @@ final class PayrollRuns {
         );
         int? transitionNo;
         if (fullySettled) {
+          final settlementDateRows = await tx.execute(
+            Sql.named('''
+              SELECT max(paid_on)::text
+              FROM hr.payroll_run_payment
+              WHERE company_id=CAST(@company AS uuid)
+                AND run_id=CAST(@run AS uuid)
+            '''),
+            parameters: {'company': company, 'run': run},
+          );
+          final settlementDate = settlementDateRows.single[0];
+          if (settlementDate is! String) throw const OperationConflict();
+          await _settleRunLoanDeductions(
+            tx,
+            actor: actor,
+            company: company,
+            run: run,
+            starts: DateTime.parse(runRows.single[1] as String),
+            ends: DateTime.parse(runRows.single[2] as String),
+            paidOn: settlementDate,
+          );
           transitionNo = await _insertTransition(
             tx,
             company: company,
@@ -2023,6 +2047,265 @@ final class PayrollRuns {
         };
       },
     );
+  }
+
+  Future<void> _settleRunLoanDeductions(
+    Session tx, {
+    required String actor,
+    required String company,
+    required String run,
+    required DateTime starts,
+    required DateTime ends,
+    required String paidOn,
+  }) async {
+    final lineRows = await tx.execute(
+      Sql.named('''
+        SELECT employee_id::text,source_id::text,source_kind,code,kind,
+          currency,amount_minor::text
+        FROM hr.payroll_run_line
+        WHERE company_id=CAST(@company AS uuid)
+          AND run_id=CAST(@run AS uuid)
+          AND (source_kind IN ('advance','loan')
+            OR code IN ('salary_advance_repayment','loan_installment'))
+        ORDER BY source_id,employee_id,line_no
+      '''),
+      parameters: {'company': company, 'run': run},
+    );
+    if (lineRows.isEmpty) return;
+
+    final deductions = <({
+      String employee,
+      String loan,
+      String loanType,
+      String currency,
+      BigInt amount,
+    })>[];
+    final seenLoans = <String>{};
+    for (final row in lineRows) {
+      final employee = row[0];
+      final loan = row[1];
+      final sourceKind = row[2];
+      final code = row[3];
+      final kind = row[4];
+      final currency = row[5];
+      final amount = BigInt.tryParse(row[6] as String? ?? '');
+      final loanType = switch (sourceKind) {
+        'advance' when code == 'salary_advance_repayment' => 'advance',
+        'loan' when code == 'loan_installment' => 'loan',
+        _ => null,
+      };
+      if (employee is! String ||
+          loan is! String ||
+          loanType == null ||
+          kind != 'deduction' ||
+          currency is! String ||
+          !RegExp(r'^[A-Z]{3}$').hasMatch(currency) ||
+          amount == null ||
+          amount <= BigInt.zero ||
+          amount > BigInt.from(0x7fffffffffffffff) ||
+          !seenLoans.add(loan)) {
+        throw const OperationConflict();
+      }
+      deductions.add((
+        employee: employee,
+        loan: loan,
+        loanType: loanType,
+        currency: currency,
+        amount: amount,
+      ));
+    }
+
+    final loanIds = deductions.map((deduction) => deduction.loan).toList()
+      ..sort();
+    final loanRows = await tx.execute(
+      Sql.named('''
+        SELECT id::text,employee_id::text,loan_type,currency,status,version,
+          payload_ciphertext
+        FROM hr.employee_loan
+        WHERE company_id=CAST(@company AS uuid)
+          AND id=ANY(CAST(@loans AS uuid[]))
+        ORDER BY id
+        FOR UPDATE
+      '''),
+      parameters: {'company': company, 'loans': loanIds},
+    );
+    if (loanRows.length != deductions.length) {
+      throw const OperationConflict();
+    }
+    final loansById = {for (final row in loanRows) row[0] as String: row};
+    final startDate = _dateText(starts);
+    final endDate = _dateText(ends);
+
+    for (final deduction in deductions) {
+      final loanRow = loansById[deduction.loan];
+      if (loanRow == null ||
+          loanRow[1] != deduction.employee ||
+          loanRow[2] != deduction.loanType ||
+          loanRow[3] != deduction.currency ||
+          loanRow[4] != 'approved' ||
+          loanRow[5] is! int ||
+          (loanRow[5] as int) < 1) {
+        throw const OperationConflict();
+      }
+      final version = loanRow[5] as int;
+      final current = await cipher.decrypt(
+        loanRow[6] as List<int>,
+        company: company,
+        employee: deduction.employee,
+      );
+      final rawBalance = current['balance_minor'];
+      final rawPrincipal = current['principal_minor'];
+      final rawInstallments = current['installments'];
+      final rawPayments = current['payments'];
+      final minorPattern = RegExp(r'^\d{1,19}$');
+      if (rawBalance is! String ||
+          !minorPattern.hasMatch(rawBalance) ||
+          rawPrincipal is! String ||
+          !minorPattern.hasMatch(rawPrincipal) ||
+          rawInstallments is! List ||
+          rawInstallments.isEmpty ||
+          rawPayments is! List) {
+        throw const OperationConflict();
+      }
+      final balance = BigInt.parse(rawBalance);
+      final principal = BigInt.parse(rawPrincipal);
+      final maxMinor = BigInt.from(0x7fffffffffffffff);
+      if (balance <= BigInt.zero ||
+          balance > principal ||
+          principal > maxMinor) {
+        throw const OperationConflict();
+      }
+      final paymentHistory = <Map<String, dynamic>>[];
+      for (final payment in rawPayments) {
+        if (payment is! Map) throw const OperationConflict();
+        final normalizedPayment = Map<String, dynamic>.from(payment);
+        if (normalizedPayment['payroll_run_id'] == run) {
+          throw const OperationConflict();
+        }
+        paymentHistory.add(normalizedPayment);
+      }
+
+      final installments = <Map<String, dynamic>>[];
+      var remainingBalance = BigInt.zero;
+      var scheduledPrincipal = BigInt.zero;
+      var dueBalance = BigInt.zero;
+      DateTime? previousDueDate;
+      for (final rawInstallment in rawInstallments) {
+        if (rawInstallment is! Map) throw const OperationConflict();
+        final installment = Map<String, dynamic>.from(rawInstallment);
+        final rawDueOn = installment['due_on'];
+        final rawAmount = installment['amount_minor'];
+        final rawRemaining = installment['remaining_minor'];
+        if (rawDueOn is! String ||
+            !RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(rawDueOn) ||
+            rawAmount is! String ||
+            !minorPattern.hasMatch(rawAmount) ||
+            rawRemaining is! String ||
+            !minorPattern.hasMatch(rawRemaining)) {
+          throw const OperationConflict();
+        }
+        final dueOn = DateTime.tryParse(rawDueOn);
+        final installmentAmount = BigInt.parse(rawAmount);
+        final installmentRemaining = BigInt.parse(rawRemaining);
+        if (dueOn == null ||
+            _dateText(dueOn) != rawDueOn ||
+            installmentAmount <= BigInt.zero ||
+            installmentAmount > maxMinor ||
+            installmentRemaining > maxMinor ||
+            installmentRemaining > installmentAmount ||
+            (previousDueDate != null && !dueOn.isAfter(previousDueDate))) {
+          throw const OperationConflict();
+        }
+        previousDueDate = dueOn;
+        scheduledPrincipal += installmentAmount;
+        remainingBalance += installmentRemaining;
+        final dueText = _dateText(dueOn);
+        if (dueText.compareTo(startDate) >= 0 &&
+            dueText.compareTo(endDate) <= 0) {
+          dueBalance += installmentRemaining;
+          installment['remaining_minor'] = '0';
+        }
+        installments.add(installment);
+      }
+      if (scheduledPrincipal != principal ||
+          remainingBalance != balance ||
+          dueBalance != deduction.amount) {
+        throw const OperationConflict();
+      }
+
+      final updatedBalance = balance - deduction.amount;
+      if (updatedBalance.isNegative) throw const OperationConflict();
+      final payment = <String, dynamic>{
+        'amount_minor': deduction.amount.toString(),
+        'paid_on': paidOn,
+        'method': 'payroll_deduction',
+        'reference': 'Payroll run $run',
+        'payroll_run_id': run,
+      };
+      current['balance_minor'] = updatedBalance.toString();
+      current['installments'] = installments;
+      current['payments'] = [...paymentHistory, payment];
+
+      final nextVersion = version + 1;
+      final nextStatus = updatedBalance == BigInt.zero ? 'paid' : 'approved';
+      final encrypted = await cipher.encrypt(
+        current,
+        company: company,
+        employee: deduction.employee,
+      );
+      final updatedRows = await tx.execute(
+        Sql.named('''
+          UPDATE hr.employee_loan SET payload_ciphertext=@payload,
+            status=@status,version=@next
+          WHERE company_id=CAST(@company AS uuid)
+            AND employee_id=CAST(@employee AS uuid)
+            AND id=CAST(@loan AS uuid) AND version=@version
+            AND status='approved'
+          RETURNING id
+        '''),
+        parameters: {
+          'payload': encrypted,
+          'status': nextStatus,
+          'next': nextVersion,
+          'company': company,
+          'employee': deduction.employee,
+          'loan': deduction.loan,
+          'version': version,
+        },
+      );
+      if (updatedRows.length != 1) throw const OperationConflict();
+
+      final historyDetails = await cipher.encrypt(
+        payment,
+        company: company,
+        employee: deduction.employee,
+      );
+      await tx.execute(
+        Sql.named('''
+          INSERT INTO hr.employee_loan_history(company_id,employee_id,loan_id,
+            user_id,action,version,payload_ciphertext)
+          VALUES(CAST(@company AS uuid),CAST(@employee AS uuid),
+            CAST(@loan AS uuid),CAST(@actor AS uuid),@action,@version,@payload)
+        '''),
+        parameters: {
+          'company': company,
+          'employee': deduction.employee,
+          'loan': deduction.loan,
+          'actor': actor,
+          'action': nextStatus == 'paid' ? 'paid' : 'payment_recorded',
+          'version': nextVersion,
+          'payload': historyDetails,
+        },
+      );
+      await _audit(tx, actor, company, 'employee.loan_payment_recorded', {
+        'employee_id': deduction.employee,
+        'loan_id': deduction.loan,
+        'payroll_run_id': run,
+        'amount_minor': deduction.amount.toString(),
+        'balance_minor': updatedBalance.toString(),
+        'version': nextVersion,
+      });
+    }
   }
 
   Future<Map<String, dynamic>> exportAccounting({
@@ -5725,7 +6008,7 @@ final class PayrollRuns {
         );
         return (lines: 0, issues: 1);
       }
-      final converted = payrollTaxCurrencyToLbpMinor(
+      final converted = _formulaEngine.currencyToLbpMinor(
         amountMinor: entry.value.toInt(),
         lbpPerCurrencyUnitNumerator: numerator,
         lbpPerCurrencyUnitDenominator: denominator,
@@ -5982,7 +6265,7 @@ final class PayrollRuns {
       );
       return (lines: 0, issues: 1);
     }
-    final result = lebanonPayrollTaxWithholding(
+    final result = _formulaEngine.lebanonTaxWithholding(
       taxableIncomeToDateMinor: (priorIncome + currentIncome).toInt(),
       priorWithheldTaxMinor: priorWithheld.toInt(),
       taxDaysToDate: taxDaysToDate,
@@ -6185,7 +6468,7 @@ final class PayrollRuns {
       );
       return (lines: 0, issues: 1);
     }
-    final eligibility = nssfPayrollEligibility(
+    final eligibility = _formulaEngine.nssfEligibility(
       hasRegistrationNumber: nssfNumber.trim().isNotEmpty,
       registrationDate: registrationDate,
       stoppedDate: stoppedDate,
@@ -6361,14 +6644,14 @@ final class PayrollRuns {
           : eligibleWages.toInt();
       final contribution = wagesMinor == null
           ? null
-          : nssfEmployeeContributionMinor(
+          : _formulaEngine.nssfEmployeeContributionMinor(
               eligibleWagesMinor: wagesMinor,
               employeeRateBasisPoints: rate,
               wageBaseCapMinor: cap,
             );
       final employerContribution = wagesMinor == null || employerRate == null
           ? (wagesMinor == null ? null : 0)
-          : nssfEmployeeContributionMinor(
+          : _formulaEngine.nssfEmployeeContributionMinor(
               eligibleWagesMinor: wagesMinor,
               employeeRateBasisPoints: employerRate,
               wageBaseCapMinor: cap,

@@ -639,7 +639,7 @@ void main() {
       ),
     ];
 
-    test('applies the official progressive bands at full-year thresholds', () {
+    test('applies synthetic progressive bands at full-year thresholds', () {
       final result = lebanonPayrollTaxWithholding(
         taxableIncomeToDateMinor: 2000000000,
         priorWithheldTaxMinor: 0,
@@ -730,7 +730,29 @@ void main() {
       expect(result?.taxDueToDateMinor, 12000000);
     });
 
-    test('uses the reviewed piecework rate without deductions', () {
+    test('allows daily work days equal to tax days and rejects an excess', () {
+      LebanonPayrollTaxWithholding? calculate(int workDays) =>
+          lebanonPayrollTaxWithholding(
+            taxableIncomeToDateMinor: 500000000,
+            priorWithheldTaxMinor: 0,
+            taxDaysToDate: 30,
+            primaryEmployer: true,
+            annualPersonalDeductionMinor: 0,
+            annualSpouseDeductionMinor: 0,
+            dependentSpouse: false,
+            annualChildDeductionMinor: 0,
+            eligibleDependentChildren: 0,
+            dailyWorkDaysToDate: workDays,
+            dailyDeductionPerWorkedDayMinor: 2500000,
+            method: LebanonPayrollTaxMethod.dailyPaidHourly,
+            brackets: brackets,
+          );
+
+      expect(calculate(30), isNotNull);
+      expect(calculate(31), isNull);
+    });
+
+    test('uses a synthetic piecework rate without deductions', () {
       final result = lebanonPayrollTaxWithholding(
         taxableIncomeToDateMinor: 100000000,
         priorWithheldTaxMinor: 0,
@@ -876,6 +898,26 @@ void main() {
     expect(summary.totalsByCurrency['USD']!.deductionsMinor, 2510);
     expect(summary.totalsByCurrency['USD']!.netMinor, 147515);
     expect(summary.totalsByCurrency['LBP']!.netMinor, 100000000);
+  });
+
+  test('rejects per-currency totals that exceed signed 64-bit storage', () {
+    expect(
+      () => calculatePayroll([
+        PayrollLine(
+          code: 'salary',
+          kind: PayrollLineKind.earning,
+          currency: 'USD',
+          amountMinor: 0x7fffffffffffffff,
+        ),
+        PayrollLine(
+          code: 'commission',
+          kind: PayrollLineKind.earning,
+          currency: 'USD',
+          amountMinor: 1,
+        ),
+      ]),
+      throwsRangeError,
+    );
   });
 
   test('rejects invalid currency, amount, or incomplete source linkage', () {

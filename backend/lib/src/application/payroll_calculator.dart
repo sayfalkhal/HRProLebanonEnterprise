@@ -146,6 +146,8 @@ LebanonPayrollTaxWithholding? lebanonPayrollTaxWithholding({
       eligibleDependentChildren > 5 ||
       dailyWorkDaysToDate < 0 ||
       dailyWorkDaysToDate > 360 ||
+      (method == LebanonPayrollTaxMethod.dailyPaidHourly &&
+          dailyWorkDaysToDate > taxDaysToDate) ||
       dailyDeductionPerWorkedDayMinor < 0 ||
       (pieceworkRateBasisPoints != null &&
           (pieceworkRateBasisPoints < 0 || pieceworkRateBasisPoints > 10000)) ||
@@ -634,22 +636,30 @@ final class PayrollRunSummary {
 /// policy has determined its amount and currency. The calculator will not
 /// silently combine USD and LBP or invent an exchange rate.
 PayrollRunSummary calculatePayroll(List<PayrollLine> lines) {
-  final earnings = <String, int>{};
-  final deductions = <String, int>{};
+  final earnings = <String, BigInt>{};
+  final deductions = <String, BigInt>{};
   for (final line in lines) {
     final totals = line.kind == PayrollLineKind.earning ? earnings : deductions;
     totals.update(
       line.currency,
-      (current) => current + line.amountMinor,
-      ifAbsent: () => line.amountMinor,
+      (current) => current + BigInt.from(line.amountMinor),
+      ifAbsent: () => BigInt.from(line.amountMinor),
     );
   }
   final currencies = {...earnings.keys, ...deductions.keys}.toList()..sort();
+  const maxInt = 0x7fffffffffffffff;
+  for (final currency in currencies) {
+    final earning = earnings[currency] ?? BigInt.zero;
+    final deduction = deductions[currency] ?? BigInt.zero;
+    if (earning > BigInt.from(maxInt) || deduction > BigInt.from(maxInt)) {
+      throw RangeError('Payroll currency total exceeds the supported amount');
+    }
+  }
   return PayrollRunSummary({
     for (final currency in currencies)
       currency: PayrollCurrencyTotals(
-        earningsMinor: earnings[currency] ?? 0,
-        deductionsMinor: deductions[currency] ?? 0,
+        earningsMinor: earnings[currency]?.toInt() ?? 0,
+        deductionsMinor: deductions[currency]?.toInt() ?? 0,
       ),
   });
 }
