@@ -6,14 +6,17 @@ import 'package:postgres/postgres.dart';
 import '../application/idempotent_operations.dart';
 import '../application/device_network.dart';
 import '../data/attendance.dart';
+import '../data/attendance_device_sync_store.dart';
 import '../data/store.dart';
 import 'directory_input.dart';
 
 final class AttendanceRequest {
-  AttendanceRequest(this.store, this.attendance);
+  AttendanceRequest(this.store, this.attendance)
+    : deviceSyncStore = AttendanceDeviceSyncStore(store.pool);
 
   final Store store;
   final Attendance attendance;
+  final AttendanceDeviceSyncStore deviceSyncStore;
   static final _route = RegExp(
     '^/v1/companies/($directoryUuid)/attendance(?:/(.*))?\$',
     caseSensitive: false,
@@ -411,6 +414,89 @@ final class AttendanceRequest {
           branch: branch,
         );
         jsonReply(request.response, 201, {'device': device});
+        return true;
+      }
+      if (segments.length == 3 &&
+          segments[0] == 'devices' &&
+          segments[2] == 'sync-settings' &&
+          request.method == 'GET') {
+        final settings = await deviceSyncStore.readSettings(
+          actor: actor,
+          company: company,
+          device: _uuid(segments[1]),
+        );
+        jsonReply(request.response, 200, {'settings': settings.toJson()});
+        return true;
+      }
+      if (segments.length == 3 &&
+          segments[0] == 'devices' &&
+          segments[2] == 'sync-settings' &&
+          request.method == 'POST') {
+        final body = await _body(request);
+        final automaticSync = body['automatic_sync'];
+        final intervalMinutes = body['interval_minutes'];
+        final rawRetryDelays =
+            body['retry_delays_seconds'] ?? const <Object?>[];
+        if (automaticSync is! bool ||
+            intervalMinutes is! int ||
+            intervalMinutes < 1 ||
+            intervalMinutes > 1440 ||
+            rawRetryDelays is! List ||
+            rawRetryDelays.length > 4) {
+          throw const FormatException('Invalid device sync settings');
+        }
+        final retryDelaysSeconds = <int>[];
+        for (final delay in rawRetryDelays) {
+          if (delay is! int || delay < 0 || delay > 604800) {
+            throw const FormatException('Invalid device sync settings');
+          }
+          retryDelaysSeconds.add(delay);
+        }
+        final settings = await deviceSyncStore.updateSettings(
+          actor: actor,
+          company: company,
+          device: _uuid(segments[1]),
+          operationId: operationId(request),
+          automaticSync: automaticSync,
+          intervalMinutes: intervalMinutes,
+          retryDelaysSeconds: retryDelaysSeconds,
+        );
+        jsonReply(request.response, 200, {'settings': settings.toJson()});
+        return true;
+      }
+      if (segments.length == 3 &&
+          segments[0] == 'devices' &&
+          segments[2] == 'sync-runs' &&
+          request.method == 'GET') {
+        final device = _uuid(segments[1]);
+        final limit = _integer(
+          request.uri.queryParameters['limit'],
+          'limit',
+          fallback: 100,
+          maximum: 100,
+        );
+        final runs = await deviceSyncStore.listRuns(
+          actor: actor,
+          company: company,
+          device: device,
+          limit: limit,
+        );
+        final summaries = <Map<String, dynamic>>[];
+        for (final run in runs) {
+          final attempts = await deviceSyncStore.listAttemptResults(
+            actor: actor,
+            company: company,
+            device: device,
+            runId: run.id,
+          );
+          summaries.add({
+            ...run.toJson(),
+            'attempts': attempts
+                .map((attempt) => attempt.toJson())
+                .toList(growable: false),
+          });
+        }
+        jsonReply(request.response, 200, {'runs': summaries});
         return true;
       }
       if (segments.length == 3 &&

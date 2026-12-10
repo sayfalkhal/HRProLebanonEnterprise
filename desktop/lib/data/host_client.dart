@@ -1884,6 +1884,77 @@ class HostClient {
         .toList();
   }
 
+  Future<Map<String, dynamic>> attendanceDeviceSyncSettings(
+    String token,
+    String company,
+    String deviceId,
+  ) async {
+    final body = await _request(
+      'GET',
+      '/v1/companies/$company/attendance/devices/$deviceId/sync-settings',
+      token: token,
+    );
+    return Map<String, dynamic>.from(body['settings'] as Map);
+  }
+
+  Future<List<Map<String, dynamic>>> attendanceDeviceSyncRuns(
+    String token,
+    String company,
+    String deviceId, {
+    int limit = 100,
+  }) async {
+    if (limit < 1 || limit > 100) {
+      throw ArgumentError.value(limit, 'limit', 'Must be between 1 and 100.');
+    }
+    final body = await _request(
+      'GET',
+      '/v1/companies/$company/attendance/devices/$deviceId/sync-runs',
+      token: token,
+      queryParameters: {'limit': '$limit'},
+    );
+    return (body['runs'] as List)
+        .map((row) => Map<String, dynamic>.from(row as Map))
+        .toList();
+  }
+
+  Future<Map<String, dynamic>> updateAttendanceDeviceSyncSettings(
+    String token,
+    String company,
+    String deviceId,
+    String operation, {
+    required bool automaticSync,
+    required int intervalMinutes,
+    required List<int> retryDelaysSeconds,
+  }) async {
+    if (intervalMinutes < 1 || intervalMinutes > 1440) {
+      throw ArgumentError.value(
+        intervalMinutes,
+        'intervalMinutes',
+        'Must be between 1 and 1440.',
+      );
+    }
+    if (retryDelaysSeconds.length > 4 ||
+        retryDelaysSeconds.any((delay) => delay < 0 || delay > 604800)) {
+      throw ArgumentError.value(
+        retryDelaysSeconds,
+        'retryDelaysSeconds',
+        'Use at most four delays between 0 and 604800 seconds.',
+      );
+    }
+    final body = await _request(
+      'POST',
+      '/v1/companies/$company/attendance/devices/$deviceId/sync-settings',
+      token: token,
+      headers: {'x-operation-id': operation},
+      body: {
+        'automatic_sync': automaticSync,
+        'interval_minutes': intervalMinutes,
+        'retry_delays_seconds': retryDelaysSeconds,
+      },
+    );
+    return Map<String, dynamic>.from(body['settings'] as Map);
+  }
+
   Future<Map<String, dynamic>> mapAttendanceDeviceEmployee(
     String token,
     String company,

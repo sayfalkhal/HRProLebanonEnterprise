@@ -7,6 +7,7 @@ import '../data/branch_record.dart';
 import '../data/attendance_import.dart';
 import '../data/host_client.dart';
 import '../l10n/generated/app_localizations.dart';
+import 'attendance_device_management.dart';
 import 'overtime_decimal.dart';
 
 String _attendanceText(BuildContext context, String ar, String en, String fr) =>
@@ -38,6 +39,20 @@ class _CalendarImportSource {
 
   final List<int> bytes;
   final String name;
+}
+
+class _PendingAttendanceDeviceSyncSettings {
+  const _PendingAttendanceDeviceSyncSettings({
+    required this.operationId,
+    required this.automaticSync,
+    required this.intervalMinutes,
+    required this.retryDelaysSeconds,
+  });
+
+  final String operationId;
+  final bool automaticSync;
+  final int intervalMinutes;
+  final List<int> retryDelaysSeconds;
 }
 
 class AttendancePage extends ConsumerStatefulWidget {
@@ -81,6 +96,8 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
   List<Map<String, dynamic>> _nightWindows = [];
   final Map<String, List<Map<String, dynamic>>> _deviceMappings = {};
   final Map<String, List<Map<String, dynamic>>> _deviceLogs = {};
+  final Map<String, _PendingAttendanceDeviceSyncSettings>
+  _pendingDeviceSyncSettings = {};
   String? _loadingMappingsFor;
   String? _loadingDeviceLogsFor;
   List<Map<String, dynamic>> _unmapped = [];
@@ -1719,6 +1736,183 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
     }
   }
 
+  Future<void> _openAttendanceDeviceMonitor() async {
+    final devices = _devices.where(_deviceCanRead).toList();
+    if (devices.isEmpty) return;
+    final syncSettings = <String, Map<String, dynamic>>{};
+    final syncRuns = <String, List<Map<String, dynamic>>>{};
+    final token = ref.read(sessionProvider);
+    for (final device in devices) {
+      final deviceId = device['id'] as String?;
+      if (deviceId == null) continue;
+      if (!_deviceLogs.containsKey(deviceId)) await _loadDeviceLogs(deviceId);
+      if (token != null) {
+        try {
+          syncSettings[deviceId] = await ref
+              .read(hostProvider)
+              .attendanceDeviceSyncSettings(
+                token,
+                widget.company.id,
+                deviceId,
+              );
+        } catch (_) {
+          // Keep the existing attendance-device snapshot if sync settings
+          // are unavailable; it still contains the saved automatic-sync flag.
+        }
+        try {
+          syncRuns[deviceId] = await ref
+              .read(hostProvider)
+              .attendanceDeviceSyncRuns(
+                token,
+                widget.company.id,
+                deviceId,
+              );
+        } catch (_) {
+          // Run history is supplemental; keep the existing device/log summary.
+        }
+      }
+    }
+    if (!mounted) return;
+
+    final records = devices.map((device) {
+      final deviceId = device['id'] as String? ?? '';
+      final savedSettings = syncSettings[deviceId];
+      final branch = _branches
+          .where((value) => value.id == device['branch_id'])
+          .firstOrNull;
+      final rawLogs = _deviceLogs[deviceId] ?? const <Map<String, dynamic>>[];
+      return AttendanceDeviceRecord(
+        id: deviceId,
+        name: device['name'] as String? ?? '',
+        manufacturer: [device['manufacturer'], device['model']]
+            .whereType<String>()
+            .where((part) => part.isNotEmpty)
+            .join(' '),
+        connectionStatus: device['connection_status'] as String? ?? 'unknown',
+        branchName: branch?.code,
+        lastConnectionTestAt: _deviceDateTime(
+          device['last_connection_test_at'],
+        ),
+        lastSyncAt: _deviceDateTime(device['last_sync_at']),
+        automaticSync: savedSettings == null
+            ? device['automatic_sync'] == true
+            : savedSettings['automatic_sync'] == true,
+        syncIntervalMinutes:
+            syncSettings[deviceId]?['interval_minutes'] is int
+            ? syncSettings[deviceId]!['interval_minutes'] as int
+            : null,
+        retryDelaysSeconds: _deviceIntList(
+          syncSettings[deviceId]?['retry_delays_seconds'],
+        ),
+        syncExecutionEnabled:
+            savedSettings?['execution_enabled'] == true,
+        syncSettingsLoaded: savedSettings != null,
+        canManage: _deviceCanManage(device),
+        logs: [
+          for (final log in rawLogs)
+            AttendanceDeviceLogEntry(
+              operation: log['operation'] as String? ?? 'unknown',
+              outcome: log['outcome'] as String? ?? 'unknown',
+              errorCode: log['error_code'] as String?,
+              createdAt: _deviceDateTime(log['created_at']),
+            ),
+        ],
+        syncRuns: [
+          for (final run in syncRuns[deviceId] ?? const [])
+            AttendanceDeviceSyncRunEntry(
+              status: run['status'] as String? ?? 'unknown',
+              scheduledAt: _deviceDateTime(run['scheduled_at']),
+              attemptCount: _deviceNonNegativeInt(run['attempt_count']),
+              attempts: [
+                if (run['attempts'] is List)
+                  for (final attempt in (run['attempts'] as List)
+                      .whereType<Map>())
+                    AttendanceDeviceSyncAttemptEntry(
+                      attemptNumber: _deviceNonNegativeInt(
+                        attempt['attempt_number'],
+                      ),
+                      outcome: attempt['outcome'] as String? ?? 'unknown',
+                      errorCode: attempt['error_code'] as String?,
+                      recordsSeen: _deviceNonNegativeInt(
+                        attempt['records_seen'],
+                      ),
+                      recordsImported: _deviceNonNegativeInt(
+                        attempt['records_imported'],
+                      ),
+                      recordsDuplicates: _deviceNonNegativeInt(
+                        attempt['records_duplicates'],
+                      ),
+                      recordsUnmapped: _deviceNonNegativeInt(
+                        attempt['records_unmapped'],
+                      ),
+                      createdAt: _deviceDateTime(attempt['created_at']),
+                    ),
+              ],
+            ),
+        ],
+      );
+    }).toList(growable: false);
+
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => AttendanceDeviceManagement(
+          devices: records,
+          // The route only receives devices the current user's scoped read
+          // permissions allow them to see.
+          canReadSensitive: true,
+          canManage: false,
+          onSaveScheduleSettings: (
+            device,
+            automaticSync,
+            intervalMinutes,
+            retryDelaysSeconds,
+          ) async {
+            final sessionToken = ref.read(sessionProvider);
+            if (sessionToken == null) throw StateError('Session expired.');
+            var pending = _pendingDeviceSyncSettings[device.id];
+            if (pending == null ||
+                pending.automaticSync != automaticSync ||
+                pending.intervalMinutes != intervalMinutes ||
+                pending.retryDelaysSeconds.join(',') !=
+                    retryDelaysSeconds.join(',')) {
+              pending = _PendingAttendanceDeviceSyncSettings(
+                operationId: newOperationId(),
+                automaticSync: automaticSync,
+                intervalMinutes: intervalMinutes,
+                retryDelaysSeconds: List<int>.unmodifiable(retryDelaysSeconds),
+              );
+              _pendingDeviceSyncSettings[device.id] = pending;
+            }
+            final saved = await ref
+                .read(hostProvider)
+                .updateAttendanceDeviceSyncSettings(
+                  sessionToken,
+                  widget.company.id,
+                  device.id,
+                  pending.operationId,
+                  automaticSync: automaticSync,
+                  intervalMinutes: intervalMinutes,
+                  retryDelaysSeconds: retryDelaysSeconds,
+                );
+            _pendingDeviceSyncSettings.remove(device.id);
+            await _load();
+            return saved;
+          },
+        ),
+      ),
+    );
+  }
+
+  DateTime? _deviceDateTime(Object? value) =>
+      value is String ? DateTime.tryParse(value)?.toLocal() : null;
+
+  List<int> _deviceIntList(Object? value) => value is List
+      ? value.whereType<int>().toList(growable: false)
+      : const [];
+
+  int _deviceNonNegativeInt(Object? value) =>
+      value is int && value >= 0 ? value : 0;
+
   Future<void> _mapDeviceEmployee(String deviceId) async {
     final device = _devices.where((item) => item['id'] == deviceId).firstOrNull;
     final employees = _employees.where((employee) {
@@ -2838,11 +3032,31 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
           Text(
             _attendanceText(
               context,
-              'إعداد الاتصال لا يتصل بالجهاز. اختبار TCP يبدأ فقط عند ضغطك، ويفحص المنفذ داخل LAN من دون تسجيل دخول أو تحقق بروتوكول المصنّع. المزامنة الآلية معطلة؛ الاستيراد اليدوي متاح.',
-              'Saving communication settings does not contact a device. A TCP probe runs only when you click it and checks LAN port reachability without login or vendor-protocol validation. Automatic sync stays disabled; manual import is available.',
-              'L’enregistrement ne contacte pas l’appareil. Le test TCP démarre uniquement sur clic et vérifie le port LAN, sans authentification ni validation du protocole. La synchro automatique reste désactivée ; l’import manuel est disponible.',
+              'إعداد الاتصال لا يتصل بالجهاز. اختبار TCP يبدأ فقط عند ضغطك، ويفحص المنفذ داخل LAN من دون تسجيل دخول أو تحقق بروتوكول المصنّع. حفظ إعدادات الجدولة يخزنها فقط؛ التنفيذ الآلي معطل، والاستيراد اليدوي متاح.',
+              'Saving communication settings does not contact a device. A TCP probe runs only when you click it and checks LAN port reachability without login or vendor-protocol validation. Saving schedule settings stores configuration only; scheduled execution is disabled, and manual import is available.',
+              'L’enregistrement des paramètres de connexion ne contacte pas l’appareil. Le test TCP démarre uniquement sur clic et vérifie le port LAN, sans authentification ni validation du protocole. Les paramètres de planification sont stockés uniquement ; l’exécution reste désactivée et l’import manuel est disponible.',
             ),
           ),
+          if (_devices.any(_deviceCanRead))
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: OutlinedButton.icon(
+                  key: const ValueKey('attendance-device-monitor'),
+                  onPressed: _openAttendanceDeviceMonitor,
+                  icon: const Icon(Icons.monitor_heart_outlined),
+                  label: Text(
+                    _attendanceText(
+                      context,
+                      'ملخص مراقبة الأجهزة',
+                      'Device monitoring summary',
+                      'Résumé de suivi des appareils',
+                    ),
+                  ),
+                ),
+              ),
+            ),
           if (_devices.isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 16),
