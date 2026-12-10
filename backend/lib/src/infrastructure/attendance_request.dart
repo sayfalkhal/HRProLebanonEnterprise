@@ -705,6 +705,27 @@ final class AttendanceRequest {
         if (rawMinutes != null && rawMinutes is! int) {
           throw const FormatException('Invalid approved overtime minutes');
         }
+        if (decision == 'rejected' && rawMinutes != null) {
+          throw const FormatException(
+            'Rejected overtime cannot have approved minutes',
+          );
+        }
+        final rawSettlementMethod = body['settlement_method'];
+        if (decision == 'rejected' && body.containsKey('settlement_method')) {
+          throw const FormatException(
+            'Rejected overtime cannot have a settlement method',
+          );
+        }
+        final settlementMethod = decision == 'approved'
+            ? body.containsKey('settlement_method')
+                ? rawSettlementMethod
+                : 'cash'
+            : null;
+        if (decision == 'approved' &&
+            (settlementMethod is! String ||
+                !{'cash', 'compensatory_leave'}.contains(settlementMethod))) {
+          throw const FormatException('Invalid overtime settlement method');
+        }
         final result = await attendance.decideOvertime(
           actor: actor,
           company: company,
@@ -712,6 +733,7 @@ final class AttendanceRequest {
           operation: operationId(request),
           decision: decision,
           approvedMinutes: rawMinutes as int?,
+          settlementMethod: settlementMethod as String?,
           reason: _text(body['reason'], 1000, required: true),
         );
         jsonReply(request.response, 200, {'overtime': result});
@@ -1070,3 +1092,4 @@ final class AttendanceRequest {
     return decoded;
   }
 }
+

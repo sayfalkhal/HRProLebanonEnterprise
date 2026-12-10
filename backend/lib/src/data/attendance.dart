@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:postgres/postgres.dart';
 
 import '../application/attendance_calculator.dart';
+import '../application/compensatory_leave_policy.dart';
 import '../application/device_network.dart';
 import '../application/idempotent_operations.dart';
 import '../application/overtime_policy.dart';
@@ -1888,7 +1889,8 @@ final class Attendance {
       final overtimeRows = await transaction.execute(
         Sql.named('''
           SELECT r.id::text,r.work_date::text,r.potential_minutes,
-            r.requested_minutes,r.reason_ciphertext,d.decision,d.approved_minutes
+            r.requested_minutes,r.reason_ciphertext,d.decision,d.approved_minutes,
+            d.reason_ciphertext
           FROM hr.attendance_overtime_request r
           LEFT JOIN hr.attendance_overtime_decision d
             ON d.company_id=r.company_id AND d.request_id=r.id
@@ -1909,6 +1911,7 @@ final class Attendance {
         overtimeByDate.putIfAbsent(row[1] as String, () => []).add(row);
       }
       final approvedOvertime = <Map<String, dynamic>>[];
+      final compensatoryLeaveEntitlements = <Map<String, dynamic>>[];
       final nightShiftAllowanceRecords = <Map<String, dynamic>>[];
       var unresolvedOvertimeMinutes = 0;
       var invalidOvertimeSnapshot = false;
@@ -1946,6 +1949,39 @@ final class Attendance {
             continue;
           }
           approvedForDay += approvedMinutes;
+          final decisionReason = request[7] == null
+              ? <String, dynamic>{}
+              : await cipher.decrypt(
+                  request[7] as List<int>,
+                  company: company,
+                  employee: 'attendance-overtime-decision:$requestId',
+                );
+          final settlementMethod = decisionReason['settlement_method'];
+          if (settlementMethod == 'compensatoryLeave' ||
+              settlementMethod == 'compensatory_leave') {
+            final compensatoryLeaveMinutes =
+                decisionReason['compensatory_leave_minutes'];
+            if (compensatoryLeaveMinutes is! int ||
+                compensatoryLeaveMinutes != approvedMinutes) {
+              invalidOvertimeSnapshot = true;
+              continue;
+            }
+            compensatoryLeaveEntitlements.add({
+              'request_id': requestId,
+              'work_date': date,
+              'minutes': approvedMinutes,
+              'compensatory_leave_minutes': approvedMinutes,
+              'settlement_method': 'compensatory_leave',
+            });
+            continue;
+          }
+          if ((settlementMethod != null &&
+                  settlementMethod != 'financial' &&
+                  settlementMethod != 'cash') ||
+              decisionReason['compensatory_leave_minutes'] != null) {
+            invalidOvertimeSnapshot = true;
+            continue;
+          }
           final reason = await cipher.decrypt(
             request[4] as List<int>,
             company: company,
@@ -1992,6 +2028,8 @@ final class Attendance {
         ..['daily_full_work_days'] = dailyFullWorkDays
         ..['daily_partial_work_days'] = dailyPartialWorkDays
         ..['approved_overtime'] = approvedOvertime
+        ..['compensatory_leave_entitlements'] =
+            compensatoryLeaveEntitlements
         ..['overtime_unresolved_minutes'] = unresolvedOvertimeMinutes
         ..['overtime_snapshot_invalid'] = invalidOvertimeSnapshot
         ..['night_shift_allowance_records'] = nightShiftAllowanceRecords
@@ -2828,6 +2866,27 @@ final class Attendance {
       final factor = overtimeFactorBasisPoints(reason['overtime_factor']);
       final requestedMinutes = row[5] as int;
       final approvedMinutes = row[10] as int?;
+      final storedSettlementMethod = decisionReason?['settlement_method'];
+      final storedLeaveMinutes = decisionReason?['compensatory_leave_minutes'];
+      final isCompensatoryLeave =
+          (storedSettlementMethod == 'compensatoryLeave' ||
+              storedSettlementMethod == 'compensatory_leave') &&
+          approvedMinutes != null &&
+          approvedMinutes > 0 &&
+          storedLeaveMinutes is int &&
+          storedLeaveMinutes == approvedMinutes;
+      final isFinancialSettlement =
+          (storedSettlementMethod == null ||
+              storedSettlementMethod == 'financial' ||
+              storedSettlementMethod == 'cash') &&
+          storedLeaveMinutes == null;
+      final settlementMethod = decision == 'approved'
+          ? isCompensatoryLeave
+                ? 'compensatory_leave'
+                : isFinancialSettlement
+                ? 'cash'
+                : null
+          : null;
       result.add({
         'id': id,
         'employee_id': row[1],
@@ -2846,10 +2905,16 @@ final class Attendance {
         'created_at': row[8],
         'status': decision ?? 'pending',
         'approved_minutes': approvedMinutes,
-        'weighted_approved_minutes': approvedMinutes == null
+        'weighted_approved_minutes': approvedMinutes == null ||
+                !isFinancialSettlement
             ? null
             : overtimeDecimal(approvedMinutes * factor),
         'decision_reason': decisionReason?['reason'],
+        'settlement_method': settlementMethod,
+        'compensatory_leave_minutes':
+            decision == 'approved' && isCompensatoryLeave
+            ? approvedMinutes
+            : null,
         'decided_by': row[12],
         'decided_at': row[13],
         'can_decide':
@@ -2992,6 +3057,7 @@ final class Attendance {
     required String decision,
     required int? approvedMinutes,
     required String reason,
+    String? settlementMethod,
   }) => operations.apply(
     actor: actor,
     company: company,
@@ -3005,10 +3071,26 @@ final class Attendance {
       request,
       decision,
       approvedMinutes,
+      settlementMethod ?? 'cash',
       cipher.fingerprint(reason),
     ]),
     mutate: (tx) async {
       await lockAttendanceCompany(tx, company);
+      if (decision != 'approved' && decision != 'rejected') {
+        throw const FormatException('Invalid overtime decision.');
+      }
+      final normalizedSettlementMethod = settlementMethod ?? 'cash';
+      if (decision == 'approved' &&
+          !{'cash', 'compensatory_leave'}.contains(
+            normalizedSettlementMethod,
+          )) {
+        throw const FormatException('Invalid overtime settlement method.');
+      }
+      if (decision == 'rejected' && settlementMethod != null) {
+        throw const FormatException(
+          'Rejected overtime cannot have a settlement method.',
+        );
+      }
       final requests = await tx.execute(
         Sql.named('''
           SELECT employee_id::text,work_date::text,requested_minutes,
@@ -3045,6 +3127,7 @@ final class Attendance {
         localStart.single[0] as DateTime,
       );
       String? weightedApprovedMinutes;
+      CompensatoryLeaveSettlement? settlement;
       if (decision == 'approved') {
         final report = await _report(
           tx,
@@ -3068,6 +3151,14 @@ final class Attendance {
             approvedMinutes > currentPotential) {
           throw const OperationConflict();
         }
+        settlement = const CompensatoryLeavePolicy().settle(
+          requestId: request,
+          isApproved: true,
+          approvedOvertimeMinutes: approvedMinutes,
+          choice: normalizedSettlementMethod == 'compensatory_leave'
+              ? OvertimeSettlementChoice.compensatoryLeave
+              : OvertimeSettlementChoice.financial,
+        );
         final requestDetails = await cipher.decrypt(
           requests.single[4] as List<int>,
           company: company,
@@ -3076,13 +3167,22 @@ final class Attendance {
         final factor = overtimeFactorBasisPoints(
           requestDetails['overtime_factor'],
         );
-        weightedApprovedMinutes = overtimeDecimal(approvedMinutes * factor);
+        if (!settlement.isCompensatoryLeave) {
+          weightedApprovedMinutes = overtimeDecimal(approvedMinutes * factor);
+        }
       } else if (approvedMinutes != null) {
         throw const FormatException('Rejected overtime cannot have minutes.');
       }
       final id = _uuidV4();
       final encryptedReason = await cipher.encrypt(
-        {'reason': reason.trim()},
+        {
+          'reason': reason.trim(),
+          if (decision == 'approved')
+            'settlement_method': settlement!.choice.apiValue,
+          if (decision == 'approved' && settlement!.isCompensatoryLeave)
+            'compensatory_leave_minutes':
+                settlement!.compensatoryLeaveMinutes,
+        },
         company: company,
         employee: 'attendance-overtime-decision:$request',
       );
@@ -3117,6 +3217,11 @@ final class Attendance {
         'status': decision,
         'approved_minutes': approvedMinutes,
         'weighted_approved_minutes': weightedApprovedMinutes,
+        if (decision == 'approved')
+          'settlement_method': normalizedSettlementMethod,
+        if (decision == 'approved' &&
+            normalizedSettlementMethod == 'compensatory_leave')
+          'compensatory_leave_minutes': approvedMinutes,
       };
     },
   );
@@ -4848,3 +4953,4 @@ final class Attendance {
         '${value.substring(20)}';
   }
 }
+
