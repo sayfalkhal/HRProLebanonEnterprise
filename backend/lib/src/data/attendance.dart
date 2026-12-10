@@ -1890,7 +1890,7 @@ final class Attendance {
         Sql.named('''
           SELECT r.id::text,r.work_date::text,r.potential_minutes,
             r.requested_minutes,r.reason_ciphertext,d.decision,d.approved_minutes,
-            d.reason_ciphertext
+            d.id::text,d.reason_ciphertext
           FROM hr.attendance_overtime_request r
           LEFT JOIN hr.attendance_overtime_decision d
             ON d.company_id=r.company_id AND d.request_id=r.id
@@ -1952,7 +1952,7 @@ final class Attendance {
           final decisionReason = request[7] == null
               ? <String, dynamic>{}
               : await cipher.decrypt(
-                  request[7] as List<int>,
+                  request[8] as List<int>,
                   company: company,
                   employee: 'attendance-overtime-decision:$requestId',
                 );
@@ -1968,6 +1968,9 @@ final class Attendance {
             }
             compensatoryLeaveEntitlements.add({
               'request_id': requestId,
+              'overtime_decision_id': request[7],
+              'company_id': company,
+              'employee_id': employee[0],
               'work_date': date,
               'minutes': approvedMinutes,
               'compensatory_leave_minutes': approvedMinutes,
@@ -2829,7 +2832,7 @@ final class Attendance {
           r.potential_minutes,r.requested_minutes,r.reason_ciphertext,
           r.requested_by::text,r.created_at::text,d.decision,d.approved_minutes,
           d.reason_ciphertext,d.decided_by::text,d.created_at::text,
-          e.branch_id::text
+          e.branch_id::text,d.id::text
         FROM hr.attendance_overtime_request r
         JOIN hr.employee e ON e.company_id=r.company_id AND e.id=r.employee_id
         LEFT JOIN hr.attendance_overtime_decision d
@@ -2880,6 +2883,10 @@ final class Attendance {
               storedSettlementMethod == 'financial' ||
               storedSettlementMethod == 'cash') &&
           storedLeaveMinutes == null;
+      final invalidOvertimeSnapshot = decision == 'approved'
+          ? !isCompensatoryLeave && !isFinancialSettlement
+          : storedSettlementMethod != null || storedLeaveMinutes != null;
+      if (invalidOvertimeSnapshot) throw const OperationConflict();
       final settlementMethod = decision == 'approved'
           ? isCompensatoryLeave
                 ? 'compensatory_leave'
@@ -2889,6 +2896,9 @@ final class Attendance {
           : null;
       result.add({
         'id': id,
+        'decision_id': row[15],
+        'overtime_decision_id': row[15],
+        'company_id': company,
         'employee_id': row[1],
         'employee_no': row[2],
         'branch_id': row[14],
@@ -3214,6 +3224,7 @@ final class Attendance {
       );
       return {
         'id': request,
+        'decision_id': id,
         'status': decision,
         'approved_minutes': approvedMinutes,
         'weighted_approved_minutes': weightedApprovedMinutes,

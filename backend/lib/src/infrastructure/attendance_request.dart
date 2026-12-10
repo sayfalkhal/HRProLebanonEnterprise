@@ -705,6 +705,9 @@ final class AttendanceRequest {
         if (rawMinutes != null && rawMinutes is! int) {
           throw const FormatException('Invalid approved overtime minutes');
         }
+        if (rawMinutes is int && (rawMinutes < 1 || rawMinutes > 2880)) {
+          throw const FormatException('Invalid approved overtime minutes');
+        }
         if (decision == 'rejected' && rawMinutes != null) {
           throw const FormatException(
             'Rejected overtime cannot have approved minutes',

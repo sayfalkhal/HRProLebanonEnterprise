@@ -179,5 +179,88 @@ void main() {
       expect(leaveBranch, isNot(contains('factor_basis_points')));
     });
   });
+
+  group('T056 compensatory leave integration guards (NOT RUN)', () {
+    test('cash and leave aliases reject any mismatched stored leave minutes', () {
+      final settlementProjection = _section(
+        attendance,
+        'final storedSettlementMethod =',
+        "'decided_by': row[12]",
+      );
+      expect(settlementProjection, contains("storedSettlementMethod == 'cash'"));
+      expect(settlementProjection, contains("storedSettlementMethod == 'financial'"));
+      expect(
+        settlementProjection,
+        contains("storedSettlementMethod == 'compensatory_leave'"),
+      );
+      expect(
+        settlementProjection,
+        contains("storedSettlementMethod == 'compensatoryLeave'"),
+      );
+      expect(
+        settlementProjection,
+        contains('storedLeaveMinutes == approvedMinutes'),
+      );
+      expect(
+        settlementProjection,
+        contains('storedLeaveMinutes == null'),
+      );
+      expect(
+        settlementProjection,
+        contains('invalidOvertimeSnapshot'),
+      );
+      expect(
+        leaveBranch,
+        contains("'request_id': requestId"),
+      );
+      expect(
+        leaveBranch,
+        contains("'overtime_decision_id': request[7]"),
+      );
+      expect(leaveBranch, contains("'company_id': company"));
+      expect(leaveBranch, contains("'employee_id': employee[0]"));
+      expect(decideOvertime, contains("'decision_id': id"));
+      expect(decideOvertime, contains("'id': request"));
+    });
+
+    test('decision remains bound to the same company, request, and employee', () {
+      expect(
+        decideOvertime,
+        contains('WHERE company_id=CAST(@company AS uuid) AND id=CAST(@request AS uuid)'),
+      );
+      expect(
+        decideOvertime,
+        contains('SELECT employee_id::text,work_date::text,requested_minutes'),
+      );
+      expect(
+        decideOvertime,
+        contains('resolveScopeBranches: (tx) => _resolveOvertimeScope(tx, company, request)'),
+      );
+      expect(
+        decideOvertime,
+        contains('scopePermissions: const [\'employee.manage\', \'employee.read_sensitive\']'),
+      );
+      expect(decideOvertime, contains('requireActiveBranches: true'));
+      expect(decideOvertime, contains('request_id=CAST(@request AS uuid)'));
+    });
+
+    test('preparation contract has no leave ledger writer or payroll side effect', () {
+      final contract = File(
+        'lib/src/application/compensatory_leave_credit_contract.dart',
+      ).readAsStringSync();
+      expect(contract, contains('overtimeDecisionId'));
+      expect(contract, contains('companyId'));
+      expect(contract, contains('employeeId'));
+      expect(contract, contains('idempotencyKey'));
+      expect(contract, contains('approvedMinutes'));
+      expect(contract, contains('compensatoryLeaveMinutes'));
+      expect(contract, isNot(contains('EmployeeLeaveBalanceEngine')));
+      expect(contract, isNot(contains('employee_leave_balance')));
+      expect(contract, isNot(contains('payroll_runs')));
+      expect(contract, isNot(contains('INSERT INTO')));
+      expect(contract, isNot(contains('runTx(')));
+      expect(contract, isNot(contains('pool.execute')));
+    });
+  });
 }
 
