@@ -88,6 +88,8 @@ final class EmployeePromotionRequest {
           jsonReply(request.response, 409, {'error': 'employee_conflict'});
         case '23514' || '22023' || '22P02' || '22007':
           jsonReply(request.response, 400, {'error': 'invalid_promotion'});
+        case '22008':
+          jsonReply(request.response, 400, {'error': 'invalid_promotion'});
         default:
           rethrow;
       }
@@ -100,7 +102,9 @@ final class EmployeePromotionRequest {
       throw const FormatException('Invalid effective date');
     }
     final parsed = DateTime.tryParse(value);
-    if (parsed == null || parsed.toIso8601String().substring(0, 10) != value) {
+    if (parsed == null ||
+        parsed.year < 1 ||
+        parsed.toIso8601String().substring(0, 10) != value) {
       throw const FormatException('Invalid effective date');
     }
     return value;
