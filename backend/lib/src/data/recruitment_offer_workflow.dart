@@ -11,6 +11,13 @@ final class RecruitmentOfferWorkflow {
   final Pool<void> pool;
   final IdempotentOperations operations;
 
+  Future<bool> lifecycleEnabled() => pool.runTx((tx) async {
+    final rows=await tx.execute(Sql.named(
+      'SELECT hr.recruitment_offer_lifecycle_enabled()',
+    ));
+    return rows.isNotEmpty && rows.single[0]==true;
+  });
+
   Future<Map<String,dynamic>> list({
     required String actor,
     required String company,
@@ -257,6 +264,42 @@ final class RecruitmentOfferWorkflow {
     actor:actor,company:company,request:request,offer:offer,version:version,
     operation:operation,permission:'recruitment.offer.approve',
     event:'approved',from:'pending_approval',to:'approved',
+  );
+
+  Future<Map<String,dynamic>> sendOffer({
+    required String actor,required String company,required String request,
+    required String offer,required int version,required String operation,
+  }) => _transition(
+    actor:actor,company:company,request:request,offer:offer,version:version,
+    operation:operation,permission:'recruitment.offer.manage',
+    event:'offer_sent',from:'approved',to:'sent',
+  );
+
+  Future<Map<String,dynamic>> acceptOffer({
+    required String actor,required String company,required String request,
+    required String offer,required int version,required String operation,
+  }) => _transition(
+    actor:actor,company:company,request:request,offer:offer,version:version,
+    operation:operation,permission:'recruitment.offer.respond',
+    event:'offer_accepted',from:'sent',to:'accepted',
+  );
+
+  Future<Map<String,dynamic>> rejectOffer({
+    required String actor,required String company,required String request,
+    required String offer,required int version,required String operation,
+  }) => _transition(
+    actor:actor,company:company,request:request,offer:offer,version:version,
+    operation:operation,permission:'recruitment.offer.respond',
+    event:'offer_rejected',from:'sent',to:'rejected',
+  );
+
+  Future<Map<String,dynamic>> expireOffer({
+    required String actor,required String company,required String request,
+    required String offer,required int version,required String operation,
+  }) => _transition(
+    actor:actor,company:company,request:request,offer:offer,version:version,
+    operation:operation,permission:'recruitment.offer.manage',
+    event:'offer_expired',from:'sent',to:'expired',
   );
 
   Future<Map<String,dynamic>> _transition({
