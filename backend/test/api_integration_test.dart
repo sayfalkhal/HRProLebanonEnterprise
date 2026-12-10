@@ -10792,6 +10792,20 @@ void main() {
         );
         expect(payrollPeriod.status, 201);
         final payrollPeriodId = payrollPeriod.body['period']['id'] as String;
+        final overlappingPayrollPeriod = await call(
+          'POST',
+          '/v1/companies/$firstId/payroll/periods',
+          token: token,
+          body: {
+            'name': 'Synthetic overlapping payroll period',
+            'frequency': 'custom',
+            'starts_on': '2026-08-31',
+            'ends_on': '2026-09-01',
+          },
+          headers: {'x-operation-id': '46200000-0000-4000-a000-000000000140'},
+        );
+        expect(overlappingPayrollPeriod.status, 409);
+        expect(overlappingPayrollPeriod.body, {'error': 'payroll_conflict'});
         final payroll28To27Period = await call(
           'POST',
           '/v1/companies/$firstId/payroll/periods',
