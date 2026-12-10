@@ -6,6 +6,8 @@ import 'package:postgres/postgres.dart';
 import '../application/idempotent_operations.dart';
 import '../application/leave_balance_configuration.dart';
 import '../security/field_cipher.dart';
+import 'employee_leave_balance_engine.dart';
+import 'leave_consumption_ledger.dart';
 import 'schedule_timeline.dart';
 
 final class EmployeeLeaves {
@@ -517,6 +519,11 @@ final class EmployeeLeaves {
           WHERE company_id=CAST(@company AS uuid) AND id=CAST(@id AS uuid)
             AND archived_at IS NULL
         ''',
+        'employee_group' => '''
+          SELECT id FROM hr.employee_group
+          WHERE company_id=CAST(@company AS uuid) AND id=CAST(@id AS uuid)
+            AND archived_at IS NULL
+        ''',
         'contract' => '''
           SELECT c.id FROM hr.employee_contract c
           JOIN hr.employee e
@@ -634,6 +641,11 @@ final class EmployeeLeaves {
       cipher.fingerprint(jsonEncode(details)),
     ]),
     mutate: (tx) async {
+      // Internal callers must use the supported note-only details shape.
+      // The HTTP request parser controls its own accepted payload fields.
+      if (details.keys.any((key) => key != 'note')) {
+        throw const FormatException('Unsupported leave details');
+      }
       await _requireSensitive(tx, company, employee);
       final employees = await tx.execute(
         Sql.named('''
@@ -767,6 +779,75 @@ final class EmployeeLeaves {
         if (rows.isEmpty || rows.single[3] != 'pending') {
           throw const OperationConflict();
         }
+        final details = await cipher.decrypt(
+          rows.single[5] as List<int>,
+          company: company,
+          employee: employee,
+        );
+        if (status == 'approved' &&
+            details.keys.any((key) => key != 'note')) {
+          throw const FormatException('Unsupported leave details');
+        }
+        final consumptionPreview = status == 'approved'
+            ? await EmployeeLeaveBalanceEngine(
+                pool,
+                cipher,
+              ).previewConsumptionWithinTransaction(
+                tx,
+                company: company,
+                employee: employee,
+                leaveType: rows.single[0] as String,
+                startsOn: rows.single[1] as String,
+                endsOn: rows.single[2] as String,
+              )
+            : null;
+        String? consumptionQuantity;
+        String? consumptionUnit;
+        String? selectedPolicyId;
+        int? selectedPolicyVersion;
+        String? selectedRuleId;
+        if (consumptionPreview != null) {
+          final quantity = consumptionPreview['quantity'];
+          final unit = consumptionPreview['unit'];
+          final facts = consumptionPreview['daily_facts'];
+          if (quantity is! String ||
+              !RegExp(r'^(?:0|[1-9][0-9]{0,8})(?:\.[0-9]{1,6})?$')
+                  .hasMatch(quantity) ||
+              unit is! String ||
+              !{'days', 'hours'}.contains(unit) ||
+              facts is! List ||
+              facts.isEmpty ||
+              facts.first is! Map) {
+            throw const LeaveBalanceUnresolved();
+          }
+          final firstFact = Map<String, dynamic>.from(facts.first as Map);
+          final policyId = firstFact['policy_id'];
+          final policyVersion = firstFact['policy_version'];
+          final ruleId = firstFact['rule_id'];
+          if (policyId is! String ||
+              policyVersion is! int ||
+              ruleId is! String) {
+            throw const LeaveBalanceUnresolved();
+          }
+          // The current consumption ledger stores one dated event per leave.
+          // A request crossing a policy or rule boundary cannot be represented
+          // by one balance debit and must be split before approval.
+          for (final rawFact in facts) {
+            if (rawFact is! Map) throw const LeaveBalanceUnresolved();
+            final fact = Map<String, dynamic>.from(rawFact);
+            if (fact['policy_id'] != policyId ||
+                fact['policy_version'] != policyVersion ||
+                fact['rule_id'] != ruleId ||
+                fact['unit'] != unit) {
+              throw const LeaveBalanceUnresolved();
+            }
+          }
+          consumptionQuantity = quantity;
+          consumptionUnit = unit;
+          selectedPolicyId = policyId;
+          selectedPolicyVersion = policyVersion;
+          selectedRuleId = ruleId;
+        }
         final nextVersion = version + 1;
         await tx.execute(
           Sql.named('''
@@ -791,6 +872,9 @@ final class EmployeeLeaves {
           previous: 'pending',
           next: status,
           version: nextVersion,
+          approvalBalanceConsumption: consumptionQuantity == null
+              ? null
+              : consumptionQuantity.contains(RegExp(r'[1-9]')),
         );
         await _audit(
           tx,
@@ -800,6 +884,85 @@ final class EmployeeLeaves {
           action: 'employee.leave_status_changed',
           changed: 'status',
         );
+        Map<String, dynamic>? balanceAdjustment;
+        Map<String, dynamic>? consumptionRecord;
+        if (consumptionQuantity != null &&
+            !RegExp(r'^0(?:\.0+)?$').hasMatch(consumptionQuantity)) {
+          final leaveType = rows.single[0] as String;
+          // The ledger records one aggregate event at the request start date.
+          // Policy and rule boundaries were rejected
+          // above because they require separate dated events.
+          final effectiveOn = rows.single[1] as String;
+          final expectedVersion = await tx.execute(
+            Sql.named('''
+              SELECT COALESCE(MAX(ledger_version),0)
+              FROM hr.employee_leave_balance_ledger
+              WHERE company_id=CAST(@company AS uuid)
+                AND employee_id=CAST(@employee AS uuid)
+                AND leave_type=@leave_type
+            '''),
+            parameters: {
+              'company': company,
+              'employee': employee,
+              'leave_type': leaveType,
+            },
+          );
+          // Separate child receipts share this transaction with the leave
+          // decision; a failed debit or consumption insert rolls all back.
+          final balanceOperation = _uuidV4();
+          final consumptionOperation = _uuidV4();
+          balanceAdjustment = await EmployeeLeaveBalanceEngine(
+            pool,
+            cipher,
+          ).adjust(
+            actor: actor,
+            company: company,
+            employee: employee,
+            operation: balanceOperation,
+            ledgerVersion: expectedVersion.single[0] as int,
+            leaveType: leaveType,
+            amount: '-$consumptionQuantity',
+            unit: consumptionUnit!,
+            effectiveOn: effectiveOn,
+            source: {
+              'kind': 'approved_employee_leave',
+              'leave_id': leave,
+              'leave_version': nextVersion,
+            },
+            reason: 'Approved leave consumption',
+            autoAllocateExpiringLots: true,
+            approvedLeaveId: leave,
+            expectedPolicyId: selectedPolicyId!,
+            expectedPolicyVersion: selectedPolicyVersion!,
+            expectedRuleId: selectedRuleId!,
+            withinTransaction: tx,
+          );
+          consumptionRecord = await LeaveConsumptionLedger(
+            pool,
+          ).recordConsumption(
+            actor: actor,
+            company: company,
+            employee: employee,
+            leave: leave,
+            leaveVersion: nextVersion,
+            operation: consumptionOperation,
+            amount: consumptionQuantity,
+            unit: consumptionUnit!,
+            effectiveOn: effectiveOn,
+            withinTransaction: tx,
+          );
+          final debit = balanceAdjustment['entry'] as Map<String, dynamic>;
+          await _linkApprovalDebit(
+            tx,
+            company: company,
+            employee: employee,
+            leave: leave,
+            leaveType: leaveType,
+            operation: operation,
+            consumption: consumptionRecord['id'] as String,
+            debitLedger: debit['id'] as String,
+          );
+        }
         return {
           'id': leave,
           'leave_type': rows.single[0],
@@ -807,11 +970,16 @@ final class EmployeeLeaves {
           'ends_on': rows.single[2],
           'status': status,
           'version': nextVersion,
-          'details': await cipher.decrypt(
-            rows.single[5] as List<int>,
-            company: company,
-            employee: employee,
-          ),
+          'details': details,
+          if (consumptionPreview != null)
+            'consumption_preview': {
+              'unit': consumptionPreview['unit'],
+              'quantity': consumptionPreview['quantity'],
+            },
+          if (balanceAdjustment != null)
+            'balance_ledger_version': balanceAdjustment['ledger_version'],
+          if (consumptionRecord != null)
+            'consumption_id': consumptionRecord['id'],
         };
       },
     );
@@ -821,6 +989,176 @@ final class EmployeeLeaves {
     await tx.execute(
       Sql.named("SELECT set_config('hr.actor_id',@actor,true)"),
       parameters: {'actor': actor},
+    );
+  }
+
+  Future<Map<String, dynamic>> cancel({
+    required String actor,
+    required String company,
+    required String employee,
+    required String leave,
+    required String operation,
+    required int version,
+    required String effectiveOn,
+    required String reason,
+  }) {
+    final date = DateTime.tryParse(effectiveOn);
+    if (effectiveOn.length != 10 ||
+        date == null ||
+        date.year < 1 ||
+        date.toIso8601String().substring(0, 10) != effectiveOn) {
+      throw const FormatException('Invalid leave cancellation effective date');
+    }
+    final cancellationReason = reason.trim();
+    if (cancellationReason.isEmpty ||
+        cancellationReason.contains('\u0000') ||
+        cancellationReason.runes.length > 1000) {
+      throw const FormatException('Invalid leave cancellation reason');
+    }
+    if (version < 1 || version > 2147483647) {
+      throw const FormatException('Invalid leave version');
+    }
+    return operations.apply(
+      actor: actor,
+      company: company,
+      operation: operation,
+      permission: 'employee.manage',
+      scopeEmployee: employee,
+      scopePermissions: ['employee.manage', 'employee.read_sensitive'],
+      canonicalInput: jsonEncode([
+        'employee.leave.cancel',
+        employee,
+        leave,
+        version,
+        effectiveOn,
+        cipher.fingerprint(cancellationReason),
+      ]),
+      mutate: (tx) async {
+        await _requireSensitive(tx, company, employee);
+        final scope = {
+          'company': company,
+          'employee': employee,
+          'leave': leave,
+        };
+        final rows = await tx.execute(
+          Sql.named('''
+            SELECT leave_type,starts_on::text,ends_on::text,status
+            FROM hr.employee_leave
+            WHERE company_id=CAST(@company AS uuid)
+              AND employee_id=CAST(@employee AS uuid)
+              AND id=CAST(@leave AS uuid) AND version=@version FOR UPDATE
+          '''),
+          parameters: {...scope, 'version': version},
+        );
+        if (rows.isEmpty ||
+            rows.single[3] != 'approved' ||
+            version == 2147483647) {
+          throw const OperationConflict();
+        }
+        final leaveType = rows.single[0] as String;
+        final nextVersion = version + 1;
+        final reasonCiphertext = await cipher.encrypt(
+          {'reason': cancellationReason},
+          company: company,
+          employee: employee,
+        );
+        await tx.execute(
+          Sql.named('''
+            UPDATE hr.employee_leave SET status='cancelled',version=@next
+            WHERE company_id=CAST(@company AS uuid)
+              AND employee_id=CAST(@employee AS uuid) AND id=CAST(@leave AS uuid)
+          '''),
+          parameters: {...scope, 'next': nextVersion},
+        );
+        await _recordStatus(
+          tx,
+          actor: actor,
+          company: company,
+          employee: employee,
+          leave: leave,
+          previous: 'approved',
+          next: 'cancelled',
+          version: nextVersion,
+          cancellation: (
+            effectiveOn: effectiveOn,
+            operation: operation,
+            reasonCiphertext: reasonCiphertext,
+          ),
+        );
+        final reversal = await EmployeeLeaveBalanceEngine(
+          pool,
+          cipher,
+        ).reverseApprovedLeaveWithinTransaction(
+          tx,
+          actor: actor,
+          company: company,
+          employee: employee,
+          leave: leave,
+          leaveType: leaveType,
+          cancelledLeaveVersion: nextVersion,
+          operation: operation,
+          effectiveOn: effectiveOn,
+        );
+        await _audit(
+          tx,
+          actor: actor,
+          company: company,
+          employee: employee,
+          action: 'employee.leave_cancelled',
+          changed: 'status',
+          fields: {
+            'leave_id': leave,
+            'version': nextVersion,
+            'effective_on': effectiveOn,
+          },
+        );
+        return {
+          'id': leave,
+          'leave_type': leaveType,
+          'starts_on': rows.single[1],
+          'ends_on': rows.single[2],
+          'status': 'cancelled',
+          'version': nextVersion,
+          'effective_on': effectiveOn,
+          if (reversal != null) ...{
+            'balance_ledger_version': reversal['balance_ledger_version'],
+            'consumption_reversal_id': reversal['consumption_reversal_id'],
+          },
+        };
+      },
+    );
+  }
+
+  Future<void> _linkApprovalDebit(
+    Session tx, {
+    required String company,
+    required String employee,
+    required String leave,
+    required String leaveType,
+    required String operation,
+    required String consumption,
+    required String debitLedger,
+  }) async {
+    // Child receipt calls leave their operation in the transaction context.
+    await tx.execute(
+      Sql.named("SELECT set_config('hr.operation_id',@operation,true)"),
+      parameters: {'operation': operation},
+    );
+    await tx.execute(
+      Sql.named('''
+        INSERT INTO hr.employee_leave_balance_debit_link(
+          company_id,employee_id,leave_type,leave_id,consumption_id,debit_ledger_id)
+        VALUES(CAST(@company AS uuid),CAST(@employee AS uuid),@leave_type,
+          CAST(@leave AS uuid),CAST(@consumption AS uuid),CAST(@debit AS uuid))
+      '''),
+      parameters: {
+        'company': company,
+        'employee': employee,
+        'leave_type': leaveType,
+        'leave': leave,
+        'consumption': consumption,
+        'debit': debitLedger,
+      },
     );
   }
 
@@ -847,13 +1185,22 @@ final class EmployeeLeaves {
     required String? previous,
     required String next,
     required int version,
+    bool? approvalBalanceConsumption,
+    ({
+      String effectiveOn,
+      String operation,
+      List<int> reasonCiphertext,
+    })? cancellation,
   }) async {
     await tx.execute(
       Sql.named('''
         INSERT INTO hr.employee_leave_history(company_id,employee_id,leave_id,
-          user_id,previous_status,new_status,version)
+          user_id,previous_status,new_status,version,approval_balance_consumption,
+          cancellation_effective_on,cancellation_operation_id,cancellation_reason_ciphertext)
         VALUES(CAST(@company AS uuid),CAST(@employee AS uuid),CAST(@leave AS uuid),
-          CAST(@actor AS uuid),@previous,@next,@version)
+          CAST(@actor AS uuid),@previous,@next,@version,CAST(@approval_consumption AS boolean),
+          CAST(@cancellation_effective_on AS date),CAST(@cancellation_operation AS uuid),
+          CAST(@cancellation_reason AS bytea))
       '''),
       parameters: {
         'company': company,
@@ -863,6 +1210,10 @@ final class EmployeeLeaves {
         'previous': previous,
         'next': next,
         'version': version,
+        'approval_consumption': approvalBalanceConsumption,
+        'cancellation_effective_on': cancellation?.effectiveOn,
+        'cancellation_operation': cancellation?.operation,
+        'cancellation_reason': cancellation?.reasonCiphertext,
       },
     );
   }
@@ -874,6 +1225,7 @@ final class EmployeeLeaves {
     required String employee,
     required String action,
     required String changed,
+    Map<String, Object?> fields = const {},
   }) async {
     await tx.execute(
       Sql.named('''
@@ -888,6 +1240,7 @@ final class EmployeeLeaves {
         'action': action,
         'details': jsonEncode({
           'changed_fields': [changed],
+          ...fields,
         }),
       },
     );
@@ -902,3 +1255,4 @@ final class EmployeeLeaves {
         '${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20)}';
   }
 }
+
