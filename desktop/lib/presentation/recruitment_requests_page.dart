@@ -1,6 +1,3 @@
-Warning: truncated output (original token count: 17617)
-Total output lines: 1512
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -704,7 +701,127 @@ class _RecruitmentRequestFormState extends ConsumerState<_RecruitmentRequestForm
                         onChanged: (value) {
                           setState(() => _allocationError = null);
                           if (value.trim().isNotEmpty && _budgetRanges.length == 1 && _budgetRanges.first.last.text.isEmpty) _budgetRanges.first.last.text = _headcount.text.trim();
-                …1617 tokens truncated… : Text(_recruitmentText(context, 'حفظ مسودة', 'Save draft', 'Enregistrer le brouillon')),
+                        },
+                      )),
+                      const SizedBox(width: 10),
+                      SizedBox(width: 100, child: DropdownButtonFormField<String>(
+                        key: const ValueKey('recruitment-request-currency'),
+                        initialValue: _currency,
+                        decoration: InputDecoration(labelText: _recruitmentText(context, 'العملة', 'Currency', 'Devise')),
+                        items: const [DropdownMenuItem(value: 'USD', child: Text('USD')), DropdownMenuItem(value: 'LBP', child: Text('LBP'))],
+                        onChanged: _saving ? null : (value) { if (value != null) setState(() => _currency = value); },
+                      )),
+                    ]),
+                    _budgetAllocationEditor(),
+                    CheckboxListTile(
+                      key: const ValueKey('recruitment-request-headcount-exception'),
+                      contentPadding: EdgeInsets.zero,
+                      value: _headcountExceptionRequested,
+                      onChanged: _saving
+                          ? null
+                          : (value) => setState(
+                              () => _headcountExceptionRequested = value == true,
+                            ),
+                      title: Text(_recruitmentText(
+                        context,
+                        'طلب استثناء للعدد',
+                        'Request a headcount exception',
+                        'Demander une exception d’effectif',
+                      )),
+                    ),
+                    if (_headcountExceptionRequested)
+                      TextFormField(
+                        key: const ValueKey('recruitment-request-headcount-exception-reason'),
+                        controller: _headcountExceptionReason,
+                        maxLength: 1000,
+                        maxLines: 2,
+                        decoration: InputDecoration(
+                          labelText: _recruitmentText(
+                            context,
+                            'سبب استثناء العدد *',
+                            'Headcount exception reason *',
+                            'Motif de l’exception d’effectif *',
+                          ),
+                        ),
+                        validator: (value) =>
+                            !_headcountExceptionRequested ||
+                                (value != null && value.trim().isNotEmpty)
+                            ? null
+                            : _recruitmentText(
+                                context,
+                                'أدخل سبب استثناء العدد.',
+                                'Enter a headcount exception reason.',
+                                'Saisissez le motif de l’exception d’effectif.',
+                              ),
+                      ),
+                    CheckboxListTile(
+                      key: const ValueKey('recruitment-request-budget-exception'),
+                      contentPadding: EdgeInsets.zero,
+                      value: _budgetExceptionRequested,
+                      onChanged: _saving
+                          ? null
+                          : (value) => setState(
+                              () => _budgetExceptionRequested = value == true,
+                            ),
+                      title: Text(_recruitmentText(
+                        context,
+                        'طلب استثناء للميزانية',
+                        'Request a budget exception',
+                        'Demander une exception de budget',
+                      )),
+                    ),
+                    if (_budgetExceptionRequested)
+                      TextFormField(
+                        key: const ValueKey('recruitment-request-budget-exception-reason'),
+                        controller: _budgetExceptionReason,
+                        maxLength: 1000,
+                        maxLines: 2,
+                        decoration: InputDecoration(
+                          labelText: _recruitmentText(
+                            context,
+                            'سبب استثناء الميزانية *',
+                            'Budget exception reason *',
+                            'Motif de l’exception de budget *',
+                          ),
+                        ),
+                        validator: (value) =>
+                            !_budgetExceptionRequested ||
+                                (value != null && value.trim().isNotEmpty)
+                            ? null
+                            : _recruitmentText(
+                                context,
+                                'أدخل سبب استثناء الميزانية.',
+                                'Enter a budget exception reason.',
+                                'Saisissez le motif de l’exception de budget.',
+                              ),
+                      ),
+                    if (_budgetExceptionRequested &&
+                        _amount.text.trim().isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: Text(
+                          _recruitmentText(
+                            context,
+                            'أدخل مبلغ الطلب عند طلب استثناء الميزانية.',
+                            'Enter the request amount when asking for a budget exception.',
+                            'Saisissez le montant demandé pour solliciter une exception de budget.',
+                          ),
+                        ),
+                      ),
+                    if (_error != null) Padding(
+                      padding: const EdgeInsets.only(top: 12),
+                      child: Text(_recruitmentError(context, _error!), style: TextStyle(color: Theme.of(context).colorScheme.error)),
+                    ),
+                  ])),
+                ),
+    ),
+    actions: [
+      TextButton(onPressed: _saving ? null : () => Navigator.pop(context), child: Text(_recruitmentText(context, 'إلغاء', 'Cancel', 'Annuler'))),
+      if (!_loading && _staffingPlanLines.isNotEmpty)
+        FilledButton(
+          key: const ValueKey('recruitment-request-save'),
+          onPressed: _saving ? null : _save,
+          child: _saving ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : Text(_recruitmentText(context, 'حفظ مسودة', 'Save draft', 'Enregistrer le brouillon')),
         ),
     ],
   );
