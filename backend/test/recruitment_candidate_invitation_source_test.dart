@@ -107,9 +107,61 @@ void main() {
       expect(route, contains('sha256.convert(utf8.encode(secret))'));
       expect(route, contains("payload['token'] = secret"));
       expect(route, contains("payload['token_available'] = false"));
+      expect(route, contains('onReplay: () => replay = true'));
+      expect(route, contains('replay ? 200 : 201'));
+      expect(route, contains("payload['token_available'] = true"));
+      expect(route, isNot(contains('print(')));
+      expect(route, isNot(contains('debugPrint(')));
+      expect(route, isNot(contains('logger.')));
+      expect(route, isNot(contains('token_digest')));
       expect(route, isNot(contains('candidate_email')));
       expect(route, isNot(contains('sendEmail')));
+      expect(data, contains('required String tokenDigest'));
       expect(data, isNot(contains('token_digest::text')));
+      expect(data, isNot(contains('secret')));
+    });
+
+    test('expiry accepts only a future zoned timestamp and defaults to seven days', () {
+      expect(route, contains("RegExp(r'^\\d{4}-\\d{2}-\\d{2}T"));
+      expect(route, contains('DateTime.tryParse(rawExpiry)?.toUtc()'));
+      expect(route, contains('!parsed.isAfter(DateTime.now().toUtc())'));
+      expect(data, contains("now()+interval '7 days'"));
+      expect(migration, contains('expires_at<=now()'));
+      const expiredAtOrBeforeNow =
+          "final expired = !_date(\n"
+          "        before['expires_at'] as String,\n"
+          "      ).isAfter(DateTime.now().toUtc());";
+      expect(data, contains(expiredAtOrBeforeNow));
+      expect(data.split(expiredAtOrBeforeNow).length - 1, 2);
+    });
+
+    test('issue body rejects candidate PII and identity or consent fields', () {
+      expect(route, contains("const allowed = {'reservation_id','seat_ordinal','expires_at'};"));
+      expect(route, contains('body.keys.any((key) => !allowed.contains(key))'));
+      for (final forbiddenField in [
+        'candidate_id',
+        'candidate_email',
+        'candidate_phone',
+        'full_name',
+        'resume',
+        'consent_record_id',
+      ]) {
+        expect(route, isNot(contains(forbiddenField)));
+        expect(data, isNot(contains(forbiddenField)));
+      }
+      expect(route, isNot(contains("payload['candidate")));
+      expect(route, isNot(contains("payload['email'")));
+    });
+
+    test('denials and conflicts expose generic errors without candidate or invitation data', () {
+      expect(route, contains("jsonReply(request.response, 403, {'error': 'forbidden'})"));
+      expect(route, contains("'error': 'candidate_invitation_conflict'"));
+      expect(route, isNot(contains("'candidate_name'")));
+      expect(route, isNot(contains("'candidate_email'")));
+      expect(route, isNot(contains("'invitation_id':")));
+      expect(data, contains("permission: 'recruitment.candidate_invitation.manage'"));
+      expect(data, contains("'recruitment.request.manage'"));
+      expect(data, contains('resolveScopeBranches: (tx) => _requestBranches'));
     });
 
     test('invitation routes are reachable through the API dispatcher', () {

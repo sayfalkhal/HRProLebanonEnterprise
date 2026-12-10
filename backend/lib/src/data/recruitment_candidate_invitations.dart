@@ -169,7 +169,9 @@ final class RecruitmentCandidateInvitations {
       if (before['version'] != version || before['status'] != 'issued') {
         throw const OperationConflict();
       }
-      final expired = _date(before['expires_at'] as String).isBefore(DateTime.now().toUtc());
+      final expired = !_date(
+        before['expires_at'] as String,
+      ).isAfter(DateTime.now().toUtc());
       final type = expired ? 'expired' : 'revoked';
       final rows = await tx.execute(
         Sql.named('''
