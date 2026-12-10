@@ -255,6 +255,29 @@ class _LeaveManagementPageState extends ConsumerState<LeaveManagementPage> {
     ),
   };
 
+  bool _hasVisibleDateOverlap(Map<String, dynamic> request) {
+    if (!{'pending', 'approved'}.contains(request['status'])) return false;
+    final employeeId = request['employee_id'];
+    final start = DateTime.tryParse(request['starts_on']?.toString() ?? '');
+    final end = DateTime.tryParse(request['ends_on']?.toString() ?? '');
+    if (employeeId is! String || start == null || end == null) return false;
+    return _requests.any((other) {
+      if (other['id'] == request['id'] ||
+          other['employee_id'] != employeeId ||
+          !{'pending', 'approved'}.contains(other['status'])) {
+        return false;
+      }
+      final otherStart = DateTime.tryParse(
+        other['starts_on']?.toString() ?? '',
+      );
+      final otherEnd = DateTime.tryParse(other['ends_on']?.toString() ?? '');
+      return otherStart != null &&
+          otherEnd != null &&
+          !start.isAfter(otherEnd) &&
+          !end.isBefore(otherStart);
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
@@ -301,6 +324,16 @@ class _LeaveManagementPageState extends ConsumerState<LeaveManagementPage> {
                         'Consultez les demandes de congé par entreprise et par statut.',
                       ),
                       style: Theme.of(context).textTheme.bodyLarge,
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      _leaveManagementText(
+                        context,
+                        'تُظهر الإشارات تداخل تواريخ الإجازة للموظف نفسه ضمن الطلبات الظاهرة في هذه الصفحة فقط؛ لا تتوفر أوقات بالساعات.',
+                        'Overlap cues compare calendar dates for the same employee among requests on this page. Hour-level times are not available.',
+                        'Les indicateurs comparent les dates pour un même employé parmi les demandes de cette page. Les heures ne sont pas disponibles.',
+                      ),
+                      style: Theme.of(context).textTheme.bodySmall,
                     ),
                     const SizedBox(height: 16),
                     Align(
@@ -432,6 +465,24 @@ class _LeaveManagementPageState extends ConsumerState<LeaveManagementPage> {
                                   '${request['starts_on']}  —  ${request['ends_on']}',
                                   textDirection: TextDirection.ltr,
                                 ),
+                                if (_hasVisibleDateOverlap(request)) ...[
+                                  const SizedBox(height: 8),
+                                  Align(
+                                    alignment: AlignmentDirectional.centerStart,
+                                    child: Chip(
+                                      avatar: const Icon(Icons.date_range),
+                                      label: Text(
+                                        _leaveManagementText(
+                                          context,
+                                          'تداخل في تواريخ ظاهرة',
+                                          'Date overlap in this page',
+                                          'Dates qui se chevauchent sur cette page',
+                                        ),
+                                      ),
+                                      backgroundColor: colors.errorContainer,
+                                    ),
+                                  ),
+                                ],
                                 if ((request['details'] as Map?)?['note']
                                     case final String note
                                     when note.isNotEmpty) ...[

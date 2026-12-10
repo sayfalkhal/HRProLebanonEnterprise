@@ -337,10 +337,69 @@ class _LeaveCalendarPageState extends ConsumerState<LeaveCalendarPage> {
     _ => _leaveCalendarText(context, 'بانتظار القرار', 'Pending', 'En attente'),
   };
 
+  Set<String> _overlappingEventIds() {
+    final overlapping = <String>{};
+    for (var leftIndex = 0; leftIndex < _events.length; leftIndex++) {
+      final left = _events[leftIndex];
+      final leftId = left['id'];
+      final employeeId = left['employee_id'];
+      final leftStart = DateTime.tryParse(left['starts_on']?.toString() ?? '');
+      final leftEnd = DateTime.tryParse(left['ends_on']?.toString() ?? '');
+      if (leftId is! String ||
+          employeeId is! String ||
+          leftStart == null ||
+          leftEnd == null ||
+          leftEnd.isBefore(leftStart)) {
+        continue;
+      }
+      for (var rightIndex = leftIndex + 1;
+          rightIndex < _events.length;
+          rightIndex++) {
+        final right = _events[rightIndex];
+        if (right['employee_id'] != employeeId) continue;
+        final rightId = right['id'];
+        final rightStart = DateTime.tryParse(
+          right['starts_on']?.toString() ?? '',
+        );
+        final rightEnd = DateTime.tryParse(
+          right['ends_on']?.toString() ?? '',
+        );
+        if (rightId is! String ||
+            rightStart == null ||
+            rightEnd == null ||
+            rightEnd.isBefore(rightStart) ||
+            leftStart.isAfter(rightEnd) ||
+            leftEnd.isBefore(rightStart)) {
+          continue;
+        }
+        overlapping.add(leftId);
+        overlapping.add(rightId);
+      }
+    }
+    return overlapping;
+  }
+
+  String _eventDateLabel(
+    BuildContext context,
+    Map<String, dynamic> event,
+    Set<String> overlappingEventIds,
+  ) {
+    final dates = '${event['starts_on']} — ${event['ends_on']}';
+    if (!overlappingEventIds.contains(event['id'])) return dates;
+    final overlap = _leaveCalendarText(
+      context,
+      'تداخل تاريخي؛ راجع الطلبات',
+      'Date overlap; review requests',
+      'Chevauchement de dates ; vérifier les demandes',
+    );
+    return '$dates · $overlap';
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final monthLabel = _monthLabel(context);
+    final overlappingEventIds = _overlappingEventIds();
     final weekdayOffset = _month.weekday - DateTime.monday;
     final gridStart = _month.subtract(Duration(days: weekdayOffset));
     return Scaffold(
@@ -668,6 +727,21 @@ class _LeaveCalendarPageState extends ConsumerState<LeaveCalendarPage> {
                         _selectedDayLabel(context),
                         style: Theme.of(context).textTheme.titleMedium,
                       ),
+                      Card(
+                        key: const ValueKey('leave-calendar-date-level-notice'),
+                        color: colors.surfaceContainerHighest,
+                        child: Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: Text(
+                            _leaveCalendarText(
+                              context,
+                              'يعرض التقويم تداخل الإجازات على مستوى التاريخ فقط. لا يمكن حسم تعارضات الساعات أو أنصاف الأيام حتى تتوفر بيانات زمنية في الخدمة.',
+                              'This calendar shows leave overlap by date only. Hourly and half-day conflicts cannot be resolved until the service provides time-level data.',
+                              'Ce calendrier affiche les chevauchements par date uniquement. Les conflits horaires ou de demi-journée ne peuvent pas être déterminés sans données horaires du service.',
+                            ),
+                          ),
+                        ),
+                      ),
                       for (final holiday in _holidays.where(
                         (item) => item['holiday_on'] == _isoDate(_selectedDay),
                       ))
@@ -710,7 +784,11 @@ class _LeaveCalendarPageState extends ConsumerState<LeaveCalendarPage> {
                                 '${event['employee_no']} · ${_typeLabel(context, event['leave_type'] as String?)}',
                               ),
                               subtitle: Text(
-                                '${event['starts_on']} — ${event['ends_on']}',
+                                _eventDateLabel(
+                                  context,
+                                  event,
+                                  overlappingEventIds,
+                                ),
                                 textDirection: TextDirection.ltr,
                               ),
                               trailing: Chip(
