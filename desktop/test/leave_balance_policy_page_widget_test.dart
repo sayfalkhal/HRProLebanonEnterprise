@@ -551,4 +551,80 @@ void main() {
     expect(calendarReads, 1);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('employee-group selector offers only active company groups', (
+    tester,
+  ) async {
+    final client = MockClient((request) async {
+      if (request.url.path ==
+          '/v1/companies/company-id/leaves/balance-policies') {
+        return _policies(const []);
+      }
+      expect(request.method, 'GET');
+      expect(request.url.path, '/v1/companies/company-id/employee-groups');
+      return http.Response(
+        jsonEncode({
+          'can_manage': true,
+          'employee_groups': [
+            {
+              'id': '10000000-0000-4000-8000-000000000001',
+              'company_id': 'company-id',
+              'code': 'ACTIVE',
+              'name_en': 'Active group',
+              'version': 1,
+              'archived': false,
+            },
+            {
+              'id': '10000000-0000-4000-8000-000000000002',
+              'company_id': 'company-id',
+              'code': 'ARCHIVED',
+              'name_en': 'Archived group',
+              'version': 1,
+              'archived': true,
+            },
+          ],
+        }),
+        200,
+        headers: {'content-type': 'application/json'},
+      );
+    });
+    addTearDown(client.close);
+
+    await _pumpBalancePolicyPage(tester, client);
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const ValueKey('leave-balance-policy-add-rule')),
+    );
+    await tester.pumpAndSettle();
+    final rule = find.byWidgetPredicate(
+      (widget) =>
+          widget is Card &&
+          widget.key is ValueKey<String> &&
+          (widget.key as ValueKey<String>).value.startsWith(
+            'leave-balance-rule-',
+          ),
+    );
+    final ruleId =
+        (tester.widget<Card>(rule).key as ValueKey<String>).value.substring(
+          'leave-balance-rule-'.length,
+        );
+    final selector = find.byKey(
+      ValueKey('leave-balance-rule-selector-$ruleId'),
+    );
+    await tester.ensureVisible(selector);
+    await tester.tap(selector);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Employee group').last);
+    await tester.pumpAndSettle();
+
+    final groupSelector = find.byKey(
+      ValueKey('leave-balance-rule-group-$ruleId'),
+    );
+    await tester.ensureVisible(groupSelector);
+    await tester.tap(groupSelector);
+    await tester.pumpAndSettle();
+    expect(find.text('Active group'), findsOneWidget);
+    expect(find.text('Archived group'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
 }
