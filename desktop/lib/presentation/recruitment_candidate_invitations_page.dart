@@ -445,9 +445,9 @@ class _RecruitmentCandidateInvitationsPageState
             Expanded(child: Text(
               _invitationText(
                 context,
-                'إرسال ملف المرشح متوقف حتى اعتماد المتحكم والغرض ونص الموافقة وإصداره. لا تُجمع بيانات شخصية في هذه الصفحة.',
-                'Candidate profile submission is disabled until the controller, purpose, consent text, and version are approved. This page collects no candidate personal data.',
-                'La soumission du profil candidat est désactivée jusqu’à l’approbation du responsable, de la finalité, du texte de consentement et de sa version. Cette page ne collecte aucune donnée personnelle.',
+                'التحقق من الهوية وإرسال ملف المرشح متوقفان حتى اكتمال مخطط الهوية وسجل الموافقة في T080 واعتماد المتحكم والغرض ونص الموافقة وإصداره. لا تُجمع بيانات شخصية في هذه الصفحة.',
+                'Identity verification and candidate profile submission remain disabled until the T080 identity schema and consent ledger are complete and the controller, purpose, consent text, and version are approved. This page collects no candidate personal data.',
+                'La vérification d’identité et la soumission du profil candidat restent désactivées jusqu’à l’achèvement du schéma d’identité et du registre de consentement T080, ainsi qu’à l’approbation du responsable, de la finalité, du texte de consentement et de sa version. Cette page ne collecte aucune donnée personnelle.',
               ),
             )),
           ]),
