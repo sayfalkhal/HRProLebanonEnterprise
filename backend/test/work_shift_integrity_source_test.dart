@@ -106,7 +106,7 @@ void main() {
       expect(parser, contains("_text(change['reason'], required: true)"));
       expect(parser, contains("kind == 'rest'"));
       expect(parser, contains("kind != 'work'"));
-      expect(parser, contains("'schedule' is! Map<String, dynamic>"));
+      expect(parser, contains("change['schedule'] is! Map<String, dynamic>"));
       expect(parser, contains('Unsupported shift request schedule field'));
       expect(parser, contains("_oneDaySchedule(schedule, effectiveOn)"));
 
