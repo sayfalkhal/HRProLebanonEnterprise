@@ -36,6 +36,104 @@ void main() {
     'fr': 'Société test',
   }, canManage: true);
 
+  Finder periodField(String field) =>
+      find.byKey(ValueKey('payroll-period-$field'));
+
+  Future<void> tapPeriodField(WidgetTester tester, String field) async {
+    final target = periodField(field);
+    await tester.ensureVisible(target);
+    await tester.tap(target);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> chooseFrequency(WidgetTester tester, String label) async {
+    await tapPeriodField(tester, 'frequency');
+    await tester.tap(find.text(label).last);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> pickPeriodDate(
+    WidgetTester tester,
+    String field,
+    DateTime date,
+  ) async {
+    await tapPeriodField(tester, field);
+    final dialog = find.byType(DatePickerDialog);
+    final strings = MaterialLocalizations.of(tester.element(dialog));
+    await tester.tap(find.byTooltip(strings.inputDateModeButtonLabel));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.descendant(of: dialog, matching: find.byType(TextField)),
+      strings.formatCompactDate(date),
+    );
+    await tester.tap(find.descendant(of: dialog, matching: find.text('OK')));
+    await tester.pumpAndSettle();
+    expect(dialog, findsNothing);
+  }
+
+  String fieldValue(WidgetTester tester, String field) =>
+      tester.widget<TextFormField>(periodField(field)).controller!.text;
+
+  Future<void> pumpPeriodForm(
+    WidgetTester tester,
+    List<Map<String, dynamic>> submissions, {
+    String? Function()? conflictCode,
+  }) async {
+    await tester.binding.setSurfaceSize(const Size(900, 2100));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final savedPeriods = <Map<String, dynamic>>[];
+    final client = MockClient((request) async {
+      final path = request.url.path;
+      http.Response reply(Map<String, dynamic> body, int status) =>
+          http.Response(jsonEncode(body), status, headers: {
+            'content-type': 'application/json',
+          });
+      if (path == '/v1/companies/company-id/payroll/periods') {
+        if (request.method == 'GET') {
+          return reply({'periods': savedPeriods}, 200);
+        }
+        expect(request.method, 'POST');
+        expect(request.headers['x-operation-id'], isNotEmpty);
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        submissions.add(body);
+        final code = conflictCode?.call();
+        if (code != null) return reply({'error': code}, 409);
+        final period = {'id': 'synthetic-${savedPeriods.length}', ...body};
+        savedPeriods.add(period);
+        return reply({'period': period}, 201);
+      }
+      if (request.method == 'GET' && path.endsWith('-policies')) {
+        return reply({'policies': []}, 200);
+      }
+      if (request.method == 'GET' && path.endsWith('/income-tax-fx-rates')) {
+        return reply({'rates': []}, 200);
+      }
+      fail('Unexpected payroll request: ${request.method} ${request.url}');
+    });
+    addTearDown(client.close);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sessionProvider.overrideWith(_PayrollPeriodsSession.new),
+          hostProvider.overrideWithValue(
+            HostClient(
+              Uri.parse('https://server200:8788'),
+              client,
+              allowLoopbackHttp: false,
+            ),
+          ),
+        ],
+        child: MaterialApp(
+          locale: const Locale('en'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const PayrollPeriodsPage(company: company),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
   testWidgets('creates a payroll period and its numbered Draft run', (
     tester,
   ) async {
@@ -70,7 +168,7 @@ void main() {
       'name': 'Synthetic payroll period',
       'frequency': 'monthly',
       'starts_on': '2026-12-01',
-      'ends_on': '2026-12-01',
+      'ends_on': '2026-12-31',
       'salary_proration_basis': 'calendar_day',
     };
     final client = MockClient((request) async {
@@ -236,7 +334,7 @@ void main() {
         final body = jsonDecode(request.body) as Map<String, dynamic>;
         expect(body['frequency'], 'monthly');
         expect(body['starts_on'], '2026-12-01');
-        expect(body['ends_on'], '2026-12-01');
+        expect(body['ends_on'], '2026-12-31');
         expect(body['salary_proration_basis'], 'calendar_day');
         expect(request.headers['x-operation-id'], isNotEmpty);
         periodCreated = true;
@@ -873,18 +971,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Calendar days').last);
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('payroll-period-start')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('1').last);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('OK').last);
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('payroll-period-end')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('1').last);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('OK').last);
-    await tester.pumpAndSettle();
+    await pickPeriodDate(tester, 'start', DateTime(2026, 12, 1));
     await tester.tap(find.byKey(const ValueKey('payroll-period-save')));
     await tester.pumpAndSettle();
     expect(periodCreated, isTrue);
@@ -1348,148 +1435,136 @@ void main() {
   testWidgets('sets and saves a 28-to-27 monthly payroll cycle', (
     tester,
   ) async {
-    await tester.binding.setSurfaceSize(const Size(900, 2100));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-    Map<String, dynamic>? createdBody;
-    final period = {
-      'id': 'cycle-period-id',
+    final submissions = <Map<String, dynamic>>[];
+    await pumpPeriodForm(tester, submissions);
+    await tester.enterText(periodField('name'), 'Synthetic 28 to 27');
+    await chooseFrequency(tester, '28th to 27th');
+    final starts = DateTime.parse(fieldValue(tester, 'start'));
+    expect(starts.day, 28);
+    expect(
+      DateTime.parse(fieldValue(tester, 'end')),
+      DateTime(starts.year, starts.month + 1, 27),
+    );
+
+    await pickPeriodDate(tester, 'start', DateTime(2027, 1, 27));
+    expect(fieldValue(tester, 'start'), '2026-12-28');
+    expect(fieldValue(tester, 'end'), '2027-01-27');
+    await pickPeriodDate(tester, 'end', DateTime(2027, 1, 28));
+    expect(fieldValue(tester, 'start'), '2027-01-28');
+    expect(fieldValue(tester, 'end'), '2027-02-27');
+    await tapPeriodField(tester, 'save');
+    expect(submissions.single, {
       'name': 'Synthetic 28 to 27',
       'frequency': '28_to_27',
-      'starts_on': '2026-11-28',
-      'ends_on': '2026-12-27',
-    };
-    final client = MockClient((request) async {
-      if (request.url.path ==
-          '/v1/companies/company-id/payroll/absence-deduction-policies') {
-        return http.Response(
-          jsonEncode({'policies': []}),
-          200,
-          headers: {'content-type': 'application/json'},
-        );
-      }
-      if (request.url.path ==
-          '/v1/companies/company-id/payroll/lateness-deduction-policies') {
-        return http.Response(
-          jsonEncode({'policies': []}),
-          200,
-          headers: {'content-type': 'application/json'},
-        );
-      }
-      if (request.url.path ==
-          '/v1/companies/company-id/payroll/early-departure-deduction-policies') {
-        return http.Response(
-          jsonEncode({'policies': []}),
-          200,
-          headers: {'content-type': 'application/json'},
-        );
-      }
-      if (request.url.path ==
-          '/v1/companies/company-id/payroll/nssf-deduction-policies') {
-        return http.Response(
-          jsonEncode({'policies': []}),
-          200,
-          headers: {'content-type': 'application/json'},
-        );
-      }
-      if (request.url.path ==
-          '/v1/companies/company-id/payroll/income-tax-policies') {
-        return http.Response(
-          jsonEncode({'policies': []}),
-          200,
-          headers: {'content-type': 'application/json'},
-        );
-      }
-      if (request.url.path ==
-          '/v1/companies/company-id/payroll/income-tax-fx-rates') {
-        return http.Response(
-          jsonEncode({'rates': []}),
-          200,
-          headers: {'content-type': 'application/json'},
-        );
-      }
-      if (request.url.path ==
-          '/v1/companies/company-id/payroll/night-shift-allowance-policies') {
-        return http.Response(
-          jsonEncode({'policies': []}),
-          200,
-          headers: {'content-type': 'application/json'},
-        );
-      }
-      if (request.url.path == '/v1/companies/company-id/payroll/periods') {
-        if (request.method == 'GET') {
-          return http.Response(
-            jsonEncode({
-              'periods': createdBody == null ? [] : [period],
-            }),
-            200,
-            headers: {'content-type': 'application/json'},
-          );
-        }
-        createdBody = jsonDecode(request.body) as Map<String, dynamic>;
-        return http.Response(
-          jsonEncode({'period': period}),
-          201,
-          headers: {'content-type': 'application/json'},
-        );
-      }
-      fail('Unexpected payroll request: ${request.method} ${request.url}');
+      'starts_on': '2027-01-28',
+      'ends_on': '2027-02-27',
+      'salary_proration_basis': null,
     });
-    addTearDown(client.close);
+    expect(tester.takeException(), isNull);
+  });
 
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          sessionProvider.overrideWith(_PayrollPeriodsSession.new),
-          hostProvider.overrideWithValue(
-            HostClient(
-              Uri.parse('https://server200:8788'),
-              client,
-              allowLoopbackHttp: false,
-            ),
-          ),
-        ],
-        child: MaterialApp(
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: const PayrollPeriodsPage(company: company),
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-    await tester.enterText(
-      find.byKey(const ValueKey('payroll-period-name')),
-      'Synthetic 28 to 27',
-    );
-    await tester.tap(find.byKey(const ValueKey('payroll-period-frequency')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('28th to 27th').last);
-    await tester.pumpAndSettle();
-    final starts = DateTime.parse(
-      tester
-          .widget<TextFormField>(
-            find.byKey(const ValueKey('payroll-period-start')),
-          )
-          .controller!
-          .text,
-    );
-    final ends = DateTime.parse(
-      tester
-          .widget<TextFormField>(
-            find.byKey(const ValueKey('payroll-period-end')),
-          )
-          .controller!
-          .text,
-    );
-    expect(starts.day, 28);
-    expect(ends, DateTime(starts.year, starts.month + 1, 27));
-    await tester.tap(find.byKey(const ValueKey('payroll-period-save')));
-    await tester.pumpAndSettle();
-    expect(createdBody?['frequency'], '28_to_27');
-    expect(
-      createdBody?['starts_on'],
-      starts.toIso8601String().substring(0, 10),
-    );
-    expect(createdBody?['ends_on'], ends.toIso8601String().substring(0, 10));
+  testWidgets('selects full calendar months including leap February', (
+    tester,
+  ) async {
+    final submissions = <Map<String, dynamic>>[];
+    await pumpPeriodForm(tester, submissions);
+    await tester.enterText(periodField('name'), 'Synthetic monthly');
+    await chooseFrequency(tester, 'Monthly');
+    await pickPeriodDate(tester, 'start', DateTime(2100, 12, 31));
+    expect(fieldValue(tester, 'start'), '2100-12-01');
+    expect(fieldValue(tester, 'end'), '2100-12-31');
+    await pickPeriodDate(tester, 'start', DateTime(2027, 2, 15));
+    expect(fieldValue(tester, 'start'), '2027-02-01');
+    expect(fieldValue(tester, 'end'), '2027-02-28');
+    await pickPeriodDate(tester, 'end', DateTime(2028, 2, 29));
+    expect(fieldValue(tester, 'start'), '2028-02-01');
+    expect(fieldValue(tester, 'end'), '2028-02-29');
+    await tapPeriodField(tester, 'save');
+    expect(submissions.single, {
+      'name': 'Synthetic monthly',
+      'frequency': 'monthly',
+      'starts_on': '2028-02-01',
+      'ends_on': '2028-02-29',
+      'salary_proration_basis': null,
+    });
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('requires valid inputs and accepts manual custom ranges', (
+    tester,
+  ) async {
+    final submissions = <Map<String, dynamic>>[];
+    await pumpPeriodForm(tester, submissions);
+    await tapPeriodField(tester, 'save');
+    expect(find.text('Enter a name'), findsOneWidget);
+    expect(find.text('Select a frequency'), findsOneWidget);
+    expect(find.text('Choose a start date'), findsOneWidget);
+    expect(find.text('Choose an end date'), findsOneWidget);
+    expect(submissions, isEmpty);
+
+    await tester.enterText(periodField('name'), 'Synthetic custom');
+    await chooseFrequency(tester, 'Custom');
+    await pickPeriodDate(tester, 'start', DateTime(2027, 3, 8));
+    expect(fieldValue(tester, 'end'), isEmpty);
+    await pickPeriodDate(tester, 'end', DateTime(2027, 3, 7));
+    await tapPeriodField(tester, 'save');
+    expect(find.text('End date must be on or after the start date.'), findsOneWidget);
+    expect(submissions, isEmpty);
+
+    await pickPeriodDate(tester, 'end', DateTime(2027, 4, 12));
+    expect(fieldValue(tester, 'start'), '2027-03-08');
+    await tester.enterText(periodField('name'), 'Synthetic\u0000custom');
+    await tapPeriodField(tester, 'save');
+    expect(find.text('Remove the invalid character from the period name.'), findsOneWidget);
+    expect(submissions, isEmpty);
+    await tester.enterText(periodField('name'), 'Synthetic custom');
+    await tapPeriodField(tester, 'save');
+    expect(submissions.single, {
+      'name': 'Synthetic custom',
+      'frequency': 'custom',
+      'starts_on': '2027-03-08',
+      'ends_on': '2027-04-12',
+      'salary_proration_basis': null,
+    });
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('keeps entered values on server overlap and duplicate conflicts', (
+    tester,
+  ) async {
+    final submissions = <Map<String, dynamic>>[];
+    String? conflictCode = 'payroll_conflict';
+    await pumpPeriodForm(tester, submissions, conflictCode: () => conflictCode);
+    await tester.enterText(periodField('name'), 'Synthetic period');
+    await chooseFrequency(tester, 'Custom');
+    await pickPeriodDate(tester, 'start', DateTime(2027, 4, 12));
+    await pickPeriodDate(tester, 'end', DateTime(2027, 4, 12));
+    await tapPeriodField(tester, 'save');
+    expect(submissions, hasLength(1));
+    expect(find.textContaining('Check the dates for an overlap'), findsOneWidget);
+    expect(fieldValue(tester, 'name'), 'Synthetic period');
+    expect(fieldValue(tester, 'start'), '2027-04-12');
+    expect(fieldValue(tester, 'end'), '2027-04-12');
+
+    conflictCode = 'payroll_duplicate';
+    await tapPeriodField(tester, 'save');
+    expect(submissions, hasLength(2));
+    expect(find.text('This payroll period already exists.'), findsOneWidget);
+    expect(find.textContaining('Check the dates for an overlap'), findsNothing);
+    conflictCode = null;
+    await pickPeriodDate(tester, 'start', DateTime(2027, 4, 13));
+    await pickPeriodDate(tester, 'end', DateTime(2027, 4, 13));
+    await tapPeriodField(tester, 'save');
+    expect(submissions, hasLength(3));
+    expect(submissions.last, {
+      'name': 'Synthetic period',
+      'frequency': 'custom',
+      'starts_on': '2027-04-13',
+      'ends_on': '2027-04-13',
+      'salary_proration_basis': null,
+    });
+    expect(fieldValue(tester, 'name'), isEmpty);
+    expect(find.text('Synthetic period'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

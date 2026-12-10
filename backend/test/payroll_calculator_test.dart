@@ -1,7 +1,184 @@
 import 'package:hrpro_backend/src/application/payroll_calculator.dart';
+import 'package:hrpro_backend/src/application/payroll_formula_engine.dart';
 import 'package:test/test.dart';
 
 void main() {
+  group('payroll formula engine', () {
+    PayrollFormulaSnapshot snapshot(String expression, Set<String> names) =>
+        PayrollFormulaSnapshot(
+          formulaId: 'standard-overtime',
+          version: 3,
+          expression: expression,
+          allowlist: names,
+        );
+
+    test(
+      'evaluates safe integer arithmetic exactly with declared variables',
+      () {
+        final plan = snapshot('(base + hours * rate) / 2', {
+          'base',
+          'hours',
+          'rate',
+        }).compile();
+
+        expect(
+          plan.evaluate({
+            'base': BigInt.from(100),
+            'hours': BigInt.from(3),
+            'rate': BigInt.from(10),
+          }),
+          BigInt.from(65),
+        );
+        expect(plan.formulaId, 'standard-overtime');
+        expect(plan.version, 3);
+        expect(plan.variables, containsAll({'base', 'hours', 'rate'}));
+      },
+    );
+
+    test('rejects missing and extra variables', () {
+      final plan = snapshot('base + allowance', {'base', 'allowance'}).compile();
+      expect(
+        () => plan.evaluate({'base': BigInt.from(100)}),
+        throwsA(isA<ArgumentError>()),
+      );
+      expect(
+        () => plan.evaluate({
+          'base': BigInt.from(100),
+          'allowance': BigInt.from(5),
+          'unlisted': BigInt.one,
+        }),
+        throwsA(isA<ArgumentError>()),
+      );
+    });
+
+    test('rejects names, calls, and executable code outside the grammar', () {
+      expect(
+        () => snapshot('salary + injected', {'salary'}).compile(),
+        throwsA(isA<ArgumentError>()),
+      );
+      expect(
+        () => snapshot('max(salary, 1)', {'salary'}).compile(),
+        throwsA(isA<FormatException>()),
+      );
+      expect(
+        () => snapshot('salary; throw 1', {'salary'}).compile(),
+        throwsA(isA<FormatException>()),
+      );
+      expect(
+        () => snapshot('salary.toString()', {'salary'}).compile(),
+        throwsA(isA<FormatException>()),
+      );
+      expect(
+        () => snapshot('salary + Process.start', {'salary'}).compile(),
+        throwsA(isA<FormatException>()),
+      );
+    });
+
+    test('rejects malformed and non-integral expressions', () {
+      expect(
+        () => snapshot('base + * 2', {'base'}).compile(),
+        throwsA(isA<FormatException>()),
+      );
+      expect(
+        () => snapshot('7 / 2', {}).compile().evaluate({}),
+        throwsA(isA<FormatException>()),
+      );
+      expect(snapshot('9 / 3', {}).compile().evaluate({}), BigInt.from(3));
+      expect(
+        () => snapshot('7 / divisor', {'divisor'}).compile().evaluate({
+          'divisor': BigInt.zero,
+        }),
+        throwsA(isA<IntegerDivisionByZeroException>()),
+      );
+    });
+
+    test('enforces expression, token, literal, and numeric bounds', () {
+      expect(
+        () => snapshot(List.filled(4097, '1').join(), {}).compile(),
+        throwsA(isA<ArgumentError>()),
+      );
+      final maxLengthExpression = '1${List.filled(4095, ' ').join()}';
+      expect(
+        maxLengthExpression.length,
+        4096,
+      );
+      expect(
+        snapshot(maxLengthExpression, {}).compile().evaluate({}),
+        BigInt.one,
+      );
+      expect(
+        () => snapshot(List.filled(257, '1').join('+'), {}).compile(),
+        throwsA(isA<FormatException>()),
+      );
+      expect(
+        () => snapshot(List.filled(1235, '1').join(), {}).compile(),
+        throwsA(isA<FormatException>()),
+      );
+      final plan = snapshot('amount', {'amount'}).compile();
+      expect(
+        () => plan.evaluate({'amount': BigInt.one << 4096}),
+        throwsA(isA<RangeError>()),
+      );
+    });
+
+    test('binds result lines to the selected formula version', () {
+      final selected = snapshot('base + bonus', {'base', 'bonus'});
+      final line = evaluatePayrollFormulaLine(
+        snapshot: selected,
+        expectedFormulaId: 'standard-overtime',
+        expectedVersion: 3,
+        code: 'CUSTOM_EARNING',
+        kind: PayrollLineKind.earning,
+        currency: 'USD',
+        variables: {'base': BigInt.from(1000), 'bonus': BigInt.from(25)},
+        sourceKind: 'approved_formula',
+        sourceId: 'run-source-1',
+      );
+
+      expect(line.amountMinor, 1025);
+      expect(line.code, 'CUSTOM_EARNING');
+      expect(line.kind, PayrollLineKind.earning);
+      expect(line.currency, 'USD');
+      expect(line.sourceKind, 'approved_formula');
+      expect(line.sourceId, 'run-source-1');
+      expect(
+        () => evaluatePayrollFormulaLine(
+          snapshot: selected,
+          expectedFormulaId: 'standard-overtime',
+          expectedVersion: 2,
+          code: 'CUSTOM_EARNING',
+          kind: PayrollLineKind.earning,
+          currency: 'USD',
+          variables: {'base': BigInt.from(1000), 'bonus': BigInt.from(25)},
+        ),
+        throwsA(isA<ArgumentError>()),
+      );
+    });
+
+    test('refuses nonpositive and out-of-int64 payroll amounts', () {
+      for (final expression in ['0', '-1', '9223372036854775808']) {
+        final selected = snapshot(expression, {}).compile();
+        expect(
+          () => evaluatePayrollFormulaLine(
+            snapshot: PayrollFormulaSnapshot(
+              formulaId: selected.formulaId,
+              version: selected.version,
+              expression: selected.expression,
+              allowlist: selected.allowlist,
+            ),
+            expectedFormulaId: selected.formulaId,
+            expectedVersion: selected.version,
+            code: 'CUSTOM_EARNING',
+            kind: PayrollLineKind.earning,
+            currency: 'USD',
+            variables: const {},
+          ),
+          throwsA(anyOf(isA<ArgumentError>(), isA<RangeError>())),
+        );
+      }
+    });
+  });
+
   group('approved overtime earnings', () {
     test(
       'hourly pay adds only the configured premium with half-up rounding',
@@ -878,6 +1055,27 @@ void main() {
     expect(summary.totalsByCurrency['LBP']!.netMinor, 100000000);
   });
 
+  test('checks per-currency payroll total overflow', () {
+    const maxInt64 = 0x7fffffffffffffff;
+    expect(
+      () => calculatePayroll([
+        PayrollLine(
+          code: 'large_salary',
+          kind: PayrollLineKind.earning,
+          currency: 'USD',
+          amountMinor: maxInt64,
+        ),
+        PayrollLine(
+          code: 'small_bonus',
+          kind: PayrollLineKind.earning,
+          currency: 'USD',
+          amountMinor: 1,
+        ),
+      ]),
+      throwsA(isA<RangeError>()),
+    );
+  });
+
   test('rejects invalid currency, amount, or incomplete source linkage', () {
     expect(
       () => PayrollLine(
@@ -1027,6 +1225,196 @@ void main() {
           baseSalaryMinor: 220000,
           currency: 'USD',
           policy: unpaidAnnualLeave,
+        ),
+        throwsArgumentError,
+      );
+      expect(
+        () => calculateApprovedLeaveDeduction(
+          leaveId: 'synthetic-leave',
+          leaveType: 'annual',
+          status: 'approved',
+          unitsInPayrollPeriod: 23,
+          baseSalaryMinor: 220000,
+          currency: 'USD',
+          policy: unpaidAnnualLeave,
+        ),
+        throwsArgumentError,
+      );
+    });
+  });
+
+  group('calculateApprovedLeaveEarning', () {
+    test('pays full and partial leave only under explicit policy', () {
+      final fullPaid = calculateApprovedLeaveEarning(
+        leaveId: 'synthetic-full-paid-leave',
+        leaveType: 'annual',
+        status: 'approved',
+        unitsInPayrollPeriod: 1,
+        baseSalaryMinor: 220000,
+        currency: 'USD',
+        policy: const LeavePayPolicy(
+          leaveType: 'annual',
+          paidBasisPoints: 10000,
+          unitBasis: LeavePayUnitBasis.scheduledWorkDay,
+          unitsPerPayrollPeriod: 22,
+        ),
+      );
+      expect(fullPaid, isNotNull);
+      expect(fullPaid!.amountMinor, 10000);
+      expect(fullPaid.kind, PayrollLineKind.earning);
+      expect(fullPaid.sourceKind, 'leave');
+      expect(fullPaid.sourceId, 'synthetic-full-paid-leave');
+
+      final halfPaid = calculateApprovedLeaveEarning(
+        leaveId: 'synthetic-half-paid-leave',
+        leaveType: 'annual',
+        status: 'approved',
+        unitsInPayrollPeriod: 1,
+        baseSalaryMinor: 220000,
+        currency: 'USD',
+        policy: const LeavePayPolicy(
+          leaveType: 'annual',
+          paidBasisPoints: 5000,
+          unitBasis: LeavePayUnitBasis.calendarDay,
+          unitsPerPayrollPeriod: 22,
+        ),
+      );
+      expect(halfPaid?.amountMinor, 5000);
+      expect(halfPaid?.kind, PayrollLineKind.earning);
+      expect(halfPaid?.sourceKind, 'leave');
+    });
+
+    test('returns no earning for unpaid or nonapproved leave', () {
+      for (final status in ['approved', 'pending', 'rejected']) {
+        expect(
+          calculateApprovedLeaveEarning(
+            leaveId: 'synthetic-unpaid-leave',
+            leaveType: 'annual',
+            status: status,
+            unitsInPayrollPeriod: 1,
+            baseSalaryMinor: 220000,
+            currency: 'USD',
+            policy: const LeavePayPolicy(
+              leaveType: 'annual',
+              paidBasisPoints: 0,
+              unitBasis: LeavePayUnitBasis.scheduledWorkDay,
+              unitsPerPayrollPeriod: 22,
+            ),
+          ),
+          isNull,
+        );
+      }
+    });
+
+    test('rounds half-minor units up and suppresses a zero rounded earning', () {
+      final roundedUp = calculateApprovedLeaveEarning(
+        leaveId: 'synthetic-rounding-leave',
+        leaveType: 'annual',
+        status: 'approved',
+        unitsInPayrollPeriod: 1,
+        baseSalaryMinor: 1,
+        currency: 'USD',
+        policy: const LeavePayPolicy(
+          leaveType: 'annual',
+          paidBasisPoints: 10000,
+          unitBasis: LeavePayUnitBasis.scheduledWorkDay,
+          unitsPerPayrollPeriod: 2,
+        ),
+      );
+      expect(roundedUp?.amountMinor, 1);
+
+      expect(
+        calculateApprovedLeaveEarning(
+          leaveId: 'synthetic-zero-rounding-leave',
+          leaveType: 'annual',
+          status: 'approved',
+          unitsInPayrollPeriod: 1,
+          baseSalaryMinor: 1,
+          currency: 'USD',
+          policy: const LeavePayPolicy(
+            leaveType: 'annual',
+            paidBasisPoints: 5000,
+            unitBasis: LeavePayUnitBasis.scheduledWorkDay,
+            unitsPerPayrollPeriod: 2,
+          ),
+        ),
+        isNull,
+      );
+    });
+
+    test('keeps large intermediate arithmetic exact in minor units', () {
+      const maxInt64 = 0x7fffffffffffffff;
+      final line = calculateApprovedLeaveEarning(
+        leaveId: 'synthetic-large-leave',
+        leaveType: 'annual',
+        status: 'approved',
+        unitsInPayrollPeriod: 22,
+        baseSalaryMinor: maxInt64,
+        currency: 'LBP',
+        policy: const LeavePayPolicy(
+          leaveType: 'annual',
+          paidBasisPoints: 10000,
+          unitBasis: LeavePayUnitBasis.scheduledWorkDay,
+          unitsPerPayrollPeriod: 22,
+        ),
+      );
+      expect(line?.amountMinor, maxInt64);
+    });
+
+    test('rejects leave policy, denominator, identity, and currency mismatches', () {
+      const annualPolicy = LeavePayPolicy(
+        leaveType: 'annual',
+        paidBasisPoints: 5000,
+        unitBasis: LeavePayUnitBasis.scheduledWorkDay,
+        unitsPerPayrollPeriod: 22,
+      );
+      for (final units in [0, 23]) {
+        expect(
+          () => calculateApprovedLeaveEarning(
+            leaveId: 'synthetic-leave',
+            leaveType: 'annual',
+            status: 'approved',
+            unitsInPayrollPeriod: units,
+            baseSalaryMinor: 220000,
+            currency: 'USD',
+            policy: annualPolicy,
+          ),
+          throwsArgumentError,
+        );
+      }
+      expect(
+        () => calculateApprovedLeaveEarning(
+          leaveId: 'synthetic-leave',
+          leaveType: 'sick',
+          status: 'approved',
+          unitsInPayrollPeriod: 1,
+          baseSalaryMinor: 220000,
+          currency: 'USD',
+          policy: annualPolicy,
+        ),
+        throwsArgumentError,
+      );
+      expect(
+        () => calculateApprovedLeaveEarning(
+          leaveId: '',
+          leaveType: 'annual',
+          status: 'approved',
+          unitsInPayrollPeriod: 1,
+          baseSalaryMinor: 220000,
+          currency: 'USD',
+          policy: annualPolicy,
+        ),
+        throwsArgumentError,
+      );
+      expect(
+        () => calculateApprovedLeaveEarning(
+          leaveId: 'synthetic-leave',
+          leaveType: 'annual',
+          status: 'approved',
+          unitsInPayrollPeriod: 1,
+          baseSalaryMinor: 220000,
+          currency: 'US\$',
+          policy: annualPolicy,
         ),
         throwsArgumentError,
       );
@@ -1258,5 +1646,25 @@ void main() {
         isNull,
       );
     });
+
+    test('rejects a per-workday total beyond signed int64', () {
+      const maxInt64 = 0x7fffffffffffffff;
+      expect(
+        compensationAllowanceMinor(
+          rateMinor: 1,
+          basis: 'per_workday',
+          periodFrequency: 'weekly',
+          startsOn: DateTime(2029, 3, 5),
+          endsOn: DateTime(2029, 3, 11),
+          attendanceTotals: {
+            'daily_full_work_days': maxInt64,
+            'daily_partial_work_days': 1,
+          },
+        ),
+        isNull,
+      );
+    });
   });
 }
+
+
