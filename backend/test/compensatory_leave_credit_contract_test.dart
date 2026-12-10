@@ -39,7 +39,7 @@ void main() {
       expect(intent.state, 'pending');
       expect(
         intent.idempotencyKey,
-        'compensatory-leave:v1:$_company:$_decision:$_employee',
+        'compensatory-leave:v1:$_company:$_decision',
       );
     });
 
