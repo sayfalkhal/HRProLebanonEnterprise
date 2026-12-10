@@ -87,7 +87,9 @@ final class AttendanceRequest {
         final employeeValue = request.uri.queryParameters['employee_id'];
         final employmentTypeValue =
             request.uri.queryParameters['employment_type_id'];
-        if ([branchValue, employeeValue, employmentTypeValue]
+        final employeeGroupValue =
+            request.uri.queryParameters['employee_group_id'];
+        if ([branchValue, employeeValue, employmentTypeValue, employeeGroupValue]
                 .where((value) => value != null)
                 .length >
             1) {
@@ -102,6 +104,9 @@ final class AttendanceRequest {
             employmentType: employmentTypeValue == null
                 ? null
                 : _uuid(employmentTypeValue),
+            employeeGroup: employeeGroupValue == null
+                ? null
+                : _uuid(employeeGroupValue),
           ),
         });
         return true;
@@ -221,7 +226,8 @@ final class AttendanceRequest {
         final branchValue = body['branch_id'];
         final employeeValue = body['employee_id'];
         final employmentTypeValue = body['employment_type_id'];
-        if ([branchValue, employeeValue, employmentTypeValue]
+        final employeeGroupValue = body['employee_group_id'];
+        if ([branchValue, employeeValue, employmentTypeValue, employeeGroupValue]
                 .where((value) => value != null)
                 .length !=
             1) {
@@ -241,6 +247,9 @@ final class AttendanceRequest {
           employmentType: employmentTypeValue == null
               ? null
               : _uuid(employmentTypeValue),
+          employeeGroup: employeeGroupValue == null
+              ? null
+              : _uuid(employeeGroupValue),
           operation: operationId(request),
           effectiveFrom: _date(body['effective_from'], 'effective_from'),
           applicability: applicability,

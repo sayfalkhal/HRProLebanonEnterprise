@@ -99,6 +99,7 @@ import 'organization_request.dart';
 import 'job_title_request.dart';
 import 'employee_grade_request.dart';
 import 'employment_type_request.dart';
+import 'employee_group_request.dart';
 import 'company_role_request.dart';
 import 'branch_role_request.dart';
 
@@ -112,6 +113,7 @@ class Api {
   late final _jobTitleRequest = JobTitleRequest(store);
   late final _employeeGradeRequest = EmployeeGradeRequest(store);
   late final _employmentTypeRequest = EmploymentTypeRequest(store);
+  late final _employeeGroupRequest = EmployeeGroupRequest(store);
   late final _companyRoleRequest = CompanyRoleRequest(store);
   late final _branchRoleRequest = BranchRoleRequest(store);
   late final _dashboardRequest = DashboardRequest(
@@ -338,6 +340,7 @@ class Api {
               !await _jobTitleRequest.handle(request) &&
               !await _employeeGradeRequest.handle(request) &&
               !await _employmentTypeRequest.handle(request) &&
+              !await _employeeGroupRequest.handle(request) &&
               !await _branchRoleRequest.handle(request) &&
               !await _companyRoleRequest.handle(request) &&
               !await _employeeIdentityBindingRequest.handle(request) &&

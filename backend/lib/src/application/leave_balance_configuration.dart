@@ -113,7 +113,7 @@ final class LeaveBalanceRule {
       if (!_keys(selector, {'kind'}) || selectorId != null) {
         throw const LeaveBalanceConfiguration();
       }
-    } else if ({'employee', 'grade', 'employment_type', 'contract'}
+    } else if ({'employee', 'grade', 'employment_type', 'employee_group', 'contract'}
         .contains(selectorKind)) {
       if (!_keys(selector, {'kind', 'id'})) throw const LeaveBalanceConfiguration();
     } else {

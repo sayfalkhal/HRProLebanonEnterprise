@@ -55,6 +55,8 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
   List<BranchRecord> _branches = [];
   List<EmploymentTypeRecord> _employmentTypes = [];
   bool _employmentTypesUnavailable = false;
+  List<EmployeeGroupRecord> _employeeGroups = [];
+  bool _employeeGroupsUnavailable = false;
   Map<String, EmployeeBranchCapabilities> _employeeBranchCapabilities = {};
   List<Map<String, dynamic>> _events = [];
   var _eventsHasMore = false;
@@ -129,7 +131,8 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
   bool get _canShowHolidayCalendar =>
       _canReadSensitive ||
       _holidayRuleBranches.isNotEmpty ||
-      _holidayRuleEmployees.isNotEmpty;
+      _holidayRuleEmployees.isNotEmpty ||
+      _holidayRuleEmployeeGroups.isNotEmpty;
 
   bool get _canManageHolidayRuleContext {
     if (_holidayContext == 'employment_type') {
@@ -137,6 +140,13 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
           _canReadSensitive &&
           _holidayRuleEmploymentTypes.any(
             (type) => type.id == _holidayContextTargetId,
+          );
+    }
+    if (_holidayContext == 'employee_group') {
+      return _canManage &&
+          _canReadSensitive &&
+          _holidayRuleEmployeeGroups.any(
+            (group) => group.id == _holidayContextTargetId,
           );
     }
     if (_holidayContext == 'branch') {
@@ -159,6 +169,16 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
               (type) =>
                   type.companyId == widget.company.id && !type.archived,
             )
+            .toList()
+      : const [];
+
+  List<EmployeeGroupRecord> get _holidayRuleEmployeeGroups =>
+      _canManage && _canReadSensitive
+      ? _employeeGroups
+            .where((group) =>
+                (group.companyId.isEmpty ||
+                    group.companyId == widget.company.id) &&
+                !group.archived)
             .toList()
       : const [];
 
@@ -375,6 +395,8 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
           _branches = [];
           _employmentTypes = [];
           _employmentTypesUnavailable = false;
+          _employeeGroups = [];
+          _employeeGroupsUnavailable = false;
           _employeeBranchCapabilities = {};
           _events = [];
           _eventsHasMore = false;
@@ -433,6 +455,10 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
       _error = null;
       _employees = [];
       _branches = [];
+      _employmentTypes = [];
+      _employmentTypesUnavailable = false;
+      _employeeGroups = [];
+      _employeeGroupsUnavailable = false;
       _employeeBranchCapabilities = {};
       _events = [];
       _eventsHasMore = false;
@@ -479,6 +505,8 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
       final branches = branchDirectory.items.where((b) => !b.archived).toList();
       var employmentTypes = <EmploymentTypeRecord>[];
       var employmentTypesUnavailable = false;
+      var employeeGroups = <EmployeeGroupRecord>[];
+      var employeeGroupsUnavailable = false;
       if (directory.canManage && directory.canReadSensitive) {
         try {
           final typeDirectory = await host.employmentTypes(
@@ -489,6 +517,16 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
         } catch (_) {
           employmentTypes = [];
           employmentTypesUnavailable = true;
+        }
+        try {
+          final groupDirectory = await host.employeeGroups(
+            token,
+            widget.company.id,
+          );
+          employeeGroups = groupDirectory.items;
+        } catch (_) {
+          employeeGroups = [];
+          employeeGroupsUnavailable = true;
         }
       }
       final branchOnly = !directory.canReadSensitive;
@@ -567,6 +605,8 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
           _branches = branches;
           _employmentTypes = employmentTypes;
           _employmentTypesUnavailable = employmentTypesUnavailable;
+          _employeeGroups = employeeGroups;
+          _employeeGroupsUnavailable = employeeGroupsUnavailable;
           _employeeBranchCapabilities = directory.branchCapabilities;
           _reportEmployeeId = reportEmployee;
           _reportBranchId = reportBranch;
@@ -704,6 +744,41 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
         }
         return;
       }
+    } else if (selectedContext == 'employee_group') {
+      if (selectedTargetId == null) {
+        if (mounted) {
+          setState(() {
+            _holidays = [];
+            _holidayLoading = false;
+            _holidayLoadIssue = null;
+          });
+        }
+        return;
+      }
+      if (_employeeGroupsUnavailable) {
+        if (mounted) {
+          setState(() {
+            _holidays = [];
+            _holidayLoading = false;
+            _holidayLoadIssue = null;
+          });
+        }
+        return;
+      }
+      if (!_canManage ||
+          !_canReadSensitive ||
+          !_holidayRuleEmployeeGroups.any(
+            (group) => group.id == selectedTargetId,
+          )) {
+        if (mounted) {
+          setState(() {
+            _holidays = [];
+            _holidayLoading = false;
+            _holidayLoadIssue = _HolidayContextIssue.denied;
+          });
+        }
+        return;
+      }
     } else if (selectedContext == 'branch') {
       if (selectedTargetId == null) {
         if (mounted) {
@@ -775,6 +850,9 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
             branchId: branchId,
             employeeId: employeeId,
             employmentTypeId: selectedContext == 'employment_type'
+                ? selectedTargetId
+                : null,
+            employeeGroupId: selectedContext == 'employee_group'
                 ? selectedTargetId
                 : null,
           );
@@ -1772,6 +1850,9 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
     final employmentTypeId = selectedContext == 'employment_type'
         ? selectedTargetId
         : null;
+    final employeeGroupId = selectedContext == 'employee_group'
+        ? selectedTargetId
+        : null;
     final pendingDraft = _pendingHolidayRuleDraft;
     final isRetryOfSameRequest =
         _pendingHolidayRuleDraftKey == contextKey &&
@@ -1799,6 +1880,7 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
             branchId: branchId,
             employeeId: employeeId,
             employmentTypeId: employmentTypeId,
+            employeeGroupId: employeeGroupId,
             effectiveFrom: value.effectiveFrom,
             applicability: value.applicability,
             reason: value.reason,
@@ -3095,6 +3177,18 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
       'Employee rule',
       'Règle de l’employé',
     ),
+    'employee_group_rule' => _attendanceText(
+      context,
+      'قاعدة مجموعة الموظفين',
+      'Employee group rule',
+      'Règle du groupe de salariés',
+    ),
+    'employment_type_rule' => _attendanceText(
+      context,
+      'قاعدة نوع التوظيف',
+      'Employment type rule',
+      'Règle du type d’emploi',
+    ),
     _ => _attendanceText(
       context,
       'سجل الانطباق',
@@ -3102,6 +3196,20 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
       'Historique d’applicabilité',
     ),
   };
+
+  String _employeeGroupNameOrId(String id) => _employeeGroups
+      .where((group) => group.id == id)
+      .firstOrNull
+      ?.name(Localizations.localeOf(context).languageCode) ?? id;
+
+  List<Map<String, dynamic>> _employeeGroupCloseMemberships(Object? value) =>
+      value is List
+      ? [
+          for (final item in value)
+            if (item is Map && item['employee_group_id'] is String)
+              Map<String, dynamic>.from(item),
+        ]
+      : const [];
 
   Widget _holidayHistoryExpansion(
     Map<String, dynamic> holiday,
@@ -3117,6 +3225,28 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
       ),
     ),
     children: [
+      for (final membership in _employeeGroupCloseMemberships(
+        holiday['employee_group_memberships_at_close'],
+      ))
+        ListTile(
+          key: ValueKey(
+            'attendance-holiday-group-close-${holiday['id']}-${membership['employee_group_id']}',
+          ),
+          dense: true,
+          leading: const Icon(Icons.groups_outlined),
+          title: Text(
+            '${_attendanceText(context, 'مجموعة الإغلاق', 'Group at close', 'Groupe à la clôture')}: ${_employeeGroupNameOrId(membership['employee_group_id'] as String)}',
+          ),
+          subtitle: Text(
+            [
+              '${_attendanceText(context, 'معرّف المجموعة المحفوظ', 'Stored group ID', 'Identifiant du groupe enregistré')}: ${membership['employee_group_id']}',
+              if (membership['assignment_id'] is String)
+                '${_attendanceText(context, 'حدث العضوية المحفوظ', 'Stored membership event', 'Événement d’adhésion enregistré')}: ${membership['assignment_id']}',
+              if (membership['effective_from'] is String)
+                '${_attendanceText(context, 'عضوية سارية من', 'Membership effective from', 'Adhésion en vigueur depuis')} ${membership['effective_from']}',
+            ].join(' · '),
+          ),
+        ),
       for (final entry in history)
         ListTile(
           dense: true,
@@ -3130,6 +3260,14 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
                 '${_attendanceText(context, 'ساري من', 'Effective from', 'En vigueur le')} ${entry['effective_from']}',
               if (entry['created_at'] is String)
                 '${_attendanceText(context, 'سُجّل', 'Recorded', 'Enregistré')} ${entry['created_at']}',
+              if (entry['employee_group_name'] is String)
+                '${_attendanceText(context, 'المجموعة', 'Group', 'Groupe')}: ${entry['employee_group_name']}',
+              if (entry['employee_group_id'] is String)
+                '${_attendanceText(context, 'المجموعة', 'Group', 'Groupe')}: ${_employeeGroupNameOrId(entry['employee_group_id'] as String)} · ${entry['employee_group_id']}',
+              if (entry['employee_group_code'] is String)
+                '${_attendanceText(context, 'رمز المجموعة', 'Group code', 'Code du groupe')}: ${entry['employee_group_code']}',
+              if (entry['employment_type_name'] is String)
+                '${_attendanceText(context, 'نوع التوظيف', 'Employment type', 'Type d’emploi')}: ${entry['employment_type_name']}',
               if (entry['reason'] is String &&
                   (entry['reason'] as String).trim().isNotEmpty)
                 '${_attendanceText(context, 'السبب', 'Reason', 'Motif')}: ${entry['reason']}',
@@ -3170,6 +3308,7 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
     final ruleBranches = _holidayRuleBranches;
     final ruleEmployees = _holidayRuleEmployees;
     final ruleEmploymentTypes = _holidayRuleEmploymentTypes;
+    final ruleEmployeeGroups = _holidayRuleEmployeeGroups;
     final contextItems = <DropdownMenuItem<String>>[
       if (_canReadSensitive)
         DropdownMenuItem(
@@ -3196,6 +3335,13 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
               'Employment type',
               'Type d’emploi',
             ),
+          ),
+        ),
+      if (ruleEmployeeGroups.isNotEmpty)
+        DropdownMenuItem(
+          value: 'employee_group',
+          child: Text(
+            _attendanceText(context, 'مجموعة موظفين', 'Employee group', 'Groupe de salariés'),
           ),
         ),
     ];
@@ -3393,6 +3539,35 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
               ),
             ),
           ],
+          if (_holidayContext == 'employee_group') ...[
+            const SizedBox(height: 8),
+            KeyedSubtree(
+              key: const ValueKey('attendance-holiday-target-employee-group'),
+              child: DropdownButtonFormField<String>(
+                key: const ValueKey('attendance-holiday-context-target'),
+                initialValue: ruleEmployeeGroups.any(
+                  (group) => group.id == _holidayContextTargetId,
+                )
+                    ? _holidayContextTargetId
+                    : null,
+                isExpanded: true,
+                decoration: InputDecoration(
+                  labelText: _attendanceText(context, 'مجموعة الموظفين', 'Employee group', 'Groupe de salariés'),
+                ),
+                items: [
+                  for (final group in ruleEmployeeGroups)
+                    DropdownMenuItem(
+                      value: group.id,
+                      child: Text(
+                        group.name(Localizations.localeOf(context).languageCode),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                ],
+                onChanged: _working ? null : _selectHolidayContextTarget,
+              ),
+            ),
+          ],
           if (_holidayContext != 'company' && contextValue != null)
             Padding(
               padding: const EdgeInsets.only(top: 6),
@@ -3433,6 +3608,19 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
                 style: TextStyle(color: Theme.of(context).colorScheme.error),
               ),
             ),
+          if (_employeeGroupsUnavailable && _canManage && _canReadSensitive)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Text(
+                _attendanceText(
+                  context,
+                  'تعذّر تحميل مجموعات الموظفين. يبقى تقويم الشركة متاحاً.',
+                  'Could not load employee groups. The company calendar remains available.',
+                  'Impossible de charger les groupes de salariés. Le calendrier de l’entreprise reste disponible.',
+                ),
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+            ),
           if (_holidayContext != 'company' &&
               contextValue != null &&
               _holidayContextTargetId == null)
@@ -3445,6 +3633,13 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
                         'اختر فرعاً لعرض قواعده.',
                         'Select a branch to view its rules.',
                         'Sélectionnez une succursale pour afficher ses règles.',
+                      )
+                    : _holidayContext == 'employee_group'
+                    ? _attendanceText(
+                        context,
+                        'اختر مجموعة موظفين لعرض قواعدها.',
+                        'Select an employee group to view its rules.',
+                        'Sélectionnez un groupe de salariés pour afficher ses règles.',
                       )
                     : _holidayContext == 'employment_type'
                     ? _attendanceText(
