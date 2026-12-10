@@ -15,54 +15,6 @@ final class PayrollPeriodUnsupported implements Exception {
   const PayrollPeriodUnsupported();
 }
 
-/// Calculates a paid leave earning only from an approved leave and an
-/// explicitly configured company policy. Monetary values stay in minor units.
-PayrollLine? calculateApprovedLeaveEarning({
-  required String leaveId,
-  required String leaveType,
-  required String status,
-  required int unitsInPayrollPeriod,
-  required int baseSalaryMinor,
-  required String currency,
-  required LeavePayPolicy policy,
-}) {
-  policy.validate();
-  if (status != 'approved') return null;
-  if (leaveType != policy.leaveType) {
-    throw ArgumentError('Leave type does not match its payroll policy');
-  }
-  if (!RegExp(r'^[A-Z]{3}$').hasMatch(currency)) {
-    throw ArgumentError.value(currency, 'currency', 'Use a 3-letter code');
-  }
-  if (leaveId.isEmpty ||
-      unitsInPayrollPeriod <= 0 ||
-      unitsInPayrollPeriod > policy.unitsPerPayrollPeriod ||
-      baseSalaryMinor <= 0) {
-    throw ArgumentError('Invalid approved leave payroll input');
-  }
-  if (policy.paidBasisPoints == 0) return null;
-  final numerator =
-      BigInt.from(baseSalaryMinor) *
-      BigInt.from(policy.paidBasisPoints) *
-      BigInt.from(unitsInPayrollPeriod);
-  final denominator =
-      BigInt.from(10000) * BigInt.from(policy.unitsPerPayrollPeriod);
-  final roundedMinor =
-      (numerator * BigInt.two + denominator) ~/ (denominator * BigInt.two);
-  if (roundedMinor == BigInt.zero) return null;
-  if (roundedMinor > BigInt.from(0x7fffffffffffffff)) {
-    throw RangeError('Approved leave earning exceeds the supported amount');
-  }
-  return PayrollLine(
-    code: 'paid_leave_$leaveType',
-    kind: PayrollLineKind.earning,
-    currency: currency,
-    amountMinor: roundedMinor.toInt(),
-    sourceKind: 'leave',
-    sourceId: leaveId,
-  );
-}
-
 void validatePayrollPeriodDates({
   required String frequency,
   required String startsOn,
@@ -2523,21 +2475,51 @@ final class PayrollRuns {
       final calculatedEmployeeIds = [
         for (final row in employees) row[0] as String,
       ];
-      final scheduleTimelines = await readScheduleTimelines(
-        tx,
-        cipher,
-        company: company,
-        employees: calculatedEmployeeIds,
-        from: _dateText(starts),
-        to: _dateText(ends),
-      );
-      final scheduleHolidaysByEmployee = await readScheduleHolidaysByEmployee(
-        tx,
-        company: company,
-        employees: calculatedEmployeeIds,
-        from: _dateText(starts),
-        to: _dateText(ends),
-      );
+      final scheduleTimelines = selectedEmployees != null
+          ? <String, ScheduleTimeline>{}
+          : await readScheduleTimelines(
+              tx,
+              cipher,
+              company: company,
+              employees: calculatedEmployeeIds,
+              from: _dateText(starts),
+              to: _dateText(ends),
+            );
+      final scheduleHolidaysByEmployee = selectedEmployees != null
+          ? <String, Map<String, Map<String, dynamic>>>{}
+          : await readScheduleHolidaysByEmployee(
+              tx,
+              company: company,
+              employees: calculatedEmployeeIds,
+              from: _dateText(starts),
+              to: _dateText(ends),
+            );
+      final inputSnapshots = selectedEmployees == null
+          ? <String, Map<String, dynamic>>{}
+          : await loadPayrollInputSnapshots(
+              tx,
+              company: company,
+              run: run,
+              employees: selectedEmployees,
+            );
+      if (selectedEmployees == null) {
+        for (final employeeRow in employees) {
+          final employee = employeeRow[0] as String;
+          inputSnapshots[employee] = await capturePayrollInputSnapshot(
+            tx,
+            actor: actor,
+            company: company,
+            run: run,
+            employeeRow: employeeRow,
+            starts: starts,
+            ends: ends,
+            frequency: frequency,
+            salaryProrationBasis: salaryProrationBasis,
+            schedule: scheduleTimelines[employee],
+            holidays: scheduleHolidaysByEmployee[employee] ?? const {},
+          );
+        }
+      }
       var lineCount = 0;
       var issueCount = employees.isEmpty
           ? 1
@@ -2556,7 +2538,9 @@ final class PayrollRuns {
       final totals = <String, Map<String, BigInt>>{};
       for (final employeeRow in employees) {
         final employee = employeeRow[0] as String;
-        final scheduleHolidays = scheduleHolidaysByEmployee[employee] ??
+        final frozenInputs = inputSnapshots[employee]!['inputs'] as Map<String, dynamic>;
+        final scheduleHolidays = (frozenInputs['holidays_by_day'] as Map?)
+                ?.map((key, value) => MapEntry(key.toString(), value as Map<String, dynamic>)) ??
             <String, Map<String, dynamic>>{};
         if (!attendanceByEmployee.containsKey(employee)) {
           await _insertIssue(
@@ -2569,7 +2553,20 @@ final class PayrollRuns {
             {},
           );
         }
-        final contracts = await tx.execute(
+        final scheduleByDay = (frozenInputs['schedule_by_day'] as Map?)?.cast<String, dynamic>() ?? {};
+        final frozenContracts = frozenInputs['contract'];
+        final contracts = frozenContracts is List
+            ? frozenContracts.map((frozenContract) {
+                final row = frozenContract as Map<String, dynamic>;
+                return <Object?>[
+                  row['id'], row['starts_on'], row['ends_on'], row['status'],
+                  base64Decode(row['payload_ciphertext'] as String),
+                  row['approval_status'],
+                ];
+              }).toList()
+            : selectedEmployees != null
+            ? <List<Object?>>[]
+            : await tx.execute(
           Sql.named('''
             SELECT c.id::text,c.starts_on::text,c.ends_on::text,c.status,
               c.payload_ciphertext,
@@ -2641,7 +2638,8 @@ final class PayrollRuns {
           company: company,
           employee: employee,
         );
-        final hireDate = DateTime.parse(employeeRow[2] as String);
+        final frozenEmployee = frozenInputs['employee'] as Map<String, dynamic>;
+        final hireDate = DateTime.parse(frozenEmployee['hire_date'] as String);
         final contractStart = DateTime.parse(contract[1] as String);
         final contractEnd = contract[2] == null
             ? ends
@@ -2689,14 +2687,14 @@ final class PayrollRuns {
             basis: salaryProrationBasis,
             from: starts,
             to: ends,
-            schedule: scheduleTimelines[employee],
+            schedule: scheduleByDay,
             holidays: scheduleHolidays,
           );
           prorationEligibleUnits = _prorationUnits(
             basis: salaryProrationBasis,
             from: employedStart,
             to: employedEnd,
-            schedule: scheduleTimelines[employee],
+            schedule: scheduleByDay,
             holidays: scheduleHolidays,
           );
           if (prorationPeriodUnits == null ||
@@ -2846,7 +2844,9 @@ final class PayrollRuns {
                 hireDate: hireDate,
                 prorationPeriodUnits: prorationPeriodUnits,
                 prorationEligibleUnits: prorationEligibleUnits,
-                schedule: scheduleTimelines[employee],
+                compensationSnapshot:
+                    frozenInputs['compensation'] as Map<String, dynamic>,
+                schedule: scheduleByDay,
                 holidays: scheduleHolidays,
                 totals: totals,
                 firstIssue: issueCount + 1,
@@ -2990,8 +2990,9 @@ final class PayrollRuns {
                 totals: totals,
                 firstIssue: issueCount + 1,
                 hireDate: hireDate,
-                schedule: scheduleTimelines[employee],
+                schedule: scheduleByDay,
                 holidays: scheduleHolidays,
+                approvedLeaves: frozenInputs['approved_leaves'] as List<dynamic>,
               );
         lineCount += leaveResult.lines;
         issueCount += leaveResult.issues;
@@ -3131,24 +3132,7 @@ final class PayrollRuns {
         lineCount += nightAllowanceResult.lines;
         issueCount += nightAllowanceResult.issues;
         if (payFrequency == 'commission') {
-          final hourlyLeave = await tx.execute(
-            Sql.named('''
-              SELECT EXISTS(
-                SELECT 1 FROM hr.employee_leave
-                WHERE company_id=CAST(@company AS uuid)
-                  AND employee_id=CAST(@employee AS uuid) AND status='approved'
-                  AND starts_on<=CAST(@ends AS date)
-                  AND ends_on>=CAST(@starts AS date)
-              )
-            '''),
-            parameters: {
-              'company': company,
-              'employee': employee,
-              'starts': runRows.single[2],
-              'ends': runRows.single[3],
-            },
-          );
-          if (hourlyLeave.single[0] == true) {
+          if ((frozenInputs['approved_leaves'] as List).isNotEmpty) {
             await _insertIssue(
               tx,
               company,
@@ -3502,12 +3486,19 @@ final class PayrollRuns {
         );
       }
       for (final employeeRow in employees) {
+        final employeeId = employeeRow[0] as String;
+        final frozenEmployee =
+            (inputSnapshots[employeeId]!['inputs'] as Map<String, dynamic>)['employee']
+                as Map<String, dynamic>;
+        final frozenPrivatePayload = frozenEmployee['private_payload_ciphertext'] is String
+            ? base64Decode(frozenEmployee['private_payload_ciphertext'] as String)
+            : null;
         final result = await _addNssfEmployeeDeduction(
           tx: tx,
           company: company,
           run: run,
-          employee: employeeRow[0] as String,
-          privatePayload: employeeRow[3] as List<int>?,
+          employee: employeeId,
+          privatePayload: frozenPrivatePayload,
           starts: starts,
           ends: ends,
           firstIssue: issueCount + 1,
@@ -3517,13 +3508,20 @@ final class PayrollRuns {
         issueCount += result.issues;
       }
       for (final employeeRow in employees) {
+        final employeeId = employeeRow[0] as String;
+        final frozenEmployee =
+            (inputSnapshots[employeeId]!['inputs'] as Map<String, dynamic>)['employee']
+                as Map<String, dynamic>;
+        final frozenPrivatePayload = frozenEmployee['private_payload_ciphertext'] is String
+            ? base64Decode(frozenEmployee['private_payload_ciphertext'] as String)
+            : null;
         final result = await _addIncomeTaxDeduction(
           tx: tx,
           company: company,
           run: run,
-          employee: employeeRow[0] as String,
-          hireDate: DateTime.parse(employeeRow[2] as String),
-          privatePayload: employeeRow[3] as List<int>?,
+          employee: employeeId,
+          hireDate: DateTime.parse(frozenEmployee['hire_date'] as String),
+          privatePayload: frozenPrivatePayload,
           starts: starts,
           ends: ends,
           firstIssue: issueCount + 1,
@@ -4154,6 +4152,15 @@ final class PayrollRuns {
         : hasSettled
         ? 'partially_paid'
         : 'unpaid';
+    final inputSnapshotRows = await tx.execute(
+      Sql.named('''
+        SELECT employee_id::text,snapshot_version,source_hash,captured_at::text
+        FROM hr.payroll_run_input_snapshot
+        WHERE company_id=CAST(@company AS uuid) AND run_id=CAST(@run AS uuid)
+        ORDER BY employee_id
+      '''),
+      parameters: {'company': company, 'run': run},
+    );
     return {
       'run': {
         'id': runRows.single[0],
@@ -4167,6 +4174,13 @@ final class PayrollRuns {
       },
       'lines': lines,
       'employees': employees.values.toList(),
+      'input_snapshots': [
+        for (final row in inputSnapshotRows)
+          {
+            'employee_id': row[0], 'snapshot_version': row[1],
+            'source_hash': row[2], 'captured_at': row[3],
+          },
+      ],
       'issues': [
         for (final row in issueRows)
           {
@@ -4565,28 +4579,13 @@ final class PayrollRuns {
     required DateTime hireDate,
     required int? prorationPeriodUnits,
     required int? prorationEligibleUnits,
-    required ScheduleTimeline? schedule,
+    required Map<String, dynamic> compensationSnapshot,
+    required Map<String, dynamic> schedule,
     required Map<String, Map<String, dynamic>> holidays,
     required Map<String, Map<String, BigInt>> totals,
     required int firstIssue,
   }) async {
-    final midPeriodChanges = await tx.execute(
-      Sql.named('''
-        SELECT count(DISTINCT effective_from)::int
-        FROM hr.employee_compensation
-        WHERE company_id=CAST(@company AS uuid)
-          AND employee_id=CAST(@employee AS uuid)
-          AND effective_from>CAST(@starts AS date)
-          AND effective_from<=CAST(@ends AS date)
-      '''),
-      parameters: {
-        'company': company,
-        'employee': employee,
-        'starts': _dateText(starts),
-        'ends': _dateText(ends),
-      },
-    );
-    final changeCount = midPeriodChanges.single[0] as int;
+    final changeCount = compensationSnapshot['change_count'] as int;
     if (changeCount > 0) {
       await _insertIssue(
         tx,
@@ -4599,22 +4598,10 @@ final class PayrollRuns {
       );
       return (applied: true, lines: 0, issues: 1);
     }
-    final rows = await tx.execute(
-      Sql.named('''
-        SELECT id::text,payload_ciphertext
-        FROM hr.employee_compensation
-        WHERE company_id=CAST(@company AS uuid)
-          AND employee_id=CAST(@employee AS uuid)
-          AND effective_from<=CAST(@starts AS date)
-        ORDER BY effective_from DESC,revision DESC LIMIT 1
-      '''),
-      parameters: {
-        'company': company,
-        'employee': employee,
-        'starts': _dateText(starts),
-      },
-    );
-    if (rows.isEmpty) return (applied: false, lines: 0, issues: 0);
+    final current = compensationSnapshot['current'];
+    if (current is! Map<String, dynamic>) {
+      return (applied: false, lines: 0, issues: 0);
+    }
 
     var lines = 0;
     var issues = 0;
@@ -4635,7 +4622,7 @@ final class PayrollRuns {
     }
 
     final compensation = await cipher.decrypt(
-      rows.single[1] as List<int>,
+      base64Decode(current['payload_ciphertext'] as String),
       company: company,
       employee: employee,
     );
@@ -4855,7 +4842,7 @@ final class PayrollRuns {
         entry.key,
         entry.value,
         'compensation',
-        rows.single[0] as String,
+            current['id'] as String,
       );
       _addTotal(totals, entry.key, 'earning', BigInt.from(entry.value));
     }
@@ -6760,25 +6747,14 @@ final class PayrollRuns {
     required Map<String, Map<String, BigInt>> totals,
     required int firstIssue,
     required DateTime hireDate,
-    required ScheduleTimeline? schedule,
+    required Map<String, dynamic> schedule,
     required Map<String, Map<String, dynamic>> holidays,
+    required List<dynamic> approvedLeaves,
   }) async {
-    final leaveRows = await tx.execute(
-      Sql.named('''
-        SELECT id::text,leave_type,starts_on::text,ends_on::text
-        FROM hr.employee_leave
-        WHERE company_id=CAST(@company AS uuid)
-          AND employee_id=CAST(@employee AS uuid) AND status='approved'
-          AND starts_on<=CAST(@ends AS date) AND ends_on>=CAST(@starts AS date)
-        ORDER BY starts_on,ends_on,id
-      '''),
-      parameters: {
-        'company': company,
-        'employee': employee,
-        'starts': _dateText(starts),
-        'ends': _dateText(ends),
-      },
-    );
+    final leaveRows = approvedLeaves.map((leave) {
+      final row = leave as Map<String, dynamic>;
+      return <Object?>[row['id'], row['leave_type'], row['starts_on'], row['ends_on'], row['pay_policies']];
+    }).toList();
     if (leaveRows.isEmpty) {
       return (lines: 0, issues: 0, offsetByCurrency: <String, int>{});
     }
@@ -6827,31 +6803,19 @@ final class PayrollRuns {
       final missingScheduleMinutesDates = <String>[];
       final preHireDates = <String>[];
       while (!day.isAfter(last)) {
-        final effective = await tx.execute(
-          Sql.named('''
-            SELECT id::text,paid_basis_points,unit_basis,units_per_payroll_period
-            FROM hr.company_leave_pay_policy
-            WHERE company_id=CAST(@company AS uuid) AND leave_type=@leave_type
-              AND effective_from<=CAST(@day AS date)
-            ORDER BY effective_from DESC,id DESC LIMIT 1
-          '''),
-          parameters: {
-            'company': company,
-            'leave_type': leaveType,
-            'day': _dateText(day),
-          },
-        );
-        if (effective.isEmpty) {
+        final policyRowsByDate = leave[4] as Map<String, dynamic>;
+        final frozenPolicy = policyRowsByDate[_dateText(day)];
+        if (frozenPolicy is! Map<String, dynamic>) {
           missingDates.add(_dateText(day));
         } else {
-          final policy = effective.single;
-          final paidBasisPoints = policy[1] as int;
+          final policy = frozenPolicy;
+          final paidBasisPoints = policy['paid_basis_points'] as int;
           var unitCount = 0;
           var scheduledMinutes = 0;
           final dayKey = _dateText(day);
-          final scheduleForDay = schedule?.onDay(dayKey);
+          final scheduleForDay = schedule[dayKey] as Map<String, dynamic>?;
           final applicableHoliday = applicableHolidayOnDate(holidays[dayKey]);
-          if (policy[2] == 'calendar_day') {
+          if (policy['unit_basis'] == 'calendar_day') {
             unitCount = 1;
           } else if (day.isBefore(hireDate)) {
             preHireDates.add(dayKey);
@@ -6895,13 +6859,13 @@ final class PayrollRuns {
             }
           }
           if (unitCount > 0) {
-            final policyId = policy[0] as String;
+            final policyId = policy['id'] as String;
             unitsByPolicy.update(
               policyId,
               (current) => current + unitCount,
               ifAbsent: () => unitCount,
             );
-            policyRows[policyId] = [policy[0], policy[1], policy[2], policy[3]];
+            policyRows[policyId] = [policy['id'], policy['paid_basis_points'], policy['unit_basis'], policy['units_per_payroll_period']];
             datesByPolicy.putIfAbsent(policyId, () => []).add(
               (dayKey, scheduledMinutes),
             );
@@ -7249,14 +7213,14 @@ final class PayrollRuns {
     required String basis,
     required DateTime from,
     required DateTime to,
-    required ScheduleTimeline? schedule,
+      required Map<String, dynamic> schedule,
     required Map<String, Map<String, dynamic>> holidays,
   }) {
     if (to.isBefore(from)) return null;
     if (basis == 'calendar_day') {
       return payrollCalendarDayUnitsInclusive(from: from, to: to);
     }
-    if (basis != 'scheduled_work_day' || schedule == null) return null;
+    if (basis != 'scheduled_work_day') return null;
     final firstDay = DateTime.utc(from.year, from.month, from.day);
     final lastDay = DateTime.utc(to.year, to.month, to.day);
     var units = 0;
@@ -7266,7 +7230,7 @@ final class PayrollRuns {
       day = day.add(const Duration(days: 1))
     ) {
       final key = _dateText(day);
-      final dailySchedule = schedule.onDay(key);
+      final dailySchedule = schedule[key] as Map<String, dynamic>?;
       final holiday = applicableHolidayOnDate(holidays[key]);
       final isWorkday = holiday == null
           ? isScheduledWorkday(dailySchedule, day.weekday)
@@ -7274,6 +7238,207 @@ final class PayrollRuns {
       if (isWorkday) units++;
     }
     return units;
+  }
+
+  Future<Map<String, dynamic>> capturePayrollInputSnapshot(
+    Session tx, {
+    required String actor,
+    required String company,
+    required String run,
+    required dynamic employeeRow,
+    required DateTime starts,
+    required DateTime ends,
+    required String frequency,
+    required String? salaryProrationBasis,
+    required ScheduleTimeline? schedule,
+    required Map<String, Map<String, dynamic>> holidays,
+  }) async {
+    final employee = employeeRow[0] as String;
+    final contracts = await tx.execute(
+      Sql.named('''
+        SELECT c.id::text,c.starts_on::text,c.ends_on::text,c.status,
+          c.payload_ciphertext,
+          CASE
+            WHEN c.status='signed' AND approval.id IS NULL THEN 'grandfathered'
+            WHEN c.status='signed' AND approval.event_type='approved'
+              AND approval.contract_version=c.version-1 THEN 'approved'
+            WHEN approval.contract_version IS DISTINCT FROM c.version THEN 'draft'
+            WHEN approval.event_type='submitted' THEN 'pending'
+            WHEN approval.event_type='approved' THEN 'approved'
+            WHEN approval.event_type='rejected' THEN 'rejected'
+            ELSE 'draft'
+          END AS approval_status
+        FROM hr.employee_contract c
+        LEFT JOIN LATERAL (
+          SELECT id,event_type,contract_version
+          FROM hr.employee_contract_approval_event e
+          WHERE e.company_id=c.company_id AND e.employee_id=c.employee_id
+            AND e.contract_id=c.id
+          ORDER BY e.id DESC LIMIT 1
+        ) approval ON TRUE
+        WHERE c.company_id=CAST(@company AS uuid)
+          AND c.employee_id=CAST(@employee AS uuid)
+          AND c.starts_on<=CAST(@ends AS date)
+          AND (c.ends_on IS NULL OR c.ends_on>=CAST(@starts AS date))
+        ORDER BY c.starts_on DESC,c.created_at DESC
+      '''),
+      parameters: {
+        'company': company, 'employee': employee,
+        'starts': _dateText(starts), 'ends': _dateText(ends),
+      },
+    );
+    final compensation = await tx.execute(
+      Sql.named('''
+        SELECT (SELECT count(DISTINCT effective_from)::int
+          FROM hr.employee_compensation WHERE company_id=CAST(@company AS uuid)
+            AND employee_id=CAST(@employee AS uuid)
+            AND effective_from>CAST(@starts AS date)
+            AND effective_from<=CAST(@ends AS date)) AS change_count,
+          (SELECT jsonb_build_object('id',id::text,'payload_ciphertext',
+             encode(payload_ciphertext,'base64'))
+           FROM hr.employee_compensation WHERE company_id=CAST(@company AS uuid)
+             AND employee_id=CAST(@employee AS uuid)
+             AND effective_from<=CAST(@starts AS date)
+           ORDER BY effective_from DESC,revision DESC LIMIT 1) AS current
+      '''),
+      parameters: {
+        'company': company, 'employee': employee,
+        'starts': _dateText(starts), 'ends': _dateText(ends),
+      },
+    );
+    final leaveRows = await tx.execute(
+      Sql.named('''
+        SELECT id::text,leave_type,starts_on::text,ends_on::text
+        FROM hr.employee_leave WHERE company_id=CAST(@company AS uuid)
+          AND employee_id=CAST(@employee AS uuid) AND status='approved'
+          AND starts_on<=CAST(@ends AS date) AND ends_on>=CAST(@starts AS date)
+        ORDER BY starts_on,ends_on,id
+      '''),
+      parameters: {
+        'company': company, 'employee': employee,
+        'starts': _dateText(starts), 'ends': _dateText(ends),
+      },
+    );
+    final leaves = <Map<String, dynamic>>[];
+    for (final leave in leaveRows) {
+      final policies = <String, dynamic>{};
+      final leaveStart = DateTime.parse(leave[2] as String);
+      final leaveEnd = DateTime.parse(leave[3] as String);
+      var day = leaveStart.isAfter(starts) ? leaveStart : starts;
+      final last = leaveEnd.isBefore(ends) ? leaveEnd : ends;
+      while (!day.isAfter(last)) {
+        final key = _dateText(day);
+        final rows = await tx.execute(
+          Sql.named('''
+            SELECT id::text,paid_basis_points,unit_basis,units_per_payroll_period
+            FROM hr.company_leave_pay_policy
+            WHERE company_id=CAST(@company AS uuid) AND leave_type=@type
+              AND effective_from<=CAST(@day AS date)
+            ORDER BY effective_from DESC,id DESC LIMIT 1
+          '''),
+          parameters: {'company': company, 'type': leave[1], 'day': key},
+        );
+        policies[key] = rows.isEmpty ? null : {
+          'id': rows.single[0], 'paid_basis_points': rows.single[1],
+          'unit_basis': rows.single[2], 'units_per_payroll_period': rows.single[3],
+        };
+        day = day.add(const Duration(days: 1));
+      }
+      leaves.add({
+        'id': leave[0], 'leave_type': leave[1], 'starts_on': leave[2],
+        'ends_on': leave[3], 'pay_policies': policies,
+      });
+    }
+    final scheduleByDay = <String, dynamic>{};
+    for (var day = starts; !day.isAfter(ends); day = day.add(const Duration(days: 1))) {
+      final key = _dateText(day);
+      scheduleByDay[key] = schedule?.onDay(key);
+    }
+    final contract = [
+      for (final row in contracts)
+        {
+          'id': row[0], 'starts_on': row[1], 'ends_on': row[2],
+          'status': row[3], 'payload_ciphertext': base64Encode(row[4] as List<int>),
+          'approval_status': row[5],
+        },
+    ];
+    final compensationRow = compensation.single;
+    final rawCompCurrent = compensationRow[1];
+    final compCurrent = rawCompCurrent == null
+        ? null
+        : rawCompCurrent is String
+        ? jsonDecode(rawCompCurrent)
+        : rawCompCurrent;
+    final inputs = <String, dynamic>{
+      'version': 1,
+      'employee': {
+        'id': employee, 'employee_no': employeeRow[1], 'hire_date': employeeRow[2],
+        'private_payload_ciphertext': employeeRow[3] is List<int>
+            ? base64Encode(employeeRow[3] as List<int>) : null,
+      },
+      'period': {
+        'frequency': frequency, 'starts_on': _dateText(starts),
+        'ends_on': _dateText(ends), 'salary_proration_basis': salaryProrationBasis,
+      },
+      'contract': contract,
+      'compensation': {'change_count': compensationRow[0], 'current': compCurrent},
+      'schedule_by_day': scheduleByDay,
+      'holidays_by_day': holidays,
+      'approved_leaves': leaves,
+    };
+    final canonical = _canonicalPayrollJson(inputs);
+    final sourceHash = sha256.convert(utf8.encode(jsonEncode(canonical))).toString();
+    await tx.execute(
+      Sql.named('''
+        INSERT INTO hr.payroll_run_input_snapshot
+          (company_id,run_id,employee_id,snapshot_version,inputs,source_hash,created_by)
+        VALUES (CAST(@company AS uuid),CAST(@run AS uuid),CAST(@employee AS uuid),
+          1,CAST(@inputs AS jsonb),@hash,CAST(@actor AS uuid))
+      '''),
+      parameters: {
+        'company': company, 'run': run, 'employee': employee, 'actor': actor,
+        'inputs': jsonEncode(inputs), 'hash': sourceHash,
+      },
+    );
+    return {'inputs': inputs, 'source_hash': sourceHash, 'snapshot_version': 1};
+  }
+
+  Future<Map<String, Map<String, dynamic>>> loadPayrollInputSnapshots(
+    Session tx, {
+    required String company,
+    required String run,
+    required List<String> employees,
+  }) async {
+    final result = <String, Map<String, dynamic>>{};
+    for (final employee in employees) {
+      final rows = await tx.execute(
+        Sql.named('''
+          SELECT snapshot_version,inputs::text,source_hash,captured_at::text
+          FROM hr.payroll_run_input_snapshot
+          WHERE company_id=CAST(@company AS uuid) AND run_id=CAST(@run AS uuid)
+            AND employee_id=CAST(@employee AS uuid)
+        '''),
+        parameters: {'company': company, 'run': run, 'employee': employee},
+      );
+      if (rows.isEmpty || rows.single[0] != 1) throw const OperationConflict();
+      final inputs = jsonDecode(rows.single[1] as String) as Map<String, dynamic>;
+      final hash = sha256.convert(utf8.encode(jsonEncode(_canonicalPayrollJson(inputs)))).toString();
+      if (hash != rows.single[2]) throw const OperationConflict();
+      result[employee] = {
+        'snapshot_version': rows.single[0], 'inputs': inputs,
+        'source_hash': rows.single[2], 'captured_at': rows.single[3],
+      };
+    }
+    return result;
+  }
+
+  Object? _canonicalPayrollJson(Object? value) {
+    if (value is Map) {
+      final keys = value.keys.map((key) => key.toString()).toList()..sort();
+      return {for (final key in keys) key: _canonicalPayrollJson(value[key])};
+    }
+    if (value is List) return value.map(_canonicalPayrollJson).toList();
+    return value;
   }
 
   String _dateText(DateTime date) =>

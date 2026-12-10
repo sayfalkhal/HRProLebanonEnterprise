@@ -13,6 +13,8 @@ void main() {
   final incomeTaxRecalculationMigration =
       File('../db/migrations/081_payroll_employee_recalculation.sql')
           .readAsStringSync();
+  final inputSnapshotMigration =
+      File('../db/migrations/164_payroll_input_snapshots.sql').readAsStringSync();
 
   String section(String source, String startMarker, String endMarker) {
     final start = source.indexOf(startMarker);
@@ -129,8 +131,51 @@ void main() {
         data,
         contains('INSERT INTO hr.payroll_run_attendance(company_id,run_id,'),
       );
-      // These are the persisted inputs visible in this source slice. Contract,
-      // schedule, and leave policy values are still read live during calculation.
+    });
+
+    test('input snapshot schema is immutable, scoped, and does not backfill history', () {
+      for (final column in [
+        'company_id uuid NOT NULL',
+        'run_id uuid NOT NULL',
+        'employee_id uuid NOT NULL',
+        'snapshot_version smallint NOT NULL',
+        'inputs jsonb NOT NULL',
+        'source_hash text NOT NULL',
+        'created_by uuid NOT NULL',
+        'captured_at timestamptz NOT NULL',
+      ]) {
+        expect(inputSnapshotMigration, contains(column));
+      }
+      expect(
+        inputSnapshotMigration,
+        contains('PRIMARY KEY (company_id, run_id, employee_id)'),
+      );
+      expect(inputSnapshotMigration, contains('ENABLE ROW LEVEL SECURITY'));
+      expect(inputSnapshotMigration, contains("'employee.read_sensitive'"));
+      expect(inputSnapshotMigration, contains("'employee.manage'"));
+      expect(inputSnapshotMigration, contains("run_status IS DISTINCT FROM 'attendance_import'"));
+      expect(inputSnapshotMigration, contains('payroll_run_input_snapshot_immutable'));
+      expect(inputSnapshotMigration, contains('BEFORE UPDATE OR DELETE'));
+      expect(inputSnapshotMigration, contains('REVOKE UPDATE, DELETE'));
+      expect(inputSnapshotMigration, isNot(contains('INSERT INTO hr.payroll_run_input_snapshot')));
+      expect(inputSnapshotMigration, isNot(contains('UPDATE hr.payroll_run_input_snapshot')));
+    });
+
+    test('calculation replays canonical contract, compensation, schedule, and leave inputs', () {
+      expect(calculate, contains('capturePayrollInputSnapshot('));
+      expect(calculate, contains('loadPayrollInputSnapshots('));
+      expect(calculate, contains("inputSnapshots[employee]!['inputs']"));
+      expect(calculate, contains("frozenInputs['contract']"));
+      expect(calculate, contains("frozenInputs['compensation']"));
+      expect(calculate, contains("frozenInputs['schedule_by_day']"));
+      expect(calculate, contains("frozenInputs['holidays_by_day']"));
+      expect(calculate, contains("frozenInputs['approved_leaves']"));
+      expect(approvedLeavePayroll, contains("row['pay_policies']"));
+      expect(data, contains("'version': 1"));
+      expect(data, contains("'source_hash': sourceHash"));
+      expect(data, contains('_canonicalPayrollJson(inputs)'));
+      expect(data, contains('if (rows.isEmpty || rows.single[0] != 1)'));
+      expect(data, contains('if (hash != rows.single[2])'));
     });
 
     test('component imports cannot change the run after attendance import', () {
@@ -276,6 +321,14 @@ void main() {
       expect(details, contains('payroll_run_line'));
       expect(details, contains('payroll_run_transition'));
       expect(details, contains('payroll_run_income_tax_snapshot'));
+      expect(details, contains('payroll_run_input_snapshot'));
+      expect(details, contains("'input_snapshots': ["));
+      expect(details, contains("'snapshot_version': row[1]"));
+      expect(details, isNot(contains("'inputs':")));
+      expect(
+        details,
+        contains('WHERE company_id=CAST(@company AS uuid) AND run_id=CAST(@run AS uuid)'),
+      );
       expect(
         details,
         contains('WHERE a.company_id=CAST(@company AS uuid) AND a.run_id=CAST(@run AS uuid)'),
