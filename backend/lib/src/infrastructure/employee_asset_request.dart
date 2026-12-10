@@ -121,6 +121,8 @@ final class EmployeeAssetRequest {
         default:
           rethrow;
       }
+    } on FormatException {
+      jsonReply(request.response, 400, {'error': 'invalid_asset'});
     }
     return true;
   }
