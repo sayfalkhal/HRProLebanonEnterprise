@@ -26,13 +26,36 @@ final class PayrollPayslipPrintouts {
       _string(employee['name_$locale']).trim(),
     );
     final employeeLabel = employeeName.isEmpty ? employeeNo : employeeName;
-    final visibleLines =
-        lines
-            .where((line) => {'earning', 'deduction'}.contains(line['kind']))
-            .toList()
-          ..sort(
-            (a, b) => (a['line_no'] as int).compareTo(b['line_no'] as int),
-          );
+    // Keep only the fields needed to render an employee copy. Payroll
+    // calculations stay in the payroll run; this layer only presents its
+    // persisted earning and deduction lines.
+    final visibleLines = <Map<String, dynamic>>[];
+    for (final line in lines) {
+      final kind = line['kind'];
+      if (kind != 'earning' && kind != 'deduction') continue;
+      final lineNo = line['line_no'];
+      final code = _string(line['code']);
+      final currency = _string(line['currency']);
+      final amount = BigInt.tryParse(_string(line['amount_minor']));
+      if (lineNo is! int ||
+          lineNo < 1 ||
+          !RegExp(r'^[a-z][a-z0-9_]{0,63}$').hasMatch(code) ||
+          !RegExp(r'^[A-Z]{3}$').hasMatch(currency) ||
+          amount == null ||
+          amount < BigInt.zero) {
+        throw const FormatException('Invalid payslip line.');
+      }
+      visibleLines.add({
+        'line_no': lineNo,
+        'code': code,
+        'kind': kind,
+        'currency': currency,
+        'amount_minor': amount.toString(),
+      });
+    }
+    visibleLines.sort(
+      (a, b) => (a['line_no'] as int).compareTo(b['line_no'] as int),
+    );
     if (employeeNo.isEmpty || visibleLines.isEmpty) {
       throw const FormatException('The employee has no payslip lines.');
     }
@@ -40,9 +63,8 @@ final class PayrollPayslipPrintouts {
     final currencies = <String, List<Map<String, dynamic>>>{};
     for (final line in visibleLines) {
       final currency = _string(line['currency']);
-      if (!RegExp(r'^[A-Z]{3}$').hasMatch(currency)) {
-        throw const FormatException('Invalid payslip currency.');
-      }
+      // Currency buckets are deliberately independent: the payslip never
+      // applies an exchange rate or combines USD, LBP, or another currency.
       currencies.putIfAbsent(currency, () => []).add(line);
     }
     final (regular, bold) = _fonts();
@@ -309,6 +331,8 @@ final class PayrollPayslipPrintouts {
     pw.Font regular,
     pw.Font bold,
   ) {
+    // These are presentation totals from persisted final run lines, not a
+    // payroll calculation. No policy, rate, or exchange conversion is applied.
     var earnings = BigInt.zero;
     var deductions = BigInt.zero;
     for (final line in lines) {
