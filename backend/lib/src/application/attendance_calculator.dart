@@ -1,5 +1,9 @@
 /// Deterministic attendance arithmetic. All timestamps must be parsed with an
 /// explicit UTC offset before they reach this calculation.
+const _microsecondsPerSecond =
+    Duration.microsecondsPerMillisecond * Duration.millisecondsPerSecond;
+const _microsecondsPerMinute = 60 * _microsecondsPerSecond;
+
 final class AttendanceEvent {
   const AttendanceEvent({
     required this.id,
@@ -111,9 +115,13 @@ AttendanceDayResult calculateAttendanceDay(
   }
 
   var workedSeconds = 0;
+  var workedRemainderMicros = 0;
   var nightWorkSeconds = 0;
+  var nightWorkRemainderMicros = 0;
   var paidBreakSeconds = 0;
+  var paidBreakRemainderMicros = 0;
   var unpaidBreakSeconds = 0;
+  var unpaidBreakRemainderMicros = 0;
   var segmentStart = <DateTime>[];
   var firstIn = <DateTime>[];
   var lastOut = <DateTime>[];
@@ -131,6 +139,8 @@ AttendanceDayResult calculateAttendanceDay(
         invalid.add(eventId);
       } else {
         workedSeconds += end.difference(start).inSeconds;
+        workedRemainderMicros +=
+            end.difference(start).inMicroseconds % _microsecondsPerSecond;
         workSegments.add((start, end));
       }
       segmentStart = [];
@@ -174,12 +184,18 @@ AttendanceDayResult calculateAttendanceDay(
           final breakStart = openBreakStartedAt;
           if (breakStart != null && !event.at.isBefore(breakStart)) {
             final duration = event.at.difference(breakStart).inSeconds;
+            final remainderMicros =
+                event.at.difference(breakStart).inMicroseconds %
+                _microsecondsPerSecond;
             if (paidBreaks) {
               paidBreakSeconds += duration;
+              paidBreakRemainderMicros += remainderMicros;
               workedSeconds += duration;
+              workedRemainderMicros += remainderMicros;
               workSegments.add((breakStart, event.at));
             } else {
               unpaidBreakSeconds += duration;
+              unpaidBreakRemainderMicros += remainderMicros;
             }
           }
           segmentStart = [event.at];
@@ -203,7 +219,9 @@ AttendanceDayResult calculateAttendanceDay(
   var before = 0;
   var after = 0;
   var beforeSeconds = 0;
+  var beforeRemainderMicros = 0;
   var afterSeconds = 0;
+  var afterRemainderMicros = 0;
   var reviewableBefore = 0;
   var reviewableAfter = 0;
   if (schedule case final AttendanceSchedule value) {
@@ -223,6 +241,9 @@ AttendanceDayResult calculateAttendanceDay(
             : value.startsAt;
         if (end.isAfter(segment.$1)) {
           beforeSeconds += end.difference(segment.$1).inSeconds;
+          beforeRemainderMicros +=
+              end.difference(segment.$1).inMicroseconds %
+              _microsecondsPerSecond;
         }
       }
       if (segment.$2.isAfter(value.endsAt)) {
@@ -231,11 +252,18 @@ AttendanceDayResult calculateAttendanceDay(
             : value.endsAt;
         if (segment.$2.isAfter(start)) {
           afterSeconds += segment.$2.difference(start).inSeconds;
+          afterRemainderMicros +=
+              segment.$2.difference(start).inMicroseconds %
+              _microsecondsPerSecond;
         }
       }
     }
-    before = beforeSeconds ~/ 60;
-    after = afterSeconds ~/ 60;
+    before =
+        (beforeSeconds * _microsecondsPerSecond +
+            beforeRemainderMicros) ~/
+        _microsecondsPerMinute;
+    after = (afterSeconds * _microsecondsPerSecond + afterRemainderMicros) ~/
+        _microsecondsPerMinute;
     reviewableBefore = before > value.beforeShiftGraceMinutes
         ? before - value.beforeShiftGraceMinutes
         : 0;
@@ -262,20 +290,38 @@ AttendanceDayResult calculateAttendanceDay(
         if (overlap.$2.isAfter(end)) end = overlap.$2;
       } else {
         nightWorkSeconds += end.difference(start).inSeconds;
+        nightWorkRemainderMicros +=
+            end.difference(start).inMicroseconds %
+            _microsecondsPerSecond;
         start = overlap.$1;
         end = overlap.$2;
       }
     }
     if (start != null && end != null) {
       nightWorkSeconds += end.difference(start).inSeconds;
+      nightWorkRemainderMicros +=
+          end.difference(start).inMicroseconds %
+          _microsecondsPerSecond;
     }
   }
 
   return AttendanceDayResult(
-    workedMinutes: workedSeconds ~/ 60,
-    nightWorkMinutes: nightWorkSeconds ~/ 60,
-    paidBreakMinutes: paidBreakSeconds ~/ 60,
-    unpaidBreakMinutes: unpaidBreakSeconds ~/ 60,
+    workedMinutes: workedSeconds ~/ 60 +
+        ((workedSeconds % 60) * _microsecondsPerSecond +
+                workedRemainderMicros) ~/
+            _microsecondsPerMinute,
+    nightWorkMinutes:
+        (nightWorkSeconds * _microsecondsPerSecond +
+            nightWorkRemainderMicros) ~/
+        _microsecondsPerMinute,
+    paidBreakMinutes:
+        (paidBreakSeconds * _microsecondsPerSecond +
+            paidBreakRemainderMicros) ~/
+        _microsecondsPerMinute,
+    unpaidBreakMinutes:
+        (unpaidBreakSeconds * _microsecondsPerSecond +
+            unpaidBreakRemainderMicros) ~/
+        _microsecondsPerMinute,
     lateMinutes: late,
     leftEarlyMinutes: early,
     overtimeBeforeMinutes: before,
@@ -289,3 +335,4 @@ AttendanceDayResult calculateAttendanceDay(
     lastOut: lastOut.firstOrNull,
   );
 }
+
