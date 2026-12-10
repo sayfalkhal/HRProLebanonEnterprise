@@ -88,11 +88,21 @@ final class AttendanceRequest {
           request.method == 'GET') {
         final branchValue = request.uri.queryParameters['branch_id'];
         final employeeValue = request.uri.queryParameters['employee_id'];
+        final contractValue = request.uri.queryParameters['contract_id'];
         final employmentTypeValue =
             request.uri.queryParameters['employment_type_id'];
         final employeeGroupValue =
             request.uri.queryParameters['employee_group_id'];
-        if ([branchValue, employeeValue, employmentTypeValue, employeeGroupValue]
+        if ((contractValue != null && employeeValue == null) ||
+            (contractValue != null &&
+                [branchValue, employmentTypeValue, employeeGroupValue]
+                    .any((value) => value != null)) ||
+            [
+                  branchValue,
+                  contractValue == null ? employeeValue : contractValue,
+                  employmentTypeValue,
+                  employeeGroupValue,
+                ]
                 .where((value) => value != null)
                 .length >
             1) {
@@ -104,6 +114,7 @@ final class AttendanceRequest {
             company: company,
             branch: branchValue == null ? null : _uuid(branchValue),
             employee: employeeValue == null ? null : _uuid(employeeValue),
+            contractId: contractValue == null ? null : _uuid(contractValue),
             employmentType: employmentTypeValue == null
                 ? null
                 : _uuid(employmentTypeValue),
@@ -111,6 +122,56 @@ final class AttendanceRequest {
                 ? null
                 : _uuid(employeeGroupValue),
           ),
+        });
+        return true;
+      }
+      if (segments.length == 3 &&
+          segments[0] == 'holidays' &&
+          segments[2] == 'applicability-rules' &&
+          request.method == 'GET') {
+        final employeeValue = request.uri.queryParameters['employee_id'];
+        final contractValue = request.uri.queryParameters['contract_id'];
+        if (employeeValue == null || contractValue == null ||
+            request.uri.queryParameters.keys.any(
+              (key) => !{'employee_id', 'contract_id'}.contains(key),
+            )) {
+          throw const FormatException(
+            'Employee and contract are required to read contract applicability',
+          );
+        }
+        final holidays = await attendance.holidays(
+          actor: actor,
+          company: company,
+          holiday: _uuid(segments[1]),
+          employee: _uuid(employeeValue),
+          contractId: _uuid(contractValue),
+        );
+        final holidayId = _uuid(segments[1]);
+        final matching = holidays.where((holiday) => holiday['id'] == holidayId);
+        if (matching.isEmpty) {
+          throw const AttendanceResourceNotFound();
+        }
+        final ruleHistory = matching.first['applicability_rule_history'];
+        jsonReply(request.response, 200, {
+          'holiday_id': matching.first['id'],
+          'holiday_on': matching.first['holiday_on'],
+          'employee_id': _uuid(employeeValue),
+          'contract_id': _uuid(contractValue),
+          'contract_eligibility': matching.first['contract_eligibility_as_of'],
+          'contract_eligibility_event_id':
+              matching.first['contract_eligibility_event_id'],
+          'contract_eligibility_effective_on':
+              matching.first['contract_eligibility_effective_on'],
+          'contract_eligibility_event_version':
+              matching.first['contract_eligibility_event_version'],
+          'rules': ruleHistory is List
+              ? ruleHistory
+                  .where(
+                    (rule) =>
+                        rule is Map && rule['contract_id'] == _uuid(contractValue),
+                  )
+                  .toList()
+              : const <dynamic>[],
         });
         return true;
       }
@@ -228,12 +289,18 @@ final class AttendanceRequest {
         final body = await _body(request);
         final branchValue = body['branch_id'];
         final employeeValue = body['employee_id'];
+        final contractValue = body['contract_id'];
         final employmentTypeValue = body['employment_type_id'];
         final employeeGroupValue = body['employee_group_id'];
-        if ([branchValue, employeeValue, employmentTypeValue, employeeGroupValue]
-                .where((value) => value != null)
-                .length !=
-            1) {
+        final invalidTarget = contractValue == null
+            ? [branchValue, employeeValue, employmentTypeValue, employeeGroupValue]
+                    .where((value) => value != null)
+                    .length !=
+                1
+            : employeeValue == null ||
+                [branchValue, employmentTypeValue, employeeGroupValue]
+                    .any((value) => value != null);
+        if (invalidTarget) {
           throw const FormatException('Choose one holiday rule target');
         }
         final applicability = body['applicability'];
@@ -247,6 +314,7 @@ final class AttendanceRequest {
           holiday: _uuid(segments[1]),
           branch: branchValue == null ? null : _uuid(branchValue),
           employee: employeeValue == null ? null : _uuid(employeeValue),
+          contractId: contractValue == null ? null : _uuid(contractValue),
           employmentType: employmentTypeValue == null
               ? null
               : _uuid(employmentTypeValue),
