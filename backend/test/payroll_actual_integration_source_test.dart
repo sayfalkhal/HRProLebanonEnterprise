@@ -142,6 +142,188 @@ void main() {
     expect(totals.body, contains('BigInt.from(line.amountMinor)'));
     expect(totals.body, isNot(contains('payrollTaxCurrencyToLbpMinor')));
   });
+
+  test('approved leave rejects overlapping approvals before emitting money', () {
+    final paidLeave = _methodBody(payrollSource, '_addApprovedLeavePayroll');
+    final overlapCheck = paidLeave.split('var overlapping = false;').last;
+
+    expect(paidLeave, contains('final occupiedDays = <String, String>{}'));
+    expect(
+      paidLeave,
+      contains('if (occupiedDays.containsKey(key)) overlapping = true'),
+    );
+    expect(overlapCheck, contains("if (overlapping)"));
+    expect(overlapCheck, contains("'overlapping_approved_leave'"));
+    expect(overlapCheck, contains('return (lines: 0, issues: 1'));
+    expect(
+      overlapCheck.indexOf("'overlapping_approved_leave'"),
+      lessThan(
+        overlapCheck.indexOf(
+          'for (final leave in leaveRows)',
+          overlapCheck.indexOf("'overlapping_approved_leave'"),
+        ),
+      ),
+      reason: 'Overlapping approvals must abort before the earning-line loop.',
+    );
+  });
+
+  test('recalculation is idempotent for the same selected employee set', () {
+    final calculation = _methodBody(payrollSource, 'calculateDraftRun');
+    final scopedRecalculation = _between(
+      calculation,
+      'if (selectedEmployees != null) {',
+      'final frequency = runRows.single[1] as String;',
+    );
+
+    expect(calculation, contains('operations.apply('));
+    expect(calculation, contains("'payroll.run.recalculate_employees'"));
+    expect(calculation, contains('employeeIds.toSet().toList()..sort()'));
+    expect(scopedRecalculation, contains('activeEmployee.isEmpty'));
+    expect(scopedRecalculation, contains('belongsToRun.single[0] != true'));
+    expect(
+      scopedRecalculation,
+      contains('hr.delete_payroll_employee_calculation'),
+    );
+    expect(scopedRecalculation, contains('employees: selectedEmployees'));
+    expect(
+      scopedRecalculation.indexOf('belongsToRun.single[0] != true'),
+      lessThan(
+        scopedRecalculation.indexOf('hr.delete_payroll_employee_calculation'),
+      ),
+      reason: 'Scope checks must pass before replacing existing calculation rows.',
+    );
+  });
+
+  test('monthly salary offsets only its own paid leave currency', () {
+    final calculation = _methodBody(payrollSource, 'calculateDraftRun');
+    final paidLeave = _methodBody(payrollSource, '_addApprovedLeavePayroll');
+
+    expect(
+      paidLeave,
+      contains('for (final currency in salaryByCurrency.keys)'),
+    );
+    expect(paidLeave, contains('offsetByCurrency[currency] ?? 0'));
+    expect(
+      paidLeave,
+      contains('offsetByCurrency[currency] = updatedOffset.toInt()'),
+    );
+    expect(
+      calculation,
+      contains('leaveResult.offsetByCurrency[salaryCurrency] ?? 0'),
+    );
+    expect(
+      calculation,
+      contains('final baseSalaryMinor = salaryMinor - salaryOffset'),
+    );
+    expect(paidLeave, contains("if (payBasis == 'monthly') {"));
+    expect(
+      paidLeave,
+      contains("'paid_leave_earning_exceeds_base_salary'"),
+      reason: 'A leave offset may not exceed the configured base in that currency.',
+    );
+    expect(paidLeave, contains('_addTotal(totals, currency, \'earning\''));
+    expect(calculation, contains('salaryCurrency!'));
+  });
+
+  test('daily and hourly leave use explicit paid-rate bases and schedule minutes', () {
+    final paidLeave = _methodBody(payrollSource, '_addApprovedLeavePayroll');
+
+    expect(paidLeave, contains("} else if (payBasis == 'daily') {"));
+    expect(paidLeave, contains('BigInt.from(configuredAmount) *'));
+    expect(paidLeave, contains('BigInt.from(unitsPerPayrollPeriod)'));
+    expect(paidLeave, contains("if (payBasis == 'hourly') {"));
+    expect(paidLeave, contains('datesByPolicy[policyId]'));
+    expect(
+      paidLeave,
+      contains(
+        'BigInt.from(configuredAmount) * BigInt.from(scheduledMinutes)',
+      ),
+    );
+    expect(
+      paidLeave,
+      contains('dailyNumerator * BigInt.two + BigInt.from(60)'),
+    );
+    expect(paidLeave, contains('BigInt.from(120)'));
+    expect(paidLeave, contains('hourly_leave_schedule_minutes_required'));
+    expect(paidLeave, contains('if (scheduledMinutes <= 0) continue;'));
+    expect(
+      paidLeave,
+      contains('if (periodBaseMinor == null || periodBaseMinor <= 0)'),
+    );
+    expect(paidLeave, contains('approved_leave_amount_exceeds_limit'));
+  });
+
+  test(
+    'absence deductions require valid attendance and an effective explicit policy',
+    () {
+      final absence = _methodBody(payrollSource, '_addAbsenceDeduction');
+
+      expect(
+        absence,
+        contains("attendanceTotals['unjustified_absence_days']"),
+      );
+      expect(
+        absence,
+        contains('rawAbsenceDays is! int || rawAbsenceDays < 0'),
+      );
+      expect(
+        absence,
+        contains('if (rawAbsenceDays == 0) return (lines: 0, issues: 0)'),
+      );
+      expect(
+        absence,
+        contains("'absence_deduction_policy_change_during_period'"),
+      );
+      expect(absence, contains('effective_from>CAST(@starts AS date)'));
+      expect(absence, contains("'absence_deduction_policy_required'"));
+      expect(absence, contains('rawAbsenceDays > units'));
+      expect(absence, contains('calculateAbsenceDeduction('));
+      expect(absence, contains('attendancePeriodId: attendancePeriodId'));
+    },
+  );
+
+  test('monthly compensation routes unjustified absence through its policy', () {
+    final compensation = _methodBody(payrollSource, '_addCompensationPayroll');
+    final absenceCall = compensation.indexOf('_addAbsenceDeduction(');
+    expect(absenceCall, greaterThanOrEqualTo(0));
+    final monthlyGuard = compensation.lastIndexOf(
+      "if (basis == 'monthly')",
+      absenceCall,
+    );
+    expect(monthlyGuard, greaterThanOrEqualTo(0));
+    final monthlyBranch = _blockBodyAt(compensation, monthlyGuard);
+
+    expect(monthlyBranch, contains('_addAbsenceDeduction('));
+    expect(monthlyBranch, contains('for (final entry in earnings.entries)'));
+    expect(monthlyBranch, contains('attendanceTotals: attendanceTotals'));
+    expect(monthlyBranch, contains('attendancePeriodId: attendancePeriodId'));
+    expect(monthlyBranch, contains('currency: entry.key'));
+    expect(monthlyBranch, contains('salaryMinor: entry.value'));
+    expect(compensation.split('_addAbsenceDeduction('), hasLength(2));
+  });
+
+  test('T059 overlap guard and snapshots remain before payroll calculation', () {
+    final support = _functionSource(
+      calculatorSource,
+      'supportsPayrollPeriod',
+    );
+    final createPeriod = _methodBody(payrollSource, 'createPeriod');
+    final calculation = _methodBody(payrollSource, 'calculateDraftRun');
+
+    expect(support.body, contains("frequency == 'weekly'"));
+    expect(support.body, contains("frequency == 'biweekly'"));
+    expect(support.body, contains("frequency == '28_to_27'"));
+    expect(support.body, contains('return false;'));
+    expect(createPeriod, contains('pg_advisory_xact_lock'));
+    expect(createPeriod, contains('final overlap = await tx.execute('));
+    expect(
+      createPeriod,
+      contains('if (overlap.isNotEmpty) throw const OperationConflict()'),
+    );
+    expect(calculation, contains('supportsPayrollPeriod('));
+    expect(calculation, contains('salary_proration_basis'));
+    expect(calculation, contains('runRows.single[4] as String?'));
+  });
 }
 
 String _between(String source, String start, String end) {
@@ -150,6 +332,13 @@ String _between(String source, String start, String end) {
   final endAt = source.indexOf(end, startAt + start.length);
   if (endAt < 0) throw StateError('Missing source end: $end');
   return source.substring(startAt, endAt);
+}
+
+String _blockBodyAt(String source, int position) {
+  final bodyStart = source.indexOf('{', position);
+  if (bodyStart < 0) throw StateError('Missing block body at $position');
+  final bodyEnd = _matchingDelimiter(source, bodyStart, '{', '}');
+  return source.substring(bodyStart + 1, bodyEnd);
 }
 
 String _methodBody(String source, String name) {
@@ -165,7 +354,7 @@ String _methodBody(String source, String name) {
 
 ({String signature, String body}) _functionSource(String source, String name) {
   final declaration = RegExp(
-    '(?:^|\\n)(?:PayrollLine\\??|PayrollRunSummary|PayrollCurrencyTotals|void)\\s+'
+    '(?:^|\\n)(?:bool|PayrollLine\\??|PayrollRunSummary|PayrollCurrencyTotals|void)\\s+'
     '${RegExp.escape(name)}\\s*\\(',
     multiLine: true,
   ).firstMatch(source);

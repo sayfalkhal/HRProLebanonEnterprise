@@ -2778,6 +2778,9 @@ final class PayrollRuns {
                 ends: ends,
                 payrollFrequency: frequency,
                 attendanceTotals: payrollAttendanceTotals,
+                attendancePeriodId:
+                    attendanceByEmployee[employee]?['attendance_period_id']
+                        as String?,
                 hireDate: hireDate,
                 prorationPeriodUnits: prorationPeriodUnits,
                 prorationEligibleUnits: prorationEligibleUnits,
@@ -4453,6 +4456,7 @@ final class PayrollRuns {
     required DateTime ends,
     required String payrollFrequency,
     required Object? attendanceTotals,
+    required String? attendancePeriodId,
     required DateTime hireDate,
     required int? prorationPeriodUnits,
     required int? prorationEligibleUnits,
@@ -4700,6 +4704,28 @@ final class PayrollRuns {
     );
     lines += leaveResult.lines;
     issues += leaveResult.issues;
+    if (basis == 'monthly') {
+      for (final entry in earnings.entries) {
+        if (entry.value <= 0) continue;
+        final absenceResult = await _addAbsenceDeduction(
+          tx: tx,
+          company: company,
+          run: run,
+          employee: employee,
+          starts: starts,
+          ends: ends,
+          salaryMinor: entry.value,
+          currency: entry.key,
+          attendanceTotals: attendanceTotals,
+          attendancePeriodId: attendancePeriodId,
+          firstLine: lines + 1,
+          firstIssue: firstIssue + issues,
+          totals: totals,
+        );
+        lines += absenceResult.lines;
+        issues += absenceResult.issues;
+      }
+    }
     if (basis == 'monthly') {
       for (final entry in leaveResult.offsetByCurrency.entries) {
         final periodEarning = earnings[entry.key] ?? 0;
