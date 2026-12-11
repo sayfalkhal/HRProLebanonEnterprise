@@ -147,6 +147,8 @@ LebanonPayrollTaxWithholding? lebanonPayrollTaxWithholding({
       eligibleDependentChildren > 5 ||
       dailyWorkDaysToDate < 0 ||
       dailyWorkDaysToDate > 360 ||
+      (method == LebanonPayrollTaxMethod.dailyPaidHourly &&
+          dailyWorkDaysToDate > taxDaysToDate) ||
       dailyDeductionPerWorkedDayMinor < 0 ||
       (pieceworkRateBasisPoints != null &&
           (pieceworkRateBasisPoints < 0 || pieceworkRateBasisPoints > 10000)) ||
@@ -996,5 +998,6 @@ PayrollLine? calculateEarlyDepartureDeduction({
     sourceId: attendancePeriodId,
   );
 }
+
 
 
