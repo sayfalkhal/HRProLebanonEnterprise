@@ -5,8 +5,8 @@ import 'package:test/test.dart';
 // T088's audit-order correction is tracked in commit
 // dd9c452f6eb99c66da46c7cacec86b670045eaa0. This T089 source contract checks
 // that scoped policies preserve the audit table's append-only and closed-access
-// boundaries. It deliberately reads only migrations 165/166/167; migration 169
-// belongs to T088 and need not exist on this branch.
+// boundaries. It reads migrations 165/166/167 and this task's migration 172;
+// it does not read or require T088's migration 169 on this branch.
 String migration(String name) =>
     File('../db/migrations/$name').readAsStringSync();
 
@@ -25,8 +25,10 @@ void main() {
   final security = migration('167_recruitment_referral_security.sql');
   final schema = migration('166_recruitment_referrals.sql');
   final identity = migration('165_candidate_identity_consent.sql');
+  final auditWriter = migration('172_recruitment_referral_audit_writer.sql');
   final securitySql = compact(security);
   final schemaSql = compact(schema);
+  final auditWriterSql = compact(auditWriter);
 
   group('F13 closed referral authorization (source only, NOT RUN)', () {
     test('uses stored request branch and explicit permission per operation', () {
@@ -184,6 +186,187 @@ void main() {
       expect(
         securitySql,
         contains('revoke all privileges on table hr.recruitment_referral_event from public,hr_app'),
+      );
+    });
+
+    test('audit writer is a non-login role owning only the T088 audit function', () {
+      final roleStatements = RegExp(
+        r'(?:create|alter)\s+role\s+[^;]+;',
+      ).allMatches(auditWriterSql).map((match) => match.group(0)!).toList();
+      final writerRoleStatement = roleStatements.firstWhere(
+        (statement) =>
+            statement.contains('nologin') && statement.contains('nobypassrls'),
+        orElse: () => '',
+      );
+      expect(writerRoleStatement, isNotEmpty);
+
+      final roleName = RegExp(
+        r'(?:create|alter)\s+role\s+([a-z_][a-z0-9_]*)',
+      ).firstMatch(writerRoleStatement)?.group(1);
+      expect(roleName, isNotNull);
+      for (final attribute in [
+        'nosuperuser',
+        'nocreatedb',
+        'nocreaterole',
+        'noinherit',
+        'nologin',
+        'nobypassrls',
+      ]) {
+        expect(writerRoleStatement, contains(attribute));
+      }
+      expect(
+        auditWriterSql,
+        contains(
+          'alter function hr.audit_recruitment_referral_after_write() owner to $roleName',
+        ),
+      );
+      final createRevoke = RegExp(
+        r'revoke\s+create\s+on\s+schema\s+hr\s+from\s+([^;]+);',
+      ).firstMatch(auditWriterSql);
+      expect(createRevoke, isNotNull);
+      expect(
+        createRevoke!.group(1)!.split(',').map((name) => name.trim()),
+        contains(roleName),
+      );
+
+      final actorExecuteGrants = RegExp(
+        r'grant\s+execute\s+on\s+function\s+hr\.actor_id\(\)\s+to\s+([^;]+);',
+      ).allMatches(auditWriterSql).toList();
+      expect(actorExecuteGrants, hasLength(1));
+      expect(
+        actorExecuteGrants.single.group(1)!.trim(),
+        equals(roleName),
+      );
+    });
+
+    test('audit writer receives only six event INSERT columns and a matching INSERT policy', () {
+      final roleStatements = RegExp(
+        r'(?:create|alter)\s+role\s+[^;]+;',
+      ).allMatches(auditWriterSql).map((match) => match.group(0)!).toList();
+      final writerRoleStatement = roleStatements.firstWhere(
+        (statement) =>
+            statement.contains('nologin') && statement.contains('nobypassrls'),
+        orElse: () => '',
+      );
+      expect(writerRoleStatement, isNotEmpty);
+      final roleName = RegExp(
+        r'(?:create|alter)\s+role\s+([a-z_][a-z0-9_]*)',
+      ).firstMatch(writerRoleStatement)?.group(1) ?? '';
+      expect(roleName, isNotEmpty);
+
+      final insertGrant = RegExp(
+        r'grant\s+insert\s*\(([^)]*)\)\s+on\s+(?:table\s+)?hr\.recruitment_referral_event\s+to\s+([a-z_][a-z0-9_]*)',
+      ).firstMatch(auditWriterSql);
+      expect(insertGrant, isNotNull);
+      expect(insertGrant!.group(1)!.replaceAll(RegExp(r'\s+'), ''), equals(
+        'company_id,referral_id,version,event_type,actor_id,operation_id',
+      ));
+      expect(insertGrant.group(2), roleName);
+      expect(
+        auditWriterSql,
+        isNot(matches(RegExp(
+          r'grant\s+insert\s+on\s+(?:table\s+)?hr\.recruitment_referral_event\b',
+        ))),
+      );
+
+      final policy = RegExp(
+        r'create\s+policy\s+\w+\s+on\s+hr\.recruitment_referral_event[^;]*;',
+      ).firstMatch(auditWriterSql)?.group(0);
+      expect(policy, isNotNull);
+      expect(policy, contains('for insert to $roleName'));
+      expect(policy, contains('with check'));
+      expect(policy, contains('actor_id=hr.actor_id()'));
+      expect(
+        policy,
+        contains("operation_id=nullif(current_setting('hr.operation_id',true),'')::uuid"),
+      );
+      expect(policy, isNot(contains('for select')));
+      expect(
+        auditWriterSql,
+        isNot(matches(RegExp(r'grant\s+select\b'))),
+      );
+      expect(
+        auditWriterSql,
+        isNot(matches(RegExp(
+          r'grant\s+all(?:\s+privileges)?\s+on\s+(?:table\s+)?hr\.recruitment_referral_event\b',
+        ))),
+      );
+      expect(
+        auditWriterSql,
+        isNot(matches(RegExp(
+          r'create\s+policy\s+\w+\s+on\s+hr\.recruitment_referral_event\s+for\s+select\b',
+        ))),
+      );
+    });
+
+    test('audit writer is not exposed through membership or PUBLIC/hr_app grants', () {
+      expect(
+        auditWriterSql,
+        isNot(matches(RegExp(
+          r'grant\s+[^;]+\s+to\s+(?:public|hr_app)\b',
+        ))),
+      );
+      expect(
+        auditWriterSql,
+        isNot(matches(RegExp(
+          r'grant\s+\w+\s+to\s+(?:public|hr_app)\b',
+        ))),
+      );
+      expect(
+        auditWriterSql,
+        isNot(matches(RegExp(
+          r'grant\s+[^;]+\s+on\s+(?:table\s+)?hr\.recruitment_referral(?:_event)?\s+to\s+(?:public|hr_app)\b',
+        ))),
+      );
+      final roleStatements = RegExp(
+        r'(?:create|alter)\s+role\s+[^;]+;',
+      ).allMatches(auditWriterSql).map((match) => match.group(0)!).toList();
+      final writerRoleStatement = roleStatements.firstWhere(
+        (statement) =>
+            statement.contains('nologin') && statement.contains('nobypassrls'),
+        orElse: () => '',
+      );
+      final writerRoleName = RegExp(
+        r'(?:create|alter)\s+role\s+([a-z_][a-z0-9_]*)',
+      ).firstMatch(writerRoleStatement)?.group(1) ?? '';
+      expect(writerRoleName, isNotEmpty);
+      expect(
+        auditWriterSql,
+        isNot(matches(RegExp(
+          r'grant\s+' + RegExp.escape(writerRoleName) + r'\s+to\s+[^;]+;',
+        ))),
+      );
+    });
+
+    test('migration 172 leaves the schema 166 restrictive false gates untouched', () {
+      for (final (table, policy) in [
+        ('recruitment_referral', 'recruitment_referral_activation_gate'),
+        ('recruitment_referral_event', 'recruitment_referral_event_activation_gate'),
+      ]) {
+        expect(
+          schemaSql,
+          contains(
+            'create policy $policy on hr.$table as restrictive for all using (false) with check (false)',
+          ),
+        );
+        expect(
+          auditWriterSql,
+          isNot(matches(RegExp(
+            r'(drop|alter)\s+policy\s+' + RegExp.escape(policy) + r'\b',
+          ))),
+        );
+        expect(
+          auditWriterSql,
+          isNot(matches(RegExp(
+            r'alter\s+table\s+hr\.' + RegExp.escape(table) + r'\s+(?:enable|disable|force|no force) row level security',
+          ))),
+        );
+      }
+      expect(
+        auditWriterSql,
+        isNot(matches(RegExp(
+          r'create\s+policy\s+\w+\s+on\s+hr\.recruitment_referral\b',
+        ))),
       );
     });
 

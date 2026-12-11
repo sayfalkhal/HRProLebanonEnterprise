@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-11T14:32:22:00Z",
+  "updatedAt": "2026-12-11T14:45:41Z",
   "currentPhase": 4,
-  "currentSubphase": "F13 / T089 referral authorization and audit RLS review",
-  "currentBatch": "task/T089-referral-security@bba43c858391d38c74d9f01a0db1ea3720d94488 (unmerged; access gates closed)",
-  "summary": "F13 remains privacy- and write-gated. T089 review confirms company/branch-scoped create/review/decide/withdraw policies, but safe audit INSERT under FORCE RLS needs a centrally reserved migration. Current false restrictive gates and REVOKE remain; no new migration, tests NOT RUN, no acceptance. Existing aggregate progress figures are unchanged.",
-  "next": "Obtain central reservation for the next migration, then review a NOLOGIN NOBYPASSRLS audit-writer role and narrow INSERT policy while keeping the restrictive false gate and app/Public revocations. Keep T090 deny-only; update its stale BEFORE-trigger audit comment only in its own authorized task.",
+  "currentSubphase": "F13 / T089 referral security (code ready, access gates closed)",
+  "currentBatch": "task/T089-referral-security (unmerged; migration 172 reserved in #824; writes remain gated)",
+  "summary": "F13 remains privacy- and write-gated. T089 policy and audit-writer source are code ready / NOT RUN; migration 172 is reserved in #824. The restrictive false gates, FORCE RLS and app revocations remain. No tests or migrations ran; no acceptance or main merge. Existing aggregate progress figures are unchanged.",
+  "next": "Keep referral reads/writes denied until separate owner-approved activation and T090 integration. Update T090's stale audit-trigger comment in its own authorized task. Tests and migration execution remain locked.",
   "testGate": "locked",
   "phases": [
     {
@@ -5629,6 +5629,12 @@
       "worker": "M4/W1–W3",
       "status": "blocked_on_owner",
       "message": "Reviewed T089 migration 167 against T080/T088 migration 165/166/169 and T090 without modifying other branches. Source coverage updated; privacy/write gates remain closed. Additional migration awaits central reservation."
+    },
+    {
+      "at": "2026-12-11T14:45:41Z",
+      "worker": "M4/W1–W3",
+      "status": "code_ready_not_run",
+      "message": "Migration 172 reserved in #824 and added to T089 source with a NOLOGIN/NOBYPASSRLS audit writer and narrow event INSERT policy. False gate remains; tests/migration NOT RUN."
     }
   ],
   "modelStatus": "OWNER-CONFIRMED / RUNTIME UNVERIFIED — Luna 6 High / High per #121.",
@@ -10512,14 +10518,14 @@
       "id": "T089-M4-referral-security",
       "label": "T089 — referral RLS and FORCE RLS audit path",
       "worker": "M4/W1–W3",
-      "status": "blocked_on_owner",
-      "issue": null,
+      "status": "code_ready_not_run",
+      "issue": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/824",
       "branch": "task/T089-referral-security",
-      "updatedAt": "2026-12-11T14:32:22:00Z",
+      "updatedAt": "2026-12-11T14:45:41Z",
       "tests": "NOT RUN",
-      "blocker": "A safe audit INSERT role/policy requires a centrally reserved additional migration; migration 170 belongs to T080, and 171 was not centrally reserved."
+      "blocker": "Referral access remains denied by the restrictive false gate pending separate activation approval and T090 integration."
     }
   ],
-  "taskHistoryUpdatedAt": "2026-12-11T14:32:22:00Z",
-  "taskHistoryNote": "One M4 T089 follow-up recorded. Aggregate progress and acceptance counts are unchanged; access remains blocked."
+  "taskHistoryUpdatedAt": "2026-12-11T14:45:41Z",
+  "taskHistoryNote": "M4 T089 code-ready source review recorded; aggregate metrics and acceptance counts unchanged; all referral access remains denied."
 }
