@@ -52,6 +52,7 @@ class _LeaveBalancePolicyPageState
   List<Map<String, dynamic>> _policies = const [];
   List<EmployeeGroupRecord> _employeeGroups = const [];
   bool _employeeGroupsUnavailable = false;
+  bool? _consumesBalance;
   var _loadGeneration = 0;
   bool _loading = true;
   bool _saving = false;
@@ -208,11 +209,13 @@ class _LeaveBalancePolicyPageState
     final token = ref.read(sessionProvider);
     if (token == null ||
         _leaveType == null ||
-        _effectiveFrom == null) {
+        _effectiveFrom == null ||
+        _consumesBalance == null) {
       return;
     }
     final configuration = {
       'schema_version': 1,
+      'consumes_balance': _consumesBalance,
       'rules': [for (final rule in _rules) rule.toJson()],
     };
     final effectiveFrom = _date(_effectiveFrom!);
@@ -250,6 +253,7 @@ class _LeaveBalancePolicyPageState
       _rules.clear();
       _eligibleStateErrors.clear();
       _leaveType = null;
+      _consumesBalance = null;
       _effectiveFrom = null;
       _effectiveDateController.clear();
       _pendingLeaveType = null;
@@ -1128,7 +1132,17 @@ class _LeaveBalancePolicyPageState
                       ],
                       onChanged: _saving
                           ? null
-                          : (value) => setState(() => _leaveType = value),
+                          : (value) => setState(() {
+                              if (_leaveType != value) {
+                                for (final rule in _rules) {
+                                  rule.dispose();
+                                }
+                                _rules.clear();
+                                _eligibleStateErrors.clear();
+                                _consumesBalance = null;
+                              }
+                              _leaveType = value;
+                            }),
                       validator: (value) => value == null
                           ? _balancePolicyText(
                               context,
@@ -1164,6 +1178,68 @@ class _LeaveBalancePolicyPageState
                             )
                           : null,
                     ),
+                    const SizedBox(height: 12),
+                    DropdownButtonFormField<bool>(
+                      key: const ValueKey(
+                        'leave-balance-policy-consumes-balance',
+                      ),
+                      initialValue: _consumesBalance,
+                      decoration: InputDecoration(
+                        labelText: _balancePolicyText(
+                          context,
+                          'هل يستهلك هذا النوع رصيد الإجازات؟ *',
+                          'Does this leave type consume leave balance? *',
+                          'Ce type de congé consomme-t-il le solde ? *',
+                        ),
+                        helperText: _balancePolicyText(
+                          context,
+                          'اختر سياسة الرصيد صراحةً. سياسة الأجر منفصلة ولا تحدد الخصم.',
+                          'Choose the balance policy explicitly. Pay policy is separate and does not determine deductions.',
+                          'Choisissez explicitement la règle de solde. La rémunération est séparée et ne détermine pas la déduction.',
+                        ),
+                      ),
+                      items: [
+                        DropdownMenuItem(
+                          value: true,
+                          child: Text(_balancePolicyText(
+                            context,
+                            'نعم، يستهلك الرصيد',
+                            'Yes, consume balance',
+                            'Oui, consommer le solde',
+                          )),
+                        ),
+                        DropdownMenuItem(
+                          value: false,
+                          child: Text(_balancePolicyText(
+                            context,
+                            'لا، لا يستهلك الرصيد',
+                            'No, do not consume balance',
+                            'Non, ne pas consommer le solde',
+                          )),
+                        ),
+                      ],
+                      onChanged: _saving
+                          ? null
+                          : (value) => setState(() {
+                              if (value == false) {
+                                for (final rule in _rules) {
+                                  rule.dispose();
+                                }
+                                _rules.clear();
+                                _eligibleStateErrors.clear();
+                              }
+                              _consumesBalance = value;
+                            }),
+                      validator: (value) => value == null
+                          ? _balancePolicyText(
+                              context,
+                              'اختر صراحةً هل يستهلك النوع الرصيد.',
+                              'Explicitly choose whether this type consumes balance.',
+                              'Indiquez explicitement si ce type consomme le solde.',
+                            )
+                          : null,
+                    ),
+                    if (_consumesBalance == true) ...[
                     const SizedBox(height: 12),
                     Row(
                       children: [
@@ -1216,6 +1292,19 @@ class _LeaveBalancePolicyPageState
                         ),
                       ),
                     for (final rule in _rules) _ruleEditor(context, rule),
+                    ],
+                    if (_consumesBalance == false)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 12),
+                        child: Text(
+                          _balancePolicyText(
+                            context,
+                            'لن يُسجل خصم أو تخصيص رصيد لهذا النوع. سياسة الأجر تُدار منفصلة.',
+                            'No balance debit or allocation will be recorded for this type. Pay policy is configured separately.',
+                            'Aucune déduction ni affectation de solde ne sera enregistrée pour ce type. La rémunération est configurée séparément.',
+                          ),
+                        ),
+                      ),
                     const SizedBox(height: 16),
                     Align(
                       alignment: AlignmentDirectional.centerEnd,
