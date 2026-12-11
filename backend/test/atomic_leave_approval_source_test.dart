@@ -27,6 +27,15 @@ void main() {
       .readAsStringSync();
   final receipts = File('lib/src/application/idempotent_operations.dart')
       .readAsStringSync();
+  final policyConfiguration =
+      File('lib/src/application/leave_balance_configuration.dart')
+          .readAsStringSync();
+  final leaveRequest =
+      File('lib/src/infrastructure/employee_leave_request.dart')
+          .readAsStringSync();
+  final policyPage =
+      File('../desktop/lib/presentation/leave_balance_policy_page.dart')
+          .readAsStringSync();
   final schema = File('../db/migrations/160_leave_consumption_ledger.sql')
       .readAsStringSync();
 
@@ -192,6 +201,55 @@ void main() {
       expect(receipts, contains('if (withinTransaction != null) {'));
       expect(receipts, contains('return applyToTransaction(withinTransaction);'));
       expect(receipts, contains('ON CONFLICT (company_id,user_id,operation_id) DO NOTHING'));
+    });
+
+    test('each leave type requires an explicit balance policy, independent of pay', () {
+      expect(policyConfiguration, contains("'consumes_balance'"));
+      expect(policyConfiguration, contains("configuration['consumes_balance'] is! bool"));
+      expect(policyConfiguration, contains('throw const LeaveBalanceConfiguration()'));
+      expect(policyPage, contains("'consumes_balance': _consumesBalance"));
+      expect(policyPage, contains("value: true,"));
+      expect(policyPage, contains("value: false,"));
+      expect(policyPage, contains('Explicitly choose whether this type consumes balance.'));
+      expect(policyPage, contains('Pay policy is separate and does not determine deductions.'));
+      expect(policyPage, contains('if (_consumesBalance == true)'));
+      expect(policyPage, contains('if (_consumesBalance == false)'));
+      expect(leaveRequest, contains('LeaveBalanceRule.parse(configuration)'));
+    });
+
+    test('non-consuming policies skip debit and consumption but keep atomic approval', () {
+      expect(preview, contains("'consumes_balance': false"));
+      expect(preview, contains("'consumes_balance': true"));
+      expect(preview, contains('consumptionDecisions.length != 1'));
+      expect(preview, contains('consumptionDecisions.single == false'));
+      expect(decision, contains("consumptionPreview['consumes_balance']"));
+      expect(decision, contains('if (!policyFlag)'));
+      expectInOrder(decision, [
+        'if (!policyFlag)',
+        "UPDATE hr.employee_leave SET status=@status,version=@next",
+        'await _recordStatus(',
+        "action: 'employee.leave_status_changed'",
+        'if (consumptionQuantity != null &&',
+        ').adjust(',
+        ').recordConsumption(',
+      ]);
+      expect(decision, contains('await _recordStatus('));
+      expect(decision, contains("action: 'employee.leave_status_changed'"));
+      expect(decision, contains('withinTransaction: tx,'));
+      expect(decision, contains('operations.apply('));
+    });
+
+    test('unknown policy and missing request policy fail closed before approval', () {
+      expect(policyConfiguration, contains("configuration['consumes_balance'] is! bool"));
+      expect(policyConfiguration, contains('static bool consumesBalance('));
+      expect(leaveRequest, contains('LeaveBalanceRule.parse(configuration)'));
+      expect(leaves, contains("requestPolicy['consumes_balance'] is! bool"));
+      expect(decision, contains('previewConsumptionWithinTransaction('));
+      expectInOrder(decision, [
+        "final consumptionPreview = status == 'approved'",
+        'previewConsumptionWithinTransaction(',
+        'UPDATE hr.employee_leave SET status=@status,version=@next',
+      ]);
     });
   });
 }
