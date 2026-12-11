@@ -15,6 +15,38 @@ final class PayrollPeriodUnsupported implements Exception {
   const PayrollPeriodUnsupported();
 }
 
+void validatePayrollPeriodDates({
+  required String frequency,
+  required String startsOn,
+  required String endsOn,
+}) {
+  DateTime civilDate(String value) {
+    final date = DateTime.tryParse('${value}T00:00:00Z');
+    if (value.length != 10 ||
+        date == null ||
+        date.year < 1 ||
+        !date.toIso8601String().startsWith('${value}T')) {
+      throw const FormatException('Invalid payroll period date');
+    }
+    return date;
+  }
+
+  final start = civilDate(startsOn);
+  final end = civilDate(endsOn);
+  if (end.isBefore(start)) {
+    throw const FormatException('Invalid payroll date range');
+  }
+  final valid = switch (frequency) {
+    'monthly' =>
+      start.day == 1 && end == DateTime.utc(start.year, start.month + 1, 0),
+    '28_to_27' =>
+      start.day == 28 && end == DateTime.utc(start.year, start.month + 1, 27),
+    'custom' || 'weekly' || 'biweekly' || 'semimonthly' => true,
+    _ => false,
+  };
+  if (!valid) throw const FormatException('Invalid payroll cycle');
+}
+
 final class PayrollRuns {
   PayrollRuns(this.pool, this.cipher, this.attendance)
     : operations = IdempotentOperations(pool);
@@ -832,56 +864,85 @@ final class PayrollRuns {
     required String startsOn,
     required String endsOn,
     required String? salaryProrationBasis,
-  }) => operations.apply(
-    actor: actor,
-    company: company,
-    operation: operation,
-    permission: 'employee.manage',
-    canonicalInput: jsonEncode([
-      'payroll.period.create',
-      name,
-      frequency,
-      startsOn,
-      endsOn,
-      salaryProrationBasis,
-    ]),
-    mutate: (tx) async {
-      await _requireSensitive(tx, company);
-      final id = _uuidV4();
-      await tx.execute(
-        Sql.named('''
-          INSERT INTO hr.payroll_period(company_id,id,name,frequency,
-            starts_on,ends_on,salary_proration_basis,created_by)
-          VALUES(CAST(@company AS uuid),CAST(@id AS uuid),@name,@frequency,
-            CAST(@starts AS date),CAST(@ends AS date),@basis,CAST(@actor AS uuid))
-        '''),
-        parameters: {
-          'company': company,
+  }) => pool.runTx(
+    (transaction) => operations.apply(
+      withinTransaction: transaction,
+      actor: actor,
+      company: company,
+      operation: operation,
+      permission: 'employee.manage',
+      canonicalInput: jsonEncode([
+        'payroll.period.create',
+        name,
+        frequency,
+        startsOn,
+        endsOn,
+        salaryProrationBasis,
+      ]),
+      mutate: (tx) async {
+        await _requireSensitive(tx, company);
+        validatePayrollPeriodDates(
+          frequency: frequency,
+          startsOn: startsOn,
+          endsOn: endsOn,
+        );
+        // Lock even an empty calendar. The next statement then sees the last
+        // writer's commit under READ COMMITTED.
+        await tx.execute(
+          Sql.named('''
+            SELECT pg_advisory_xact_lock(hashtextextended(
+              'payroll.period:' || CAST(@company AS uuid)::text,0))
+          '''),
+          parameters: {'company': company},
+        );
+        final overlap = await tx.execute(
+          Sql.named('''
+            SELECT 1 FROM hr.payroll_period
+            WHERE company_id=CAST(@company AS uuid)
+              AND starts_on <= CAST(@ends AS date)
+              AND ends_on >= CAST(@starts AS date)
+            LIMIT 1
+          '''),
+          parameters: {'company': company, 'starts': startsOn, 'ends': endsOn},
+        );
+        if (overlap.isNotEmpty) throw const OperationConflict();
+        final id = _uuidV4();
+        await tx.execute(
+          Sql.named('''
+            INSERT INTO hr.payroll_period(company_id,id,name,frequency,
+              starts_on,ends_on,salary_proration_basis,created_by)
+            VALUES(CAST(@company AS uuid),CAST(@id AS uuid),@name,@frequency,
+              CAST(@starts AS date),CAST(@ends AS date),@basis,CAST(@actor AS uuid))
+          '''),
+          parameters: {
+            'company': company,
+            'id': id,
+            'name': name,
+            'frequency': frequency,
+            'starts': startsOn,
+            'ends': endsOn,
+            'basis': salaryProrationBasis,
+            'actor': actor,
+          },
+        );
+        await _audit(tx, actor, company, 'payroll.period_created', {
+          'period_id': id,
+          'frequency': frequency,
+          'starts_on': startsOn,
+          'ends_on': endsOn,
+          'salary_proration_basis': salaryProrationBasis,
+        });
+        return {
           'id': id,
           'name': name,
           'frequency': frequency,
-          'starts': startsOn,
-          'ends': endsOn,
-          'basis': salaryProrationBasis,
-          'actor': actor,
-        },
-      );
-      await _audit(tx, actor, company, 'payroll.period_created', {
-        'period_id': id,
-        'frequency': frequency,
-        'starts_on': startsOn,
-        'ends_on': endsOn,
-        'salary_proration_basis': salaryProrationBasis,
-      });
-      return {
-        'id': id,
-        'name': name,
-        'frequency': frequency,
-        'starts_on': startsOn,
-        'ends_on': endsOn,
-        'salary_proration_basis': salaryProrationBasis,
-      };
-    },
+          'starts_on': startsOn,
+          'ends_on': endsOn,
+          'salary_proration_basis': salaryProrationBasis,
+        };
+      },
+    ),
+    settings: TransactionSettings(isolationLevel: IsolationLevel.readCommitted),
   );
 
   Future<List<Map<String, dynamic>>> runs({

@@ -160,6 +160,7 @@ final class PayrollRequest {
         if (name is! String ||
             name.trim().isEmpty ||
             name.trim().length > 100 ||
+            name.contains('\u0000') ||
             frequency is! String ||
             !_frequencies.contains(frequency) ||
             (prorationBasis != null &&
@@ -271,7 +272,7 @@ final class PayrollRequest {
                       reference.trim().length > 120 ||
                       reference.contains(
                         RegExp(r'[\x00-\x1f\x7f]'),
-                      ))) {
+                      )))) {
             throw const FormatException(
               'Invalid commission amount or reference',
             );
