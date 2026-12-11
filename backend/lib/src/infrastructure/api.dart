@@ -23,6 +23,7 @@ import '../data/fleet.dart';
 import '../data/employee_performance.dart';
 import '../data/employee_performance_cycles.dart';
 import '../data/employee_identity_bindings.dart';
+import '../data/employee_onboarding.dart';
 import '../data/employee_service_history.dart';
 import '../data/employee_eos_policy_sources.dart';
 import '../data/employee_training.dart';
@@ -73,6 +74,7 @@ import 'fleet_request.dart';
 import 'employee_performance_request.dart';
 import 'employee_performance_cycles_request.dart';
 import 'employee_identity_binding_request.dart';
+import 'employee_onboarding_request.dart';
 import 'employee_service_history_request.dart';
 import 'employee_eos_policy_sources_request.dart';
 import 'employee_training_request.dart';
@@ -237,6 +239,10 @@ class Api {
   late final _employeeIdentityBindingRequest = EmployeeIdentityBindingRequest(
     store, EmployeeIdentityBindings(store.pool), passwords,
   );
+  late final _employeeOnboardingRequest = EmployeeOnboardingRequest(
+    store,
+    EmployeeOnboarding(store.pool),
+  );
   late final _employeeServiceHistoryRequest = EmployeeServiceHistoryRequest(
     store,
     EmployeeServiceHistory(store.pool, fieldCipher),
@@ -380,6 +386,7 @@ class Api {
               !await _employeeContractTemplateRequest.handle(request) &&
               !await _employeeContractExpiryRequest.handle(request) &&
               !await _employeeContractRequest.handle(request) &&
+              !await _employeeOnboardingRequest.handle(request) &&
               !await _employeeRequest.handle(request)) {
             _reply(res, 404, {'error': 'not_found'});
           }
