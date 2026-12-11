@@ -678,6 +678,21 @@ final class EmployeeLeaves {
       );
       if (overlap.isNotEmpty) throw const OperationConflict();
 
+      // A leave request must carry an explicit, consistent effective balance
+      // policy even while pending. This policy-only check does not require
+      // attendance or schedule facts before the request is submitted.
+      await EmployeeLeaveBalanceEngine(
+        pool,
+        cipher,
+      ).validateConsumptionPolicyWithinTransaction(
+        tx,
+        company: company,
+        employee: employee,
+        leaveType: leaveType,
+        startsOn: startsOn,
+        endsOn: endsOn,
+      );
+
       final id = _uuidV4();
       final encrypted = await cipher.encrypt(
         details,
@@ -806,47 +821,57 @@ final class EmployeeLeaves {
         String? selectedPolicyId;
         int? selectedPolicyVersion;
         String? selectedRuleId;
+        bool? consumesBalance;
         if (consumptionPreview != null) {
-          final quantity = consumptionPreview['quantity'];
-          final unit = consumptionPreview['unit'];
-          final facts = consumptionPreview['daily_facts'];
-          if (quantity is! String ||
-              !RegExp(r'^(?:0|[1-9][0-9]{0,8})(?:\.[0-9]{1,6})?$')
-                  .hasMatch(quantity) ||
-              unit is! String ||
-              !{'days', 'hours'}.contains(unit) ||
-              facts is! List ||
-              facts.isEmpty ||
-              facts.first is! Map) {
-            throw const LeaveBalanceUnresolved();
-          }
-          final firstFact = Map<String, dynamic>.from(facts.first as Map);
-          final policyId = firstFact['policy_id'];
-          final policyVersion = firstFact['policy_version'];
-          final ruleId = firstFact['rule_id'];
-          if (policyId is! String ||
-              policyVersion is! int ||
-              ruleId is! String) {
-            throw const LeaveBalanceUnresolved();
-          }
-          // The current consumption ledger stores one dated event per leave.
-          // A request crossing a policy or rule boundary cannot be represented
-          // by one balance debit and must be split before approval.
-          for (final rawFact in facts) {
-            if (rawFact is! Map) throw const LeaveBalanceUnresolved();
-            final fact = Map<String, dynamic>.from(rawFact);
-            if (fact['policy_id'] != policyId ||
-                fact['policy_version'] != policyVersion ||
-                fact['rule_id'] != ruleId ||
-                fact['unit'] != unit) {
+          final policyFlag = consumptionPreview['consumes_balance'];
+          if (policyFlag is! bool) throw const LeaveBalanceUnresolved();
+          consumesBalance = policyFlag;
+          if (!policyFlag) {
+            // An explicit non-consuming balance policy is independent of
+            // paid/unpaid payroll treatment and produces no ledger booking.
+            // Status and audit writes below remain in this same transaction.
+          } else {
+            final quantity = consumptionPreview['quantity'];
+            final unit = consumptionPreview['unit'];
+            final facts = consumptionPreview['daily_facts'];
+            if (quantity is! String ||
+                !RegExp(r'^(?:0|[1-9][0-9]{0,8})(?:\.[0-9]{1,6})?$')
+                    .hasMatch(quantity) ||
+                unit is! String ||
+                !{'days', 'hours'}.contains(unit) ||
+                facts is! List ||
+                facts.isEmpty ||
+                facts.first is! Map) {
               throw const LeaveBalanceUnresolved();
             }
+            final firstFact = Map<String, dynamic>.from(facts.first as Map);
+            final policyId = firstFact['policy_id'];
+            final policyVersion = firstFact['policy_version'];
+            final ruleId = firstFact['rule_id'];
+            if (policyId is! String ||
+                policyVersion is! int ||
+                ruleId is! String) {
+              throw const LeaveBalanceUnresolved();
+            }
+            // The current consumption ledger stores one dated event per leave.
+            // A request crossing a policy or rule boundary cannot be represented
+            // by one balance debit and must be split before approval.
+            for (final rawFact in facts) {
+              if (rawFact is! Map) throw const LeaveBalanceUnresolved();
+              final fact = Map<String, dynamic>.from(rawFact);
+              if (fact['policy_id'] != policyId ||
+                  fact['policy_version'] != policyVersion ||
+                  fact['rule_id'] != ruleId ||
+                  fact['unit'] != unit) {
+                throw const LeaveBalanceUnresolved();
+              }
+            }
+            consumptionQuantity = quantity;
+            consumptionUnit = unit;
+            selectedPolicyId = policyId;
+            selectedPolicyVersion = policyVersion;
+            selectedRuleId = ruleId;
           }
-          consumptionQuantity = quantity;
-          consumptionUnit = unit;
-          selectedPolicyId = policyId;
-          selectedPolicyVersion = policyVersion;
-          selectedRuleId = ruleId;
         }
         final nextVersion = version + 1;
         await tx.execute(
@@ -957,10 +982,14 @@ final class EmployeeLeaves {
           'status': status,
           'version': nextVersion,
           'details': details,
+          if (consumesBalance != null) 'consumes_balance': consumesBalance,
           if (consumptionPreview != null)
             'consumption_preview': {
-              'unit': consumptionPreview['unit'],
-              'quantity': consumptionPreview['quantity'],
+              'consumes_balance': consumesBalance,
+              if (consumesBalance == true) ...{
+                'unit': consumptionPreview['unit'],
+                'quantity': consumptionPreview['quantity'],
+              },
             },
           if (balanceAdjustment != null)
             'balance_ledger_version': balanceAdjustment['ledger_version'],
