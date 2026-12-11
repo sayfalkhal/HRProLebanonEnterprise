@@ -58,16 +58,36 @@ final class LeaveBalanceRule {
   static final _decimalPattern = RegExp(r'^(?:0|[1-9][0-9]{0,17})(?:\.[0-9]{1,6})?$');
   static final _signedDecimalPattern = RegExp(r'^-?(?:0|[1-9][0-9]{0,17})(?:\.[0-9]{1,6})?$');
 
-  static List<LeaveBalanceRule> parse(Object? value) {
-    if (value is! Map<String, dynamic>) throw const LeaveBalanceConfiguration();
-    if (value.isEmpty) return const [];
-    if (!_keys(value, {'schema_version', 'rules'}) ||
-        value['schema_version'] != 1 ||
-        value['rules'] is! List) {
+  /// Returns the explicit balance-consumption decision in a company policy.
+  ///
+  /// This is deliberately independent of the leave-pay policy. Older or
+  /// incomplete configurations without this field are unresolved rather than
+  /// being treated as balance-consuming by default.
+  static bool consumesBalance(Map<String, dynamic> configuration) {
+    if (!_keys(configuration, {
+      'schema_version',
+      'consumes_balance',
+      'rules',
+    }) ||
+        configuration['schema_version'] != 1 ||
+        configuration['consumes_balance'] is! bool ||
+        configuration['rules'] is! List) {
       throw const LeaveBalanceConfiguration();
     }
+    return configuration['consumes_balance'] as bool;
+  }
+
+  static List<LeaveBalanceRule> parse(Object? value) {
+    if (value is! Map<String, dynamic>) throw const LeaveBalanceConfiguration();
+    final consumesBalance = LeaveBalanceRule.consumesBalance(value);
     final rawRules = value['rules'] as List;
-    if (rawRules.length > 256) throw const LeaveBalanceConfiguration();
+    if (rawRules.length > 256 ||
+        (consumesBalance && rawRules.isEmpty)) {
+      throw const LeaveBalanceConfiguration();
+    }
+    if (!consumesBalance && rawRules.isNotEmpty) {
+      throw const LeaveBalanceConfiguration();
+    }
     final ids = <String>{};
     return [
       for (final raw in rawRules)
