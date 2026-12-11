@@ -18,7 +18,9 @@ String _expenseLimitText(BuildContext context, String ar, String en, String fr) 
 bool _validLimitDate(String value) {
   if (!RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(value)) return false;
   final parsed = DateTime.tryParse(value);
-  return parsed != null && parsed.toIso8601String().substring(0, 10) == value;
+  return parsed != null &&
+      parsed.year > 0 &&
+      parsed.toIso8601String().substring(0, 10) == value;
 }
 
 bool _validJobTitleId(String value) => RegExp(
@@ -53,7 +55,9 @@ class _ExpenseClaimLimitsPageState extends ConsumerState<ExpenseClaimLimitsPage>
   bool _loading = true;
   bool _busy = false;
   int _generation = 0;
+  int _scopeGeneration = 0;
   final Map<String, String> _pendingOperations = {};
+  final Map<Route<dynamic>, NavigatorState> _scopeDialogRoutes = {};
 
   ExpenseClaimLimitClient get _client => widget.client ??
       HostExpenseClaimLimitClient(ref.read(hostProvider));
@@ -62,6 +66,34 @@ class _ExpenseClaimLimitsPageState extends ConsumerState<ExpenseClaimLimitsPage>
   void initState() {
     super.initState();
     _load();
+  }
+
+  @override
+  void didUpdateWidget(covariant ExpenseClaimLimitsPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.company.id != widget.company.id ||
+        oldWidget.branchId != widget.branchId) {
+      _scopeGeneration++;
+      _pendingOperations.clear();
+      _busy = false;
+      final staleRoutes = _scopeDialogRoutes.entries.toList();
+      _scopeDialogRoutes.clear();
+      for (final entry in staleRoutes) {
+        if (entry.key.isActive) entry.value.removeRoute(entry.key);
+      }
+      _load();
+    }
+  }
+
+  Future<T?> _showScopeDialog<T>(WidgetBuilder builder) async {
+    final navigator = Navigator.of(context, rootNavigator: true);
+    final route = DialogRoute<T>(context: context, builder: builder);
+    _scopeDialogRoutes[route] = navigator;
+    try {
+      return await navigator.push<T>(route);
+    } finally {
+      _scopeDialogRoutes.remove(route);
+    }
   }
 
   Future<String> _token() async {
@@ -123,6 +155,9 @@ class _ExpenseClaimLimitsPageState extends ConsumerState<ExpenseClaimLimitsPage>
   Future<void> _create() async {
     final snapshot = _snapshot;
     if (snapshot == null || !snapshot.canConfigure || _busy) return;
+    final scopeGeneration = _scopeGeneration;
+    final companyId = widget.company.id;
+    final branchId = widget.branchId;
     final activeCategories = snapshot.categories
         .where((category) => category.active)
         .toList();
@@ -132,14 +167,19 @@ class _ExpenseClaimLimitsPageState extends ConsumerState<ExpenseClaimLimitsPage>
       });
       return;
     }
-    final draft = await showDialog<_LimitDraft>(
-      context: context,
-      builder: (context) => _LimitDialog(
+    final draft = await _showScopeDialog<_LimitDraft>(
+      (context) => _LimitDialog(
         categories: activeCategories,
         currencies: snapshot.currencies,
       ),
     );
-    if (draft == null || !mounted) return;
+    if (draft == null ||
+        !mounted ||
+        scopeGeneration != _scopeGeneration ||
+        companyId != widget.company.id ||
+        branchId != widget.branchId) {
+      return;
+    }
     final fields = <String, Object?>{
       'category_id': draft.categoryId,
       'currency': draft.currency,
@@ -152,16 +192,18 @@ class _ExpenseClaimLimitsPageState extends ConsumerState<ExpenseClaimLimitsPage>
     };
     final signature = jsonEncode({
       'action': 'create',
-      'scope': widget.branchId,
+      'company': companyId,
+      'scope': branchId,
       'fields': fields,
     });
-    await _save(signature, () async {
+    final operationId = _operation(signature);
+    await _save(signature, operationId, scopeGeneration, () async {
       await _client.create(
         await _token(),
-        widget.company.id,
-        branchId: widget.branchId,
+        companyId,
+        branchId: branchId,
         fields: fields,
-        operationId: _operation(signature),
+        operationId: operationId,
       );
     });
   }
@@ -169,11 +211,20 @@ class _ExpenseClaimLimitsPageState extends ConsumerState<ExpenseClaimLimitsPage>
   Future<void> _edit(ExpenseClaimLimitRecord row) async {
     final snapshot = _snapshot;
     if (snapshot == null || !snapshot.canConfigure || _busy) return;
-    final draft = await showDialog<_LimitEditDraft>(
-      context: context,
-      builder: (context) => _LimitEditDialog(limit: row),
+    final scopeGeneration = _scopeGeneration;
+    final companyId = widget.company.id;
+    final branchId = widget.branchId;
+    final draft = await _showScopeDialog<_LimitEditDraft>(
+      (context) => _LimitEditDialog(limit: row),
     );
-    if (draft == null || !mounted) return;
+    if (draft == null ||
+        !mounted ||
+        scopeGeneration != _scopeGeneration ||
+        companyId != widget.company.id ||
+        branchId != widget.branchId ||
+        row.branchId != branchId) {
+      return;
+    }
     final fields = <String, Object?>{
       'effective_from': draft.effectiveFrom,
       'effective_to': draft.effectiveTo,
@@ -183,43 +234,57 @@ class _ExpenseClaimLimitsPageState extends ConsumerState<ExpenseClaimLimitsPage>
     };
     final signature = jsonEncode({
       'action': 'update',
-      'scope': widget.branchId,
+      'company': companyId,
+      'scope': branchId,
       'id': row.id,
       'version': row.version,
       'fields': fields,
     });
-    await _save(signature, () async {
+    final operationId = _operation(signature);
+    await _save(signature, operationId, scopeGeneration, () async {
       await _client.update(
         await _token(),
-        widget.company.id,
+        companyId,
         row,
         fields: fields,
-        operationId: _operation(signature),
+        operationId: operationId,
       );
     });
   }
 
-  Future<void> _save(String signature, Future<void> Function() action) async {
+  Future<void> _save(
+    String signature,
+    String operationId,
+    int scopeGeneration,
+    Future<void> Function() action,
+  ) async {
+    if (!mounted || scopeGeneration != _scopeGeneration) return;
     setState(() {
       _busy = true;
       _error = null;
     });
     try {
       await action();
-      _pendingOperations.remove(signature);
+      if (!mounted || scopeGeneration != _scopeGeneration) return;
+      if (_pendingOperations[signature] == operationId) {
+        _pendingOperations.remove(signature);
+      }
       if (mounted) await _load();
     } catch (error) {
+      if (!mounted || scopeGeneration != _scopeGeneration) return;
       if (mounted && error is HostError && error.reason == ApiFailure.conflict) {
         await _load();
       }
-      if (mounted) {
+      if (mounted && scopeGeneration == _scopeGeneration) {
         setState(() {
           _snapshot = null;
           _error = error;
         });
       }
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted && scopeGeneration == _scopeGeneration) {
+        setState(() => _busy = false);
+      }
     }
   }
 
