@@ -5,6 +5,7 @@ import 'package:postgres/postgres.dart';
 
 import '../application/idempotent_operations.dart';
 import '../application/leave_balance_configuration.dart';
+import '../data/employee_leave_balance_engine.dart';
 import '../data/employee_leaves.dart';
 import '../data/store.dart';
 import 'directory_input.dart';
@@ -412,6 +413,10 @@ final class EmployeeLeaveRequest {
       jsonReply(request.response, 403, {'error': 'forbidden'});
     } on OperationConflict {
       jsonReply(request.response, 409, {'error': 'employee_conflict'});
+    } on LeaveBalanceUnresolved {
+      jsonReply(request.response, 409, {
+        'error': 'unresolved_leave_balance_policy',
+      });
     } on ServerException catch (error) {
       switch (error.code) {
         case '23505' || 'P0409':
