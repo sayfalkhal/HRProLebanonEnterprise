@@ -30,6 +30,24 @@ class EmployeeOnboardingClient {
         .toList();
   }
 
+  Future<List<Map<String, dynamic>>> listOnboardings(
+    String token,
+    String companyId,
+  ) async {
+    final body = await _request(
+      'GET',
+      '/v1/companies/$companyId/onboardings',
+      token: token,
+    );
+    final onboardings = body['onboardings'];
+    if (onboardings is! List) {
+      throw const FormatException('Expected onboarding records.');
+    }
+    return onboardings
+        .map((row) => Map<String, dynamic>.from(row as Map))
+        .toList();
+  }
+
   Future<Map<String, dynamic>> listDirectory(
     String token,
     String companyId,
@@ -120,6 +138,42 @@ class EmployeeOnboardingClient {
         'template_version': templateVersion,
         'responsible_employee_ids': responsibleEmployeeIds,
       },
+    );
+    return Map<String, dynamic>.from(body['onboarding'] as Map);
+  }
+
+  Future<Map<String, dynamic>> transitionTask({
+    required String token,
+    required String companyId,
+    required String onboardingId,
+    required String taskId,
+    required String operationId,
+    required int expectedVersion,
+    required String status,
+  }) async {
+    final body = await _request(
+      'POST',
+      '/v1/companies/$companyId/onboardings/$onboardingId/tasks/$taskId/status',
+      token: token,
+      headers: {'x-operation-id': operationId},
+      body: {'expected_version': expectedVersion, 'status': status},
+    );
+    return Map<String, dynamic>.from(body['task'] as Map);
+  }
+
+  Future<Map<String, dynamic>> completeOnboarding({
+    required String token,
+    required String companyId,
+    required String onboardingId,
+    required String operationId,
+    required int expectedVersion,
+  }) async {
+    final body = await _request(
+      'POST',
+      '/v1/companies/$companyId/onboardings/$onboardingId/complete',
+      token: token,
+      headers: {'x-operation-id': operationId},
+      body: {'expected_version': expectedVersion},
     );
     return Map<String, dynamic>.from(body['onboarding'] as Map);
   }
