@@ -593,7 +593,9 @@ final class EmployeeLoans {
       return false;
     }
     final parsed = DateTime.tryParse(value);
-    return parsed != null && parsed.toIso8601String().substring(0, 10) == value;
+    return parsed != null &&
+        parsed.year > 0 &&
+        parsed.toIso8601String().substring(0, 10) == value;
   }
 
   String _monthDate(DateTime first, int offset) {
