@@ -344,7 +344,10 @@ void main() {
     expect(monthlyBranch, contains('attendanceTotals: attendanceTotals'));
     expect(monthlyBranch, contains('attendancePeriodId: attendancePeriodId'));
     expect(monthlyBranch, contains('currency: entry.key'));
-    expect(monthlyBranch, contains('salaryMinor: entry.value'));
+    expect(
+      monthlyBranch,
+      contains('salaryMinor: absenceDeductionEarnings[entry.key]!'),
+    );
     expect(compensation.split('_addAbsenceDeduction('), hasLength(2));
   });
 
@@ -361,8 +364,14 @@ void main() {
       final storeProratedEarning = compensation.indexOf(
         'earnings[entry.key] = amount;',
       );
+      final snapshotProratedEarnings = compensation.indexOf(
+        'final absenceDeductionEarnings = Map<String, int>.from(earnings);',
+      );
+      final leaveOffsetCalculation = compensation.indexOf(
+        'final leaveResult = await _addApprovedLeavePayroll(',
+      );
       final monthlyAbsence = compensation.indexOf(
-        'salaryMinor: entry.value,',
+        'salaryMinor: absenceDeductionEarnings[entry.key]!,',
         compensation.indexOf(
           'final absenceResult = await _addAbsenceDeduction(',
         ),
@@ -374,7 +383,9 @@ void main() {
       expect(compensation, contains("if (basis == 'monthly')"));
       expect(proration, greaterThanOrEqualTo(0));
       expect(storeProratedEarning, greaterThan(proration));
-      expect(monthlyAbsence, greaterThan(storeProratedEarning));
+      expect(snapshotProratedEarnings, greaterThan(storeProratedEarning));
+      expect(leaveOffsetCalculation, greaterThan(snapshotProratedEarnings));
+      expect(monthlyAbsence, greaterThan(leaveOffsetCalculation));
       expect(paidLeaveOffset, greaterThan(monthlyAbsence));
       expect(
         compensation.substring(paidLeaveOffset),
@@ -525,4 +536,5 @@ int _afterString(String source, int index, String quote) {
   }
   return source.length;
 }
+
 
