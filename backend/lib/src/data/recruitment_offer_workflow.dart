@@ -278,20 +278,22 @@ final class RecruitmentOfferWorkflow {
   Future<Map<String,dynamic>> acceptOffer({
     required String actor,required String company,required String request,
     required String offer,required int version,required String operation,
-  }) => _transition(
-    actor:actor,company:company,request:request,offer:offer,version:version,
-    operation:operation,permission:'recruitment.offer.respond',
-    event:'offer_accepted',from:'sent',to:'accepted',
-  );
+  }) {
+    // A staff session is not proof that the caller is the offer recipient.
+    // Keep this data-layer entry point deny-only until an approved recipient
+    // identity contract is available.
+    throw const OperationDenied();
+  }
 
   Future<Map<String,dynamic>> rejectOffer({
     required String actor,required String company,required String request,
     required String offer,required int version,required String operation,
-  }) => _transition(
-    actor:actor,company:company,request:request,offer:offer,version:version,
-    operation:operation,permission:'recruitment.offer.respond',
-    event:'offer_rejected',from:'sent',to:'rejected',
-  );
+  }) {
+    // A staff session is not proof that the caller is the offer recipient.
+    // Keep this data-layer entry point deny-only until an approved recipient
+    // identity contract is available.
+    throw const OperationDenied();
+  }
 
   Future<Map<String,dynamic>> expireOffer({
     required String actor,required String company,required String request,
