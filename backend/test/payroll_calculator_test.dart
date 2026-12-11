@@ -1,7 +1,184 @@
 import 'package:hrpro_backend/src/application/payroll_calculator.dart';
+import 'package:hrpro_backend/src/application/payroll_formula_engine.dart';
 import 'package:test/test.dart';
 
 void main() {
+  group('payroll formula engine', () {
+    PayrollFormulaSnapshot snapshot(String expression, Set<String> names) =>
+        PayrollFormulaSnapshot(
+          formulaId: 'standard-overtime',
+          version: 3,
+          expression: expression,
+          allowlist: names,
+        );
+
+    test(
+      'evaluates safe integer arithmetic exactly with declared variables',
+      () {
+        final plan = snapshot('(base + hours * rate) / 2', {
+          'base',
+          'hours',
+          'rate',
+        }).compile();
+
+        expect(
+          plan.evaluate({
+            'base': BigInt.from(100),
+            'hours': BigInt.from(3),
+            'rate': BigInt.from(10),
+          }),
+          BigInt.from(65),
+        );
+        expect(plan.formulaId, 'standard-overtime');
+        expect(plan.version, 3);
+        expect(plan.variables, containsAll({'base', 'hours', 'rate'}));
+      },
+    );
+
+    test('rejects missing and extra variables', () {
+      final plan = snapshot('base + allowance', {'base', 'allowance'}).compile();
+      expect(
+        () => plan.evaluate({'base': BigInt.from(100)}),
+        throwsA(isA<ArgumentError>()),
+      );
+      expect(
+        () => plan.evaluate({
+          'base': BigInt.from(100),
+          'allowance': BigInt.from(5),
+          'unlisted': BigInt.one,
+        }),
+        throwsA(isA<ArgumentError>()),
+      );
+    });
+
+    test('rejects names, calls, and executable code outside the grammar', () {
+      expect(
+        () => snapshot('salary + injected', {'salary'}).compile(),
+        throwsA(isA<ArgumentError>()),
+      );
+      expect(
+        () => snapshot('max(salary, 1)', {'salary'}).compile(),
+        throwsA(isA<FormatException>()),
+      );
+      expect(
+        () => snapshot('salary; throw 1', {'salary'}).compile(),
+        throwsA(isA<FormatException>()),
+      );
+      expect(
+        () => snapshot('salary.toString()', {'salary'}).compile(),
+        throwsA(isA<FormatException>()),
+      );
+      expect(
+        () => snapshot('salary + Process.start', {'salary'}).compile(),
+        throwsA(isA<FormatException>()),
+      );
+    });
+
+    test('rejects malformed and non-integral expressions', () {
+      expect(
+        () => snapshot('base + * 2', {'base'}).compile(),
+        throwsA(isA<FormatException>()),
+      );
+      expect(
+        () => snapshot('7 / 2', {}).compile().evaluate({}),
+        throwsA(isA<FormatException>()),
+      );
+      expect(snapshot('9 / 3', {}).compile().evaluate({}), BigInt.from(3));
+      expect(
+        () => snapshot('7 / divisor', {'divisor'}).compile().evaluate({
+          'divisor': BigInt.zero,
+        }),
+        throwsA(isA<IntegerDivisionByZeroException>()),
+      );
+    });
+
+    test('enforces expression, token, literal, and numeric bounds', () {
+      expect(
+        () => snapshot(List.filled(4097, '1').join(), {}).compile(),
+        throwsA(isA<ArgumentError>()),
+      );
+      final maxLengthExpression = '1${List.filled(4095, ' ').join()}';
+      expect(
+        maxLengthExpression.length,
+        4096,
+      );
+      expect(
+        snapshot(maxLengthExpression, {}).compile().evaluate({}),
+        BigInt.one,
+      );
+      expect(
+        () => snapshot(List.filled(257, '1').join('+'), {}).compile(),
+        throwsA(isA<FormatException>()),
+      );
+      expect(
+        () => snapshot(List.filled(1235, '1').join(), {}).compile(),
+        throwsA(isA<FormatException>()),
+      );
+      final plan = snapshot('amount', {'amount'}).compile();
+      expect(
+        () => plan.evaluate({'amount': BigInt.one << 4096}),
+        throwsA(isA<RangeError>()),
+      );
+    });
+
+    test('binds result lines to the selected formula version', () {
+      final selected = snapshot('base + bonus', {'base', 'bonus'});
+      final line = evaluatePayrollFormulaLine(
+        snapshot: selected,
+        expectedFormulaId: 'standard-overtime',
+        expectedVersion: 3,
+        code: 'CUSTOM_EARNING',
+        kind: PayrollLineKind.earning,
+        currency: 'USD',
+        variables: {'base': BigInt.from(1000), 'bonus': BigInt.from(25)},
+        sourceKind: 'approved_formula',
+        sourceId: 'run-source-1',
+      );
+
+      expect(line.amountMinor, 1025);
+      expect(line.code, 'CUSTOM_EARNING');
+      expect(line.kind, PayrollLineKind.earning);
+      expect(line.currency, 'USD');
+      expect(line.sourceKind, 'approved_formula');
+      expect(line.sourceId, 'run-source-1');
+      expect(
+        () => evaluatePayrollFormulaLine(
+          snapshot: selected,
+          expectedFormulaId: 'standard-overtime',
+          expectedVersion: 2,
+          code: 'CUSTOM_EARNING',
+          kind: PayrollLineKind.earning,
+          currency: 'USD',
+          variables: {'base': BigInt.from(1000), 'bonus': BigInt.from(25)},
+        ),
+        throwsA(isA<ArgumentError>()),
+      );
+    });
+
+    test('refuses nonpositive and out-of-int64 payroll amounts', () {
+      for (final expression in ['0', '-1', '9223372036854775808']) {
+        final selected = snapshot(expression, {}).compile();
+        expect(
+          () => evaluatePayrollFormulaLine(
+            snapshot: PayrollFormulaSnapshot(
+              formulaId: selected.formulaId,
+              version: selected.version,
+              expression: selected.expression,
+              allowlist: selected.allowlist,
+            ),
+            expectedFormulaId: selected.formulaId,
+            expectedVersion: selected.version,
+            code: 'CUSTOM_EARNING',
+            kind: PayrollLineKind.earning,
+            currency: 'USD',
+            variables: const {},
+          ),
+          throwsA(anyOf(isA<ArgumentError>(), isA<RangeError>())),
+        );
+      }
+    });
+  });
+
   group('approved overtime earnings', () {
     test(
       'hourly pay adds only the configured premium with half-up rounding',
@@ -1260,3 +1437,4 @@ void main() {
     });
   });
 }
+
