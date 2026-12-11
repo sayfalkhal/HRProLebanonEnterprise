@@ -25,12 +25,47 @@ final class EmployeeLeaveBalanceEngine {
   static const _maxPeriods = 100;
   static const _maxDays = 36600;
 
+  /// Validates only the explicit effective balance-consumption policy for a
+  /// pending request. This path intentionally avoids attendance, schedule,
+  /// balance, and ledger reads; approval resolves those facts later.
+  Future<bool> validateConsumptionPolicyWithinTransaction(
+    Session tx, {
+    required String company,
+    required String employee,
+    required String leaveType,
+    required String startsOn,
+    required String endsOn,
+  }) async {
+    if (!leaveTypes.contains(leaveType)) {
+      throw const LeaveBalanceUnresolved();
+    }
+    final first = _date(startsOn);
+    final last = _date(endsOn);
+    final dayCount = last.difference(first).inDays + 1;
+    if (dayCount < 1 || dayCount > _maxDays) {
+      throw const LeaveBalanceUnresolved();
+    }
+    await _authorizeEmployee(tx, company, employee, manage: true);
+    final policies = await _policies(tx, company, employee, leaveType);
+    final decisions = <bool>{};
+    for (var day = first;
+        !day.isAfter(last);
+        day = day.add(const Duration(days: 1))) {
+      final policy = _policyAt(policies, _dateKey(day));
+      if (policy == null) throw const LeaveBalanceUnresolved();
+      decisions.add(policy.consumesBalance);
+    }
+    if (decisions.length != 1) throw const LeaveBalanceUnresolved();
+    return decisions.single;
+  }
+
   /// Resolves a full-day leave request into dated candidate quantities.
   ///
   /// This read-only step shares the caller's transaction so an approval can
-  /// validate facts before changing the request. The balance policy does not
-  /// say whether a leave type consumes balance. Balance deduction and
-  /// consumption booking are performed by the later atomic integration.
+  /// validate the explicit balance-consumption policy before changing the
+  /// request. Leave-pay policy is independent and is never used to infer this
+  /// decision. Balance deduction and booking are performed by the atomic
+  /// approval integration.
   Future<Map<String, dynamic>> previewConsumptionWithinTransaction(
     Session tx, {
     required String company,
@@ -82,6 +117,29 @@ final class EmployeeLeaveBalanceEngine {
     if (attendanceOpen.single[0] != true) throw const OperationConflict();
 
     final policies = await _policies(tx, company, employee, leaveType);
+    final dailyPolicies = <_PolicyVersion>[];
+    for (var day = first;
+        !day.isAfter(last);
+        day = day.add(const Duration(days: 1))) {
+      final policy = _policyAt(policies, _dateKey(day));
+      if (policy == null) throw const LeaveBalanceUnresolved();
+      dailyPolicies.add(policy);
+    }
+    final consumptionDecisions = dailyPolicies
+        .map((policy) => policy.consumesBalance)
+        .toSet();
+    if (consumptionDecisions.length != 1) {
+      // One request cannot combine a debit and a non-debit period.
+      throw const LeaveBalanceUnresolved();
+    }
+    if (consumptionDecisions.single == false) {
+      return {
+        'consumes_balance': false,
+        'unit': null,
+        'quantity': '0',
+        'daily_facts': const <Map<String, dynamic>>[],
+      };
+    }
     final history = await _readHistory(tx, company, employee, endsOn);
     final schedules = await readScheduleTimelines(
       tx,
@@ -190,6 +248,7 @@ final class EmployeeLeaveBalanceEngine {
     }
     if (unit == null) throw const LeaveBalanceUnresolved();
     return {
+      'consumes_balance': true,
       'unit': unit,
       'quantity': _consumptionDecimal(totalMicros),
       'daily_facts': dailyFacts,
@@ -1317,6 +1376,7 @@ final class EmployeeLeaveBalanceEngine {
         version: row[1] as int,
         effectiveFrom: row[2] as String,
         configuration: decoded,
+        consumesBalance: LeaveBalanceRule.consumesBalance(decoded),
         rules: rules,
       ));
     }
@@ -1351,6 +1411,9 @@ final class EmployeeLeaveBalanceEngine {
     _HistoryContext? history,
     bool allowNoMatch = false,
   }) async {
+    if (!LeaveBalanceRule.consumesBalance(configuration)) {
+      throw const LeaveBalanceUnresolved();
+    }
     final rules = LeaveBalanceRule.parse(configuration);
     if (rules.isEmpty) throw const LeaveBalanceUnresolved();
     final context = history ?? await _readHistory(tx, company, employee, date);
@@ -2893,6 +2956,7 @@ final class _PolicyVersion {
     required this.version,
     required this.effectiveFrom,
     required this.configuration,
+    required this.consumesBalance,
     required this.rules,
   });
 
@@ -2900,6 +2964,7 @@ final class _PolicyVersion {
   final int version;
   final String effectiveFrom;
   final Map<String, dynamic> configuration;
+  final bool consumesBalance;
   final List<LeaveBalanceRule> rules;
 }
 
