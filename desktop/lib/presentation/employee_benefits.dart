@@ -234,6 +234,40 @@ class _EmployeeBenefitsDialogState
         _benefitText(context, 'وثيقة مرتبطة', 'Linked document', 'Document lié');
   }
 
+  List<String> _contributionDetails(Map<String, dynamic> enrollment) {
+    final currencyValue = enrollment['currency'];
+    final currency = currencyValue is String && currencyValue.trim().isNotEmpty
+        ? currencyValue.trim()
+        : null;
+    String? detail(String field, String ar, String en, String fr) {
+      final value = enrollment[field];
+      if (value == null || value.toString().trim().isEmpty) return null;
+      final label = _benefitText(context, ar, en, fr);
+      final units = _benefitText(
+        context,
+        'وحدات صغرى',
+        'minor units',
+        'unités mineures',
+      );
+      return '$label: $value $units${currency == null ? '' : ' ($currency)'}';
+    }
+
+    return [
+      detail(
+        'employee_contribution_minor',
+        'مساهمة الموظف',
+        'Employee contribution',
+        'Contribution salarié',
+      ),
+      detail(
+        'employer_contribution_minor',
+        'مساهمة جهة العمل',
+        'Employer contribution',
+        'Contribution employeur',
+      ),
+    ].whereType<String>().toList(growable: false);
+  }
+
   String _statusLabel(String? status) => switch (status) {
     'pending' => _benefitText(context, 'بانتظار المراجعة', 'Pending review', 'En attente de révision'),
     'active' => _benefitText(context, 'نشط', 'Active', 'Actif'),
@@ -733,6 +767,7 @@ class _EmployeeBenefitsDialogState
                     '${_benefitText(context, 'من', 'From', 'Du')} ${enrollment['effective_from']}',
                   if (enrollment['effective_to'] is String)
                     '${_benefitText(context, 'إلى', 'To', 'Au')} ${enrollment['effective_to']}',
+                  if (_canReview) ..._contributionDetails(enrollment),
                   if (_canReview)
                     ..._benefitRows(enrollment['dependents']).map(
                       (dependent) => [

@@ -16,6 +16,7 @@ void main() {
     test('monthly periods cover exactly one full calendar month', () {
       for (final (start, end) in [
         ('2024-02-01', '2024-02-29'),
+        ('2000-02-01', '2000-02-29'),
         ('2100-02-01', '2100-02-28'),
         ('2026-04-01', '2026-04-30'),
         ('2026-12-01', '2026-12-31'),
@@ -24,6 +25,9 @@ void main() {
       }
       for (final (start, end) in [
         ('2024-02-01', '2024-02-28'),
+        ('1900-02-01', '1900-02-29'),
+        ('2026-02-01', '2026-02-29'),
+        ('2026-04-01', '2026-04-31'),
         ('2026-04-02', '2026-04-30'),
         ('2026-04-01', '2026-05-31'),
       ]) {
@@ -51,8 +55,10 @@ void main() {
     test('rejects invalid dates, reversed ranges and unknown frequencies', () {
       for (final invalid in [
         '0000-01-01',
+        '1900-02-29',
         '2100-02-29',
         '2026-02-30',
+        '2026-04-31',
         '2026-00-01',
         '2026-1-02',
         '2026-01-02T00:00:00Z',
@@ -124,6 +130,10 @@ void main() {
       'AND starts_on <= CAST(@ends AS date) AND ends_on >= CAST(@starts AS date) '
       'LIMIT 1',
     );
+    expect(overlap, contains('starts_on <= CAST(@ends AS date)'));
+    expect(overlap, contains('ends_on >= CAST(@starts AS date)'));
+    expect(overlap, isNot(contains('status')));
+    expect(overlap, isNot(contains('JOIN')));
     final mutatesPeriod = RegExp(
       r'\b(?:UPDATE|DELETE\s+FROM)\s+hr\.payroll_period\b',
       caseSensitive: false,

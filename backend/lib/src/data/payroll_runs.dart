@@ -2936,6 +2936,7 @@ final class PayrollRuns {
         final salaryOffset = salaryCurrency == null
             ? 0
             : leaveResult.offsetByCurrency[salaryCurrency] ?? 0;
+        final absenceDeductionSalaryMinor = salaryMinor;
         final baseSalaryMinor = salaryMinor - salaryOffset;
         var employeeLine = leaveResult.lines;
         if (baseSalaryMinor > 0) {
@@ -3106,7 +3107,7 @@ final class PayrollRuns {
               employee: employee,
               starts: starts,
               ends: ends,
-              salaryMinor: salaryMinor,
+              salaryMinor: absenceDeductionSalaryMinor,
               currency: salaryCurrency,
               attendanceTotals: attendanceByEmployee[employee]?['totals'],
               attendancePeriodId:
@@ -4686,6 +4687,7 @@ final class PayrollRuns {
     }
 
     final overtimeBaseRates = Map<String, int>.from(earnings);
+    final absenceDeductionEarnings = Map<String, int>.from(earnings);
     final leaveResult = await _addApprovedLeavePayroll(
       tx: tx,
       company: company,
@@ -4714,7 +4716,7 @@ final class PayrollRuns {
           employee: employee,
           starts: starts,
           ends: ends,
-          salaryMinor: entry.value,
+          salaryMinor: absenceDeductionEarnings[entry.key]!,
           currency: entry.key,
           attendanceTotals: attendanceTotals,
           attendancePeriodId: attendancePeriodId,
@@ -5306,6 +5308,34 @@ final class PayrollRuns {
       return (lines: 0, issues: 1);
     }
     if (rawAbsenceDays == 0) return (lines: 0, issues: 0);
+    final approvedLeaveRows = await tx.execute(
+      Sql.named('''
+        SELECT 1
+        FROM hr.employee_leave
+        WHERE company_id=CAST(@company AS uuid)
+          AND employee_id=CAST(@employee AS uuid) AND status='approved'
+          AND starts_on<=CAST(@ends AS date) AND ends_on>=CAST(@starts AS date)
+        LIMIT 1
+      '''),
+      parameters: {
+        'company': company,
+        'employee': employee,
+        'starts': _dateText(starts),
+        'ends': _dateText(ends),
+      },
+    );
+    if (approvedLeaveRows.isNotEmpty) {
+      await _insertIssue(
+        tx,
+        company,
+        run,
+        firstIssue,
+        employee,
+        'absence_leave_snapshot_mismatch',
+        {'unjustified_absence_days': rawAbsenceDays},
+      );
+      return (lines: 0, issues: 1);
+    }
     if (attendancePeriodId == null ||
         !RegExp(
           r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$',
@@ -7283,3 +7313,4 @@ final class PayrollRuns {
     return '${value.substring(0, 8)}-${value.substring(8, 12)}-${value.substring(12, 16)}-${value.substring(16, 20)}-${value.substring(20)}';
   }
 }
+

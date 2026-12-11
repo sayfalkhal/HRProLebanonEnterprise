@@ -120,6 +120,41 @@ void main() {
     'Future<Map<String,dynamic>> _evaluationMutation({',
     'Future<List<String>?> _requestBranches(',
   );
+  final interviewCreation = _section(
+    data,
+    'Future<Map<String,dynamic>> create({',
+    'Future<Map<String,dynamic>> reschedule({',
+  );
+  final interviewReschedule = _section(
+    data,
+    'Future<Map<String,dynamic>> reschedule({',
+    'Future<Map<String,dynamic>> assignEvaluators({',
+  );
+  final evaluatorAssignment = _section(
+    data,
+    'Future<Map<String,dynamic>> assignEvaluators({',
+    'Future<Map<String,dynamic>> createEvaluation({',
+  );
+  final scheduleLock = _section(
+    data,
+    'Future<void> _lockInterviewSchedule(',
+    'Future<void> _assertInvitationScheduleAvailable(',
+  );
+  final invitationScheduleGuard = _section(
+    data,
+    'Future<void> _assertInvitationScheduleAvailable(',
+    'Future<void> _assertAssignedEvaluatorsAvailable(',
+  );
+  final evaluatorScheduleGuard = _section(
+    data,
+    'Future<void> _assertAssignedEvaluatorsAvailable(',
+    'Future<void> _assertScheduledEvaluatorsAvailable(',
+  );
+  final rescheduleEvaluatorGuard = _section(
+    data,
+    'Future<void> _assertScheduledEvaluatorsAvailable(',
+    'Future<void> _interviewEvent(',
+  );
 
   group('F11 interview security source contract (NOT RUN)', () {
     test('company and branch access is enforced by RLS and scoped requests', () {
@@ -339,6 +374,38 @@ void main() {
       expect(migration, contains('e.event_type=NEW.last_change_kind'));
       expect(migration, contains('i.last_operation=NEW.operation_id'));
       expect(migration, contains('e.last_operation=NEW.operation_id'));
+    });
+
+    test('schedule changes serialize and reject overlapping invitation sessions', () {
+      expect(scheduleLock, contains('pg_advisory_xact_lock(hashtextextended('));
+      expect(scheduleLock, contains("':recruitment-interview-schedule'"));
+      expect(interviewCreation, contains('await _lockInterviewSchedule(tx,company)'));
+      expect(interviewCreation, contains('await _assertInvitationScheduleAvailable('));
+      expect(interviewReschedule, contains('await _lockInterviewSchedule(tx,company)'));
+      expect(interviewReschedule, contains('excludingInterview:interview'));
+      expect(interviewReschedule, contains('await _assertInvitationScheduleAvailable('));
+      expect(invitationScheduleGuard, contains('i.company_id=CAST(@company AS uuid)'));
+      expect(invitationScheduleGuard, contains('i.invitation_id=CAST(@invitation AS uuid)'));
+      expect(invitationScheduleGuard, contains('i.starts_at<CAST(@ends AS timestamptz)'));
+      expect(invitationScheduleGuard, contains('i.ends_at>CAST(@starts AS timestamptz)'));
+      expect(invitationScheduleGuard, contains('throw const OperationConflict()'));
+    });
+
+    test('evaluator assignments reject duplicate IDs and overlapping company schedules', () {
+      expect(evaluatorAssignment, contains('evaluators.toSet().length!=evaluators.length'));
+      expect(evaluatorAssignment, contains('await _lockInterviewSchedule(tx,company)'));
+      expect(evaluatorAssignment, contains('await _assertAssignedEvaluatorsAvailable('));
+      expect(evaluatorAssignment, contains('ON CONFLICT(company_id,interview_id,evaluator_id) DO NOTHING'));
+      expect(evaluatorScheduleGuard, contains('assigned.company_id=CAST(@company AS uuid)'));
+      expect(evaluatorScheduleGuard, contains('assigned.evaluator_id=requested.evaluator_id'));
+      expect(evaluatorScheduleGuard, contains('other.interview_id=assigned.interview_id'));
+      expect(evaluatorScheduleGuard, contains('other.starts_at<CAST(@ends AS timestamptz)'));
+      expect(evaluatorScheduleGuard, contains('other.ends_at>CAST(@starts AS timestamptz)'));
+      expect(evaluatorScheduleGuard, contains('throw const OperationConflict()'));
+      expect(interviewReschedule, contains('await _assertScheduledEvaluatorsAvailable('));
+      expect(rescheduleEvaluatorGuard, contains('target.company_id=CAST(@company AS uuid)'));
+      expect(rescheduleEvaluatorGuard, contains('assigned.company_id=target.company_id'));
+      expect(rescheduleEvaluatorGuard, contains('assigned.interview_id<>target.interview_id'));
     });
   });
 }

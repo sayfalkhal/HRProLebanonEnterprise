@@ -147,8 +147,11 @@ class _EmployeeWorkScheduleDialogState
   var _reviewing = false;
   var _saving = false;
   var _saved = false;
+  var _groupPreviewReady = false;
   String? _error;
   int _assignedCount = 0;
+  int _eligibleCount = 0;
+  List<Map<String, dynamic>> _groupPreviewConflicts = [];
 
   bool get _flexible => _type == 'flexible' || _type == 'open';
   bool get _split => _type == 'split';
@@ -418,19 +421,142 @@ class _EmployeeWorkScheduleDialogState
     return null;
   }
 
-  void _review() {
+  Future<void> _review() async {
     final problem = _validate();
     setState(() {
       _error = problem;
       if (problem == null) {
         _operationId = newOperationId();
         _reviewing = true;
+        _groupPreviewReady = false;
+        _groupPreviewConflicts = [];
+        _eligibleCount = 0;
       }
     });
+    if (problem != null || !_groupAssignment) return;
+    final token = ref.read(sessionProvider);
+    if (token == null) {
+      setState(() {
+        _error = _scheduleText(
+          context,
+          'انتهت الجلسة. سجّل الدخول مجدداً.',
+          'Your session ended. Sign in again.',
+          'Votre session a expiré. Reconnectez-vous.',
+        );
+      });
+      return;
+    }
+    setState(() => _saving = true);
+    try {
+      final preview = await ref.read(hostProvider).assignEmployeeWorkScheduleGroup(
+        token,
+        widget.company.id,
+        _operationId,
+        employees: widget.groupEmployees.map((employee) => employee.id).toList(),
+        effectiveFrom: _effectiveFrom.text.trim(),
+        schedule: {..._scheduleDraft(), 'preview_only': true},
+      );
+      final conflicts = preview['conflicts'];
+      if (preview['preview_only'] != true ||
+          preview['eligible_count'] is! int ||
+          conflicts is! List ||
+          conflicts.any((row) => row is! Map)) {
+        throw const FormatException('Invalid work schedule preview response');
+      }
+      if (!mounted) return;
+      setState(() {
+        _eligibleCount = preview['eligible_count'] as int;
+        _groupPreviewConflicts = conflicts
+            .map((row) => Map<String, dynamic>.from(row as Map))
+            .toList();
+        _groupPreviewReady = _groupPreviewConflicts.isEmpty;
+        if (_groupPreviewConflicts.isNotEmpty) {
+          _error = _scheduleText(
+            context,
+            'توجد تعارضات في الدوام. عالجها قبل التعيين.',
+            'Schedule conflicts were found. Resolve them before assigning.',
+            'Des conflits d’horaires ont été détectés. Résolvez-les avant l’attribution.',
+          );
+        }
+      });
+    } catch (error) {
+      if (mounted) {
+        setState(() {
+          _groupPreviewReady = false;
+          _error = _saveError(error);
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
   }
+
+  Map<String, Object?> _scheduleDraft() => _dateOnly
+      ? {'reason': _reason.text.trim()}
+      : <String, Object?>{
+          'name': _name.text.trim(),
+          'type': _type,
+          if (!widget.oneDay) 'weekdays': _weekdays.toList()..sort(),
+          'start_time': _split
+              ? _segments.first.start.text.trim()
+              : _rotating
+              ? _rotationWeeks.first.start.text.trim()
+              : _start.text.trim().isEmpty
+              ? null
+              : _start.text.trim(),
+          'end_time': _split
+              ? _segments.last.end.text.trim()
+              : _rotating
+              ? _rotationWeeks.first.end.text.trim()
+              : _end.text.trim().isEmpty
+              ? null
+              : _end.text.trim(),
+          'ends_next_day': _split
+              ? _segments.last.endsNextDay
+              : _rotating
+              ? _rotationWeeks.first.endsNextDay
+              : _endsNextDay,
+          'break_policy': _breakPolicy,
+          'breaks': _breaks
+              .map((scheduledBreak) => scheduledBreak.toJson())
+              .toList(),
+          'required_work_minutes': _requiredWorkMinutesFromInput(),
+          'grace_minutes': int.parse(_graceMinutes.text.trim()),
+          'before_shift_grace_minutes': int.parse(
+            _beforeShiftGraceMinutes.text.trim(),
+          ),
+          'after_shift_grace_minutes': int.parse(
+            _afterShiftGraceMinutes.text.trim(),
+          ),
+          'rounding_interval_minutes': _roundingIntervalMinutes,
+          'rounding_mode': _roundingMode,
+          'minimum_overtime_minutes': int.parse(
+            _minimumOvertimeMinutes.text.trim(),
+          ),
+          'overtime_multipliers': _enteredOvertimeFactors,
+          'reason': _reason.text.trim(),
+          if (_split)
+            'segments': _segments.map((segment) => segment.toJson()).toList(),
+          if (_rotating)
+            'rotation_weeks': _rotationWeeks
+                .map((week) => week.toJson())
+                .toList(),
+        };
 
   Future<void> _save() async {
     if (_saving || !widget.canManage) return;
+    if (_groupAssignment &&
+        (!_groupPreviewReady || _groupPreviewConflicts.isNotEmpty)) {
+      setState(() {
+        _error = _scheduleText(
+          context,
+          'يجب إكمال مراجعة التعيين الجماعي دون تعارضات قبل التأكيد.',
+          'Complete a conflict-free group assignment review before confirming.',
+          'Terminez la vérification sans conflit avant de confirmer l’attribution groupée.',
+        );
+      });
+      return;
+    }
     final problem = _validate();
     if (problem != null) {
       setState(() => _error = problem);
@@ -442,57 +568,7 @@ class _EmployeeWorkScheduleDialogState
       _saving = true;
       _error = null;
     });
-    final schedule = _dateOnly
-        ? {'reason': _reason.text.trim()}
-        : <String, Object?>{
-            'name': _name.text.trim(),
-            'type': _type,
-            if (!widget.oneDay) 'weekdays': _weekdays.toList()..sort(),
-            'start_time': _split
-                ? _segments.first.start.text.trim()
-                : _rotating
-                ? _rotationWeeks.first.start.text.trim()
-                : _start.text.trim().isEmpty
-                ? null
-                : _start.text.trim(),
-            'end_time': _split
-                ? _segments.last.end.text.trim()
-                : _rotating
-                ? _rotationWeeks.first.end.text.trim()
-                : _end.text.trim().isEmpty
-                ? null
-                : _end.text.trim(),
-            'ends_next_day': _split
-                ? _segments.last.endsNextDay
-                : _rotating
-                ? _rotationWeeks.first.endsNextDay
-                : _endsNextDay,
-            'break_policy': _breakPolicy,
-            'breaks': _breaks
-                .map((scheduledBreak) => scheduledBreak.toJson())
-                .toList(),
-            'required_work_minutes': _requiredWorkMinutesFromInput(),
-            'grace_minutes': int.parse(_graceMinutes.text.trim()),
-            'before_shift_grace_minutes': int.parse(
-              _beforeShiftGraceMinutes.text.trim(),
-            ),
-            'after_shift_grace_minutes': int.parse(
-              _afterShiftGraceMinutes.text.trim(),
-            ),
-            'rounding_interval_minutes': _roundingIntervalMinutes,
-            'rounding_mode': _roundingMode,
-            'minimum_overtime_minutes': int.parse(
-              _minimumOvertimeMinutes.text.trim(),
-            ),
-            'overtime_multipliers': _enteredOvertimeFactors,
-            'reason': _reason.text.trim(),
-            if (_split)
-              'segments': _segments.map((segment) => segment.toJson()).toList(),
-            if (_rotating)
-              'rotation_weeks': _rotationWeeks
-                  .map((week) => week.toJson())
-                  .toList(),
-          };
+    final schedule = _scheduleDraft();
     try {
       final client = ref.read(hostProvider);
       if (_groupAssignment) {
@@ -563,6 +639,13 @@ class _EmployeeWorkScheduleDialogState
       'Could not save the schedule. Check the details and connection.',
       'Impossible d’enregistrer. Vérifiez les données et la connexion.',
     );
+  }
+
+  String _groupConflictEmployeeLabel(Object? id) {
+    for (final employee in widget.groupEmployees) {
+      if (employee.id == id) return employee.employeeNo;
+    }
+    return id?.toString() ?? '';
   }
 
   Future<void> _pickDate() async {
@@ -674,6 +757,19 @@ class _EmployeeWorkScheduleDialogState
       'Required work: $summary',
       'Travail requis : $summary',
     );
+  }
+
+  String _historyWeekdayText(Map<String, dynamic> entry) {
+    final rawDays = entry['weekdays'];
+    if (rawDays is! List) return '';
+    final days = rawDays.whereType<int>().toSet();
+    return _dayOrder.where(days.contains).map(_dayLabel).join(' · ');
+  }
+
+  String _historyName(Map<String, dynamic> entry) {
+    final name = entry['name'];
+    if (name is String && name.trim().isNotEmpty) return name;
+    return _scheduleText(context, 'دوام', 'Work schedule', 'Horaire');
   }
 
   void _addSegment() {
@@ -968,17 +1064,14 @@ class _EmployeeWorkScheduleDialogState
                   dense: true,
                   leading: const Icon(Icons.schedule),
                   title: Text(
-                    '${entry['name']} · ${_typeLabel(entry['type'] as String? ?? 'fixed')}',
+                    '${_historyName(entry)} · ${_typeLabel(entry['type'] as String? ?? 'fixed')}',
                   ),
                   subtitle: Text(
                     [
-                      '${entry['effective_from']} · ${_timeRange(entry)}',
-                      (_dayOrder
-                          .where(
-                            (day) => (entry['weekdays'] as List).contains(day),
-                          )
-                          .map(_dayLabel)
-                          .join(' · ')),
+                      '${entry['effective_from'] ?? ''} · ${_timeRange(entry)}',
+                      if (_historyWeekdayText(entry) case final String weekdays
+                          when weekdays.isNotEmpty)
+                        weekdays,
                       _breakPolicyLabel(
                         entry['break_policy'] as String? ?? 'unpaid',
                       ),
@@ -1441,6 +1534,47 @@ class _EmployeeWorkScheduleDialogState
                           '${widget.groupEmployees.length} · ${_effectiveFrom.text.trim()}',
                         ),
                       ),
+                    if (_groupAssignment && _reviewing && _saving)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Text(
+                          _scheduleText(
+                            context,
+                            'جارٍ التحقق من التعارضات…',
+                            'Checking for schedule conflicts…',
+                            'Vérification des conflits d’horaires…',
+                          ),
+                        ),
+                      ),
+                    if (_groupAssignment &&
+                        _reviewing &&
+                        _groupPreviewReady)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Text(
+                          _scheduleText(
+                            context,
+                            'لا توجد تعارضات. $_eligibleCount موظفين مؤهلين للتعيين.',
+                            'No conflicts found. $_eligibleCount employees are eligible for assignment.',
+                            'Aucun conflit détecté. $_eligibleCount salariés sont admissibles.',
+                          ),
+                        ),
+                      ),
+                    if (_groupAssignment && _reviewing)
+                      for (final conflict in _groupPreviewConflicts)
+                        ListTile(
+                          dense: true,
+                          leading: Icon(
+                            Icons.warning_amber_rounded,
+                            color: Theme.of(context).colorScheme.error,
+                          ),
+                          title: Text(
+                            '${_groupConflictEmployeeLabel(conflict['employee_id'])} · ${conflict['date'] ?? ''}',
+                          ),
+                          subtitle: Text(
+                            '${conflict['start_time'] ?? ''}–${conflict['end_time'] ?? ''}',
+                          ),
+                        ),
                     if (_groupAssignment && _saved)
                       Padding(
                         padding: const EdgeInsets.only(bottom: 12),
@@ -2086,7 +2220,13 @@ class _EmployeeWorkScheduleDialogState
           child: Text(_scheduleText(context, 'رجوع', 'Back', 'Retour')),
         ),
         FilledButton(
-          onPressed: !widget.canManage || _saving ? null : _save,
+          onPressed: !widget.canManage ||
+                  _saving ||
+                  (_groupAssignment &&
+                      (!_groupPreviewReady ||
+                          _groupPreviewConflicts.isNotEmpty))
+              ? null
+              : _save,
           child: _saving
               ? const SizedBox(
                   width: 18,
@@ -2106,3 +2246,4 @@ class _EmployeeWorkScheduleDialogState
     ],
   );
 }
+

@@ -15,6 +15,15 @@ String _loanText(BuildContext context, String ar, String en, String fr) =>
 String _isoDate(DateTime value) =>
     '${value.year.toString().padLeft(4, '0')}-${value.month.toString().padLeft(2, '0')}-${value.day.toString().padLeft(2, '0')}';
 
+int? _minorUnits(Object? value) {
+  final match = RegExp(r'^(\d{1,12})(?:\.(\d{1,2}))?$').firstMatch('$value');
+  if (match == null) return null;
+  final whole = int.tryParse(match.group(1)!);
+  final fraction = int.tryParse((match.group(2) ?? '').padRight(2, '0'));
+  if (whole == null || fraction == null) return null;
+  return whole * 100 + fraction;
+}
+
 class EmployeeLoansDialog extends ConsumerStatefulWidget {
   const EmployeeLoansDialog({
     required this.company,
@@ -383,6 +392,13 @@ class _LoanCard extends StatelessWidget {
     final payments = (details['payments'] as List? ?? const [])
         .map((item) => Map<String, dynamic>.from(item as Map))
         .toList();
+    final balanceMinor = _minorUnits(details['balance']);
+    final pendingInstallments = installments.where((item) {
+      final remaining = _minorUnits(item['remaining']);
+      return remaining != null && remaining > 0;
+    }).toList();
+    final nextInstallment =
+        pendingInstallments.isEmpty ? null : pendingInstallments.first;
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
       child: Padding(
@@ -406,6 +422,13 @@ class _LoanCard extends StatelessWidget {
               '${_loanText(context, 'الرصيد المتبقي', 'Outstanding', 'Solde restant')}: $currency ${details['balance']}',
               textDirection: TextDirection.ltr,
             ),
+            if (balanceMinor != null &&
+                balanceMinor > 0 &&
+                nextInstallment != null)
+              Text(
+                '${_loanText(context, 'القسط القادم', 'Next installment', 'Prochaine échéance')}: ${nextInstallment['due_on']} · $currency ${nextInstallment['remaining']}',
+                textDirection: TextDirection.ltr,
+              ),
             if ((details['purpose'] as String? ?? '').isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: 4),
@@ -472,16 +495,19 @@ class _LoanCard extends StatelessWidget {
                     label: Text(_loanText(context, 'رفض', 'Reject', 'Refuser')),
                   ),
                 ],
-                if (canManage && status == 'approved')
+                if (canManage &&
+                    status == 'approved' &&
+                    balanceMinor != null &&
+                    balanceMinor > 0)
                   FilledButton.icon(
                     onPressed: onPay,
                     icon: const Icon(Icons.payments_outlined),
                     label: Text(
                       _loanText(
                         context,
-                        'تسجيل تسديد',
-                        'Record payment',
-                        'Enregistrer un paiement',
+                        'تسجيل تسديد خارج الرواتب',
+                        'Record off-payroll payment',
+                        'Enregistrer un paiement hors paie',
                       ),
                     ),
                   ),
@@ -835,6 +861,19 @@ class _LoanPaymentDialogState extends ConsumerState<_LoanPaymentDialog> {
         'أدخل مبلغاً موجباً صحيحاً.',
         'Enter a valid positive amount.',
         'Saisissez un montant positif valide.',
+      );
+    }
+    final amountMinor = _minorUnits(raw);
+    final details = Map<String, dynamic>.from(widget.loan['details'] as Map);
+    final balanceMinor = _minorUnits(details['balance']);
+    if (amountMinor == null ||
+        balanceMinor == null ||
+        amountMinor > balanceMinor) {
+      return _loanText(
+        context,
+        'لا يمكن أن يتجاوز التسديد الرصيد المتبقي بنفس العملة.',
+        'Payment cannot exceed the outstanding balance in this currency.',
+        'Le paiement ne peut pas dépasser le solde restant dans cette devise.',
       );
     }
     return null;

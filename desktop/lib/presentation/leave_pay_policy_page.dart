@@ -157,15 +157,23 @@ class _LeavePayPolicyPageState extends ConsumerState<LeavePayPolicyPage> {
       _periodUnits.clear();
       setState(() => _leaveType = null);
       await _load();
-    } catch (_) {
+    } catch (error) {
       if (mounted) {
         setState(
-          () => _error = _policyText(
-            context,
-            'تعذّر حفظ السياسة. تحقق من صلاحية الإدارة ومن عدم وجود سياسة لنوع الإجازة بتاريخ السريان نفسه.',
-            'Could not save the policy. Check manager access and the effective date.',
-            'Impossible d’enregistrer la règle. Vérifiez l’accès et la date d’effet.',
-          ),
+          () => _error = error is HostError &&
+                  error.reason == ApiFailure.conflict
+              ? _policyText(
+                  context,
+                  'تعارضت السياسة مع سياسة موجودة. حدّث القائمة واختر تاريخ سريان غير متعارض.',
+                  'This policy conflicts with an existing policy. Refresh the list and choose a non-conflicting effective date.',
+                  'Cette règle entre en conflit avec une règle existante. Actualisez la liste et choisissez une date d’effet sans conflit.',
+                )
+              : _policyText(
+                  context,
+                  'تعذّر حفظ السياسة. تحقق من صلاحية الإدارة ومن تاريخ السريان.',
+                  'Could not save the policy. Check manager access and the effective date.',
+                  'Impossible d’enregistrer la règle. Vérifiez l’accès et la date d’effet.',
+                ),
         );
       }
     } finally {

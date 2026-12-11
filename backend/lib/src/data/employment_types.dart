@@ -188,7 +188,7 @@ final class EmploymentTypes {
     mutate: (tx) async {
       final employeeRows = await tx.execute(
         Sql.named('''
-          SELECT version FROM hr.employee
+          SELECT version,hire_date::text FROM hr.employee
           WHERE company_id=CAST(@company AS uuid) AND id=CAST(@employee AS uuid)
             AND version=@version AND archived_at IS NULL
           FOR UPDATE
@@ -200,6 +200,13 @@ final class EmploymentTypes {
         },
       );
       if (employeeRows.isEmpty) throw const OperationConflict();
+      // Employment type history begins no earlier than the employee's hire
+      // date. Validate this while holding the employee row lock so the
+      // assignment and employee version remain one atomic decision.
+      final hireDate = employeeRows.single[1] as String;
+      if (effectiveFrom.compareTo(hireDate) < 0) {
+        throw const OperationConflict();
+      }
       final typeRows = await tx.execute(
         Sql.named('''
           SELECT id::text,code,classification,name_ar,name_en,name_fr FROM hr.employment_type

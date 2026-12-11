@@ -21,6 +21,18 @@ void main() {
   final offers = File('lib/src/data/recruitment_offers.dart').readAsStringSync();
   final requests =
       File('lib/src/data/recruitment_requests.dart').readAsStringSync();
+  final route = File('lib/src/infrastructure/recruitment_request.dart')
+      .readAsStringSync();
+  final approveRequest = _section(
+    requests,
+    'Future<Map<String, dynamic>> decide({',
+    'Future<Map<String, dynamic>> closeOrCancel({',
+  );
+  final capacityCheck = _section(
+    requests,
+    'Future<void> _checkReservationCapacity(',
+    'List<Map<String, dynamic>> _allocationRanges(',
+  );
   final actualStart = _section(
     offers,
     'Future<Map<String, dynamic>> confirmActualStart({',
@@ -109,5 +121,69 @@ void main() {
     expect(actualStart, contains("result['reservation_id']"));
     expect(actualStart, contains("result['seat_ordinal']"));
     expect(closeOrCancel, contains('hr.recruitment_occupied_seat_count('));
+  });
+
+  test('approval serializes request and plan capacity before reservation insert', () {
+    _expectBefore(
+      approveRequest,
+      'final before = await _lockedRequest(tx, company, request);',
+      'await _checkReservationCapacity(',
+    );
+    _expectBefore(
+      approveRequest,
+      'await _checkReservationCapacity(',
+      'UPDATE hr.recruitment_request SET status=@status',
+    );
+    _expectBefore(
+      approveRequest,
+      'UPDATE hr.recruitment_request SET status=@status',
+      'await _createReservation(',
+    );
+    expect(
+      capacityCheck,
+      contains('hr.lock_recruitment_staffing_plan_line('),
+    );
+    _expectBefore(
+      capacityCheck,
+      'hr.lock_recruitment_staffing_plan_line(',
+      'FROM hr.recruitment_headcount_reservation',
+    );
+  });
+
+  test('route class ends once and does not retain a duplicate helper tail', () {
+    expect(route.trimRight().endsWith('}'), isTrue);
+    expect(RegExp(r'^\)\.hasMatch\(value\)', multiLine: true).hasMatch(route), isFalse);
+    expect(
+      RegExp(r'^  String\? _currency\(', multiLine: true)
+          .allMatches(route)
+          .length,
+      1,
+    );
+    expect(
+      RegExp(r'^  Future<Map<String, dynamic>> _body\(', multiLine: true)
+          .allMatches(route)
+          .length,
+      1,
+    );
+  });
+
+  test('request route scopes mutations and rejects unrecognized decision values', () {
+    final handler = _section(
+      route,
+      'Future<bool> handle(HttpRequest request) async {',
+      'Map<String, dynamic> _createFields(',
+    );
+    final decisionFields = _section(
+      route,
+      'Map<String, dynamic> _decisionFields(',
+      'Map<String, dynamic> _reasonFields(',
+    );
+    expect(handler, contains('await store.sessionUser(token)'));
+    expect(handler, contains('requests.decide('));
+    expect(handler, contains('company: company'));
+    expect(handler, contains('expectedVersion(request)'));
+    expect(handler, contains('operationId(request)'));
+    expect(decisionFields, contains("!{'approve','reject'}.contains(decision)"));
+    expect(decisionFields, contains("_onlyKeys(body, keys)"));
   });
 }

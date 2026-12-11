@@ -10792,6 +10792,20 @@ void main() {
         );
         expect(payrollPeriod.status, 201);
         final payrollPeriodId = payrollPeriod.body['period']['id'] as String;
+        final overlappingPayrollPeriod = await call(
+          'POST',
+          '/v1/companies/$firstId/payroll/periods',
+          token: token,
+          body: {
+            'name': 'Synthetic overlapping payroll period',
+            'frequency': 'custom',
+            'starts_on': '2026-08-31',
+            'ends_on': '2026-09-01',
+          },
+          headers: {'x-operation-id': '46200000-0000-4000-a000-000000000140'},
+        );
+        expect(overlappingPayrollPeriod.status, 409);
+        expect(overlappingPayrollPeriod.body, {'error': 'payroll_conflict'});
         final payroll28To27Period = await call(
           'POST',
           '/v1/companies/$firstId/payroll/periods',
@@ -10799,8 +10813,8 @@ void main() {
           body: {
             'name': 'Synthetic 28-to-27 payroll cycle',
             'frequency': '28_to_27',
-            'starts_on': '2026-08-28',
-            'ends_on': '2026-09-27',
+            'starts_on': '2026-09-28',
+            'ends_on': '2026-10-27',
           },
           headers: {'x-operation-id': '46200000-0000-4000-a000-000000000138'},
         );
@@ -10813,8 +10827,8 @@ void main() {
           body: {
             'name': 'Synthetic first semimonthly period',
             'frequency': 'semimonthly',
-            'starts_on': '2026-08-01',
-            'ends_on': '2026-08-15',
+            'starts_on': '2026-09-01',
+            'ends_on': '2026-09-15',
           },
           headers: {'x-operation-id': '46200000-0000-4000-a000-000000000139'},
         );
@@ -15537,7 +15551,7 @@ void main() {
             INSERT INTO hr.employee_contract(id,company_id,employee_id,
               contract_type,starts_on,ends_on,status,payload_ciphertext,created_by)
             VALUES(CAST(@contract AS uuid),CAST(@company AS uuid),
-              CAST(@employee AS uuid),'fixed_term','2029-03-16','2029-04-15',
+              CAST(@employee AS uuid),'fixed_term','2029-03-16','2029-05-15',
               'signed',@payload,CAST(@actor AS uuid))
           '''),
             parameters: {
@@ -16790,10 +16804,10 @@ void main() {
             '$companyPath/payroll/periods',
             token: token,
             body: {
-              'name': 'Synthetic partial-month calendar-day period',
+              'name': 'Synthetic next partial-month calendar-day period',
               'frequency': 'monthly',
-              'starts_on': '2029-04-01',
-              'ends_on': '2029-04-30',
+              'starts_on': '2029-05-01',
+              'ends_on': '2029-05-31',
               'salary_proration_basis': 'calendar_day',
             },
             headers: {'x-operation-id': operation(158)},
@@ -16842,7 +16856,7 @@ void main() {
                     line['employee_no'] == 'MONTH${suffix.toUpperCase()}' &&
                     line['code'] == 'base_salary',
               );
-          expect(calendarPartialSalary['amount_minor'], '155000');
+          expect(calendarPartialSalary['amount_minor'], '150000');
           expect(calendarPartialSalary['source_id'], monthlyContractId);
 
           final salaryIncreaseVersions = await owner.execute(

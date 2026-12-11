@@ -816,27 +816,30 @@ void main() {
       ),
     ];
 
-    test('applies the official progressive bands at full-year thresholds', () {
-      final result = lebanonPayrollTaxWithholding(
-        taxableIncomeToDateMinor: 2000000000,
-        priorWithheldTaxMinor: 0,
-        taxDaysToDate: 360,
-        primaryEmployer: false,
-        annualPersonalDeductionMinor: 0,
-        annualSpouseDeductionMinor: 0,
-        dependentSpouse: false,
-        annualChildDeductionMinor: 0,
-        eligibleDependentChildren: 0,
-        dailyWorkDaysToDate: 0,
-        dailyDeductionPerWorkedDayMinor: 0,
-        method: LebanonPayrollTaxMethod.progressive,
-        brackets: brackets,
-      );
+    test(
+      'calculates configured synthetic progressive bands for full-year income',
+      () {
+        final result = lebanonPayrollTaxWithholding(
+          taxableIncomeToDateMinor: 2000000000,
+          priorWithheldTaxMinor: 0,
+          taxDaysToDate: 360,
+          primaryEmployer: false,
+          annualPersonalDeductionMinor: 0,
+          annualSpouseDeductionMinor: 0,
+          dependentSpouse: false,
+          annualChildDeductionMinor: 0,
+          eligibleDependentChildren: 0,
+          dailyWorkDaysToDate: 0,
+          dailyDeductionPerWorkedDayMinor: 0,
+          method: LebanonPayrollTaxMethod.progressive,
+          brackets: brackets,
+        );
 
-      expect(result?.taxDueToDateMinor, 83000000);
-      expect(result?.withholdingMinor, 83000000);
-      expect(result?.creditToDateMinor, 0);
-    });
+        expect(result?.taxDueToDateMinor, 83000000);
+        expect(result?.withholdingMinor, 83000000);
+        expect(result?.creditToDateMinor, 0);
+      },
+    );
 
     test(
       'prorates annual personal allowance and brackets by 30-day months',
@@ -907,7 +910,7 @@ void main() {
       expect(result?.taxDueToDateMinor, 12000000);
     });
 
-    test('uses the reviewed piecework rate without deductions', () {
+    test('uses the configured synthetic piecework rate without deductions', () {
       final result = lebanonPayrollTaxWithholding(
         taxableIncomeToDateMinor: 100000000,
         priorWithheldTaxMinor: 0,
@@ -928,6 +931,30 @@ void main() {
       expect(result?.taxableBaseToDateMinor, 100000000);
       expect(result?.taxDueToDateMinor, 3000000);
       expect(result?.withholdingMinor, 3000000);
+    });
+
+    test('rejects daily workdays beyond the tax year-to-date span', () {
+      LebanonPayrollTaxWithholding? calculate({
+        required int taxDays,
+        required int workedDays,
+      }) => lebanonPayrollTaxWithholding(
+            taxableIncomeToDateMinor: 1000000,
+            priorWithheldTaxMinor: 0,
+            taxDaysToDate: taxDays,
+            primaryEmployer: false,
+            annualPersonalDeductionMinor: 0,
+            annualSpouseDeductionMinor: 0,
+            dependentSpouse: false,
+            annualChildDeductionMinor: 0,
+            eligibleDependentChildren: 0,
+            dailyWorkDaysToDate: workedDays,
+            dailyDeductionPerWorkedDayMinor: 100,
+            method: LebanonPayrollTaxMethod.dailyPaidHourly,
+            brackets: brackets,
+          );
+
+      expect(calculate(taxDays: 30, workedDays: 30), isNotNull);
+      expect(calculate(taxDays: 30, workedDays: 31), isNull);
     });
 
     test(
@@ -1666,5 +1693,6 @@ void main() {
     });
   });
 }
+
 
 

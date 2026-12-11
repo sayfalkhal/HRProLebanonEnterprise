@@ -98,6 +98,10 @@ void main() {
   Map<String, Object?> enrollment({
     String status = 'pending',
     int version = 3,
+    String? effectiveTo,
+    Object? employeeContribution,
+    Object? employerContribution,
+    String? currency = 'USD',
   }) => {
     'id': 'enrollment-id',
     'plan_id': 'plan-id',
@@ -108,11 +112,11 @@ void main() {
     'plan_name_fr': 'Régime synthétique',
     'status': status,
     'effective_from': '2030-01-01',
-    'effective_to': null,
+    'effective_to': effectiveTo,
     'version': version,
-    'employee_contribution_minor': null,
-    'employer_contribution_minor': null,
-    'currency': 'USD',
+    'employee_contribution_minor': employeeContribution,
+    'employer_contribution_minor': employerContribution,
+    'currency': currency,
     'dependents': [
       {'name': 'Synthetic dependent', 'relationship': 'child'},
     ],
@@ -260,6 +264,79 @@ void main() {
     expect(find.byKey(const ValueKey('employee-benefits-export')), findsNothing);
     expect(find.byKey(const ValueKey('employee-benefit-activate-enrollment-id')), findsOneWidget);
     expect(find.byKey(const ValueKey('employee-benefit-end-enrollment-id')), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('shows dates and separate contributions for reviewers', (tester) async {
+    final client = MockClient((request) async {
+      if (request.url.path.endsWith('/benefits/catalog')) {
+        return _json(catalog(canReview: true), 200);
+      }
+      if (request.url.path.endsWith('/documents')) {
+        return _json({'documents': []}, 200);
+      }
+      return _json({
+        'enrollments': [
+          enrollment(
+            status: 'active',
+            effectiveTo: '2030-12-31',
+            employeeContribution: 1250,
+            employerContribution: 2750,
+          ),
+        ],
+        'can_enroll': false,
+        'can_review': true,
+      }, 200);
+    });
+    addTearDown(client.close);
+
+    await pumpDialog(tester, client);
+
+    expect(find.textContaining('From 2030-01-01'), findsOneWidget);
+    expect(find.textContaining('To 2030-12-31'), findsOneWidget);
+    expect(
+      find.textContaining('Employee contribution: 1250 minor units (USD)'),
+      findsOneWidget,
+    );
+    expect(
+      find.textContaining('Employer contribution: 2750 minor units (USD)'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('%'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('omits absent contribution values instead of filling them in', (
+    tester,
+  ) async {
+    final client = MockClient((request) async {
+      if (request.url.path.endsWith('/benefits/catalog')) {
+        return _json(catalog(canReview: true), 200);
+      }
+      if (request.url.path.endsWith('/documents')) {
+        return _json({'documents': []}, 200);
+      }
+      return _json({
+        'enrollments': [
+          enrollment(
+            status: 'active',
+            employeeContribution: null,
+            employerContribution: 2750,
+          ),
+        ],
+        'can_enroll': false,
+        'can_review': true,
+      }, 200);
+    });
+    addTearDown(client.close);
+
+    await pumpDialog(tester, client);
+
+    expect(find.textContaining('Employee contribution:'), findsNothing);
+    expect(
+      find.textContaining('Employer contribution: 2750 minor units (USD)'),
+      findsOneWidget,
+    );
     expect(tester.takeException(), isNull);
   });
 
@@ -895,7 +972,9 @@ void main() {
         }, 200);
       }
       return _json({
-        'enrollments': [enrollment()],
+        'enrollments': [
+          enrollment(employeeContribution: 1250, employerContribution: 2750),
+        ],
         'can_enroll': false,
         'can_review': false,
       }, 200);
@@ -905,6 +984,8 @@ void main() {
     await pumpDialog(tester, client);
     expect(find.textContaining('Synthetic dependent'), findsNothing);
     expect(find.textContaining('Synthetic private benefit file'), findsNothing);
+    expect(find.textContaining('Employee contribution:'), findsNothing);
+    expect(find.textContaining('Employer contribution:'), findsNothing);
     expect(find.byKey(const ValueKey('employee-benefit-activate-enrollment-id')), findsNothing);
     await tester.tap(find.byKey(const ValueKey('employee-benefit-history-enrollment-id')));
     await tester.pumpAndSettle();

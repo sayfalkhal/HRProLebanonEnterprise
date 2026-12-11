@@ -425,6 +425,127 @@ class CompanyRoleDefinition {
       );
 }
 
+class RoleApprovalPolicy {
+  const RoleApprovalPolicy({
+    required this.branchId,
+    required this.permission,
+    required this.approvalLevels,
+    required this.version,
+  });
+
+  final String? branchId;
+  final String permission;
+  final int approvalLevels, version;
+
+  factory RoleApprovalPolicy.fromJson(Map<String, dynamic> json) =>
+      RoleApprovalPolicy(
+        branchId: json['branch_id'] as String?,
+        permission: json['permission'] as String,
+        approvalLevels: json['approval_levels'] as int,
+        version: json['version'] as int,
+      );
+}
+
+class RoleDelegationRecord {
+  const RoleDelegationRecord({
+    required this.id,
+    required this.branchId,
+    required this.delegatorId,
+    required this.delegateId,
+    required this.permissions,
+    required this.startsAt,
+    required this.endsAt,
+    required this.revokedAt,
+  });
+
+  final String id, branchId, delegatorId, delegateId;
+  final List<String> permissions;
+  final String startsAt, endsAt;
+  final String? revokedAt;
+
+  factory RoleDelegationRecord.fromJson(Map<String, dynamic> json) =>
+      RoleDelegationRecord(
+        id: json['id'] as String,
+        branchId: json['branch_id'] as String,
+        delegatorId: json['delegator_id'] as String,
+        delegateId: json['delegate_id'] as String,
+        permissions: (json['permissions'] as List).cast<String>(),
+        startsAt: json['starts_at'] as String,
+        endsAt: json['ends_at'] as String,
+        revokedAt: json['revoked_at'] as String?,
+      );
+}
+
+class RoleChangeRequestRecord {
+  const RoleChangeRequestRecord({
+    required this.id,
+    required this.requestId,
+    required this.branchId,
+    required this.memberId,
+    required this.requestedBy,
+    required this.requestedRoles,
+    required this.expectedVersion,
+    required this.approvalLevels,
+    required this.currentLevel,
+    required this.status,
+    required this.version,
+    required this.createdAt,
+    required this.completedAt,
+  });
+
+  final String id, requestId, memberId, status, createdAt;
+  final String? branchId, requestedBy, completedAt;
+  final List<String> requestedRoles;
+  final int expectedVersion, approvalLevels, currentLevel, version;
+
+  factory RoleChangeRequestRecord.fromJson(Map<String, dynamic> json) =>
+      RoleChangeRequestRecord(
+        id: json['id'] as String,
+        requestId: json['request_id'] as String? ?? json['id'] as String,
+        branchId: json['branch_id'] as String?,
+        memberId: json['member_id'] as String,
+        requestedBy: json['requested_by'] as String?,
+        requestedRoles: (json['requested_roles'] as List).cast<String>(),
+        expectedVersion: json['expected_version'] as int,
+        approvalLevels: json['approval_levels'] as int,
+        currentLevel: json['current_level'] as int,
+        status: json['status'] as String,
+        version: json['version'] as int,
+        createdAt: json['created_at'] as String,
+        completedAt: json['completed_at'] as String?,
+      );
+}
+
+class CompanyRoleUpdateResult {
+  const CompanyRoleUpdateResult({
+    this.member,
+    this.requestId,
+    this.approvalLevels,
+    this.currentLevel,
+  });
+
+  final CompanyMemberRoles? member;
+  final String? requestId;
+  final int? approvalLevels, currentLevel;
+
+  bool get pending => requestId != null;
+}
+
+class BranchRoleUpdateResult {
+  const BranchRoleUpdateResult({
+    this.assignment,
+    this.requestId,
+    this.approvalLevels,
+    this.currentLevel,
+  });
+
+  final BranchMemberRoleAssignment? assignment;
+  final String? requestId;
+  final int? approvalLevels, currentLevel;
+
+  bool get pending => requestId != null;
+}
+
 class CompanyMemberRoles {
   const CompanyMemberRoles({
     required this.userId,
@@ -796,6 +917,80 @@ class EmploymentTypeAssignment {
                 (row['name_$lang'] as String).isNotEmpty)
               lang: row['name_$lang'] as String,
         },
+      );
+}
+
+/// Company-scoped employee group metadata used by group membership workflows.
+class EmployeeGroupRecord {
+  const EmployeeGroupRecord({
+    required this.id,
+    required this.companyId,
+    required this.code,
+    required this.names,
+    required this.version,
+    required this.archived,
+  });
+
+  final String id, companyId, code;
+  final Map<String, String> names;
+  final int version;
+  final bool archived;
+
+  String name(String locale) => names[locale] ?? names['en'] ?? code;
+
+  factory EmployeeGroupRecord.fromJson(Map<String, dynamic> row) =>
+      EmployeeGroupRecord(
+        id: row['id'] as String,
+        companyId: row['company_id'] as String? ?? '',
+        code: row['code'] as String,
+        names: {
+          for (final lang in ['ar', 'en', 'fr'])
+            if (row['name_$lang'] is String &&
+                (row['name_$lang'] as String).isNotEmpty)
+              lang: row['name_$lang'] as String,
+        },
+        version: row['version'] as int? ?? 1,
+        archived: row['archived'] == true || row['archived_at'] != null,
+      );
+}
+
+typedef EmployeeGroupDirectoryResult = ({
+  List<EmployeeGroupRecord> items,
+  bool canManage,
+});
+
+class EmployeeGroupAssignment {
+  const EmployeeGroupAssignment({
+    required this.id,
+    required this.employeeGroupId,
+    required this.code,
+    required this.names,
+    required this.membershipActive,
+    required this.effectiveFrom,
+    required this.employeeVersion,
+  });
+
+  final String id, employeeGroupId, code, effectiveFrom;
+  final Map<String, String> names;
+  final bool membershipActive;
+  final int employeeVersion;
+
+  String name(String locale) => names[locale] ?? names['en'] ?? code;
+
+  factory EmployeeGroupAssignment.fromJson(Map<String, dynamic> row) =>
+      EmployeeGroupAssignment(
+        id: row['id'] as String,
+        employeeGroupId: row['employee_group_id'] as String,
+        code: row['code'] as String,
+        names: {
+          for (final lang in ['ar', 'en', 'fr'])
+            if (row['name_$lang'] is String &&
+                (row['name_$lang'] as String).isNotEmpty)
+              lang: row['name_$lang'] as String,
+        },
+        membershipActive: row['membership_active'] as bool,
+        effectiveFrom: row['effective_from'] as String,
+        employeeVersion: row['employee_version'] as int,
       );
 }
 
@@ -1410,8 +1605,9 @@ class HostClient {
     String? branchId,
     String? employeeId,
     String? employmentTypeId,
+    String? employeeGroupId,
   }) async {
-    final targets = [branchId, employeeId, employmentTypeId]
+    final targets = [branchId, employeeId, employmentTypeId, employeeGroupId]
         .whereType<String>()
         .length;
     if (targets > 1) {
@@ -1425,6 +1621,7 @@ class HostClient {
         if (branchId != null) 'branch_id': branchId,
         if (employeeId != null) 'employee_id': employeeId,
         if (employmentTypeId != null) 'employment_type_id': employmentTypeId,
+        if (employeeGroupId != null) 'employee_group_id': employeeGroupId,
       },
     );
     return (body['holidays'] as List)
@@ -1533,11 +1730,12 @@ class HostClient {
     String? branchId,
     String? employeeId,
     String? employmentTypeId,
+    String? employeeGroupId,
     required String effectiveFrom,
     required String applicability,
     required String reason,
   }) async {
-    final targets = [branchId, employeeId, employmentTypeId]
+    final targets = [branchId, employeeId, employmentTypeId, employeeGroupId]
         .whereType<String>()
         .length;
     if (targets != 1) {
@@ -1552,6 +1750,7 @@ class HostClient {
         if (branchId != null) 'branch_id': branchId,
         if (employeeId != null) 'employee_id': employeeId,
         if (employmentTypeId != null) 'employment_type_id': employmentTypeId,
+        if (employeeGroupId != null) 'employee_group_id': employeeGroupId,
         'effective_from': effectiveFrom,
         'applicability': applicability,
         'reason': reason,
@@ -1683,6 +1882,77 @@ class HostClient {
     return (body['logs'] as List)
         .map((row) => Map<String, dynamic>.from(row as Map))
         .toList();
+  }
+
+  Future<Map<String, dynamic>> attendanceDeviceSyncSettings(
+    String token,
+    String company,
+    String deviceId,
+  ) async {
+    final body = await _request(
+      'GET',
+      '/v1/companies/$company/attendance/devices/$deviceId/sync-settings',
+      token: token,
+    );
+    return Map<String, dynamic>.from(body['settings'] as Map);
+  }
+
+  Future<List<Map<String, dynamic>>> attendanceDeviceSyncRuns(
+    String token,
+    String company,
+    String deviceId, {
+    int limit = 100,
+  }) async {
+    if (limit < 1 || limit > 100) {
+      throw ArgumentError.value(limit, 'limit', 'Must be between 1 and 100.');
+    }
+    final body = await _request(
+      'GET',
+      '/v1/companies/$company/attendance/devices/$deviceId/sync-runs',
+      token: token,
+      queryParameters: {'limit': '$limit'},
+    );
+    return (body['runs'] as List)
+        .map((row) => Map<String, dynamic>.from(row as Map))
+        .toList();
+  }
+
+  Future<Map<String, dynamic>> updateAttendanceDeviceSyncSettings(
+    String token,
+    String company,
+    String deviceId,
+    String operation, {
+    required bool automaticSync,
+    required int intervalMinutes,
+    required List<int> retryDelaysSeconds,
+  }) async {
+    if (intervalMinutes < 1 || intervalMinutes > 1440) {
+      throw ArgumentError.value(
+        intervalMinutes,
+        'intervalMinutes',
+        'Must be between 1 and 1440.',
+      );
+    }
+    if (retryDelaysSeconds.length > 4 ||
+        retryDelaysSeconds.any((delay) => delay < 0 || delay > 604800)) {
+      throw ArgumentError.value(
+        retryDelaysSeconds,
+        'retryDelaysSeconds',
+        'Use at most four delays between 0 and 604800 seconds.',
+      );
+    }
+    final body = await _request(
+      'POST',
+      '/v1/companies/$company/attendance/devices/$deviceId/sync-settings',
+      token: token,
+      headers: {'x-operation-id': operation},
+      body: {
+        'automatic_sync': automaticSync,
+        'interval_minutes': intervalMinutes,
+        'retry_delays_seconds': retryDelaysSeconds,
+      },
+    );
+    return Map<String, dynamic>.from(body['settings'] as Map);
   }
 
   Future<Map<String, dynamic>> mapAttendanceDeviceEmployee(
@@ -2229,7 +2499,7 @@ class HostClient {
     );
   }
 
-  Future<BranchMemberRoleAssignment> updateBranchMemberRoles(
+  Future<BranchRoleUpdateResult> updateBranchMemberRoles(
     String token,
     String company,
     String branch,
@@ -2247,16 +2517,29 @@ class HostClient {
         'if-match': '${member.version}',
       },
     );
+    if (body['status'] == 'pending_approval') {
+      final requestId = body['request_id'];
+      if (requestId is! String || requestId.isEmpty) {
+        throw const HostError(ApiFailure.unavailable);
+      }
+      return BranchRoleUpdateResult(
+        requestId: requestId,
+        approvalLevels: body['approval_levels'] as int?,
+        currentLevel: body['current_level'] as int?,
+      );
+    }
     if (body['branch_id'] != branch || body['user_id'] != member.userId) {
       throw const HostError(ApiFailure.unavailable);
     }
-    return member.withRoles(
-      (body['roles'] as List).cast<String>(),
-      body['version'] as int,
+    return BranchRoleUpdateResult(
+      assignment: member.withRoles(
+        (body['roles'] as List).cast<String>(),
+        body['version'] as int,
+      ),
     );
   }
 
-  Future<CompanyMemberRoles> updateCompanyMemberRoles(
+  Future<CompanyRoleUpdateResult> updateCompanyMemberRoles(
     String token,
     String company,
     CompanyMemberRoles member,
@@ -2273,9 +2556,172 @@ class HostClient {
         'if-match': '${member.roleVersion}',
       },
     );
-    return member.withRoles(
-      (body['roles'] as List).cast<String>(),
-      body['role_version'] as int,
+    if (body['status'] == 'pending_approval') {
+      final requestId = body['request_id'];
+      if (requestId is! String || requestId.isEmpty) {
+        throw const HostError(ApiFailure.unavailable);
+      }
+      return CompanyRoleUpdateResult(
+        requestId: requestId,
+        approvalLevels: body['approval_levels'] as int?,
+        currentLevel: body['current_level'] as int?,
+      );
+    }
+    return CompanyRoleUpdateResult(
+      member: member.withRoles(
+        (body['roles'] as List).cast<String>(),
+        body['role_version'] as int,
+      ),
+    );
+  }
+
+  Future<List<RoleApprovalPolicy>> roleApprovalPolicies(
+    String token,
+    String company, {
+    String? branchId,
+  }) async {
+    final body = await _request(
+      'GET',
+      '/v1/companies/$company/role-approval-policies',
+      token: token,
+      queryParameters: {if (branchId != null) 'branch_id': branchId},
+    );
+    return (body['policies'] as List)
+        .map((row) => RoleApprovalPolicy.fromJson(row as Map<String, dynamic>))
+        .toList();
+  }
+
+  Future<RoleApprovalPolicy> updateRoleApprovalPolicy(
+    String token,
+    String company,
+    String permission,
+    int approvalLevels,
+    int version,
+    String operation, {
+    String? branchId,
+  }) async {
+    final body = await _request(
+      'PUT',
+      '/v1/companies/$company/role-approval-policies',
+      token: token,
+      body: {
+        if (branchId != null) 'branch_id': branchId,
+        'permission': permission,
+        'approval_levels': approvalLevels,
+      },
+      headers: {'x-operation-id': operation, 'if-match': '$version'},
+    );
+    return RoleApprovalPolicy.fromJson(body['policy'] as Map<String, dynamic>);
+  }
+
+  Future<List<RoleDelegationRecord>> roleDelegations(
+    String token,
+    String company, {
+    String? branchId,
+  }) async {
+    final body = await _request(
+      'GET',
+      '/v1/companies/$company/role-delegations',
+      token: token,
+      queryParameters: {if (branchId != null) 'branch_id': branchId},
+    );
+    return (body['delegations'] as List)
+        .map(
+          (row) => RoleDelegationRecord.fromJson(row as Map<String, dynamic>),
+        )
+        .toList();
+  }
+
+  Future<RoleDelegationRecord> createRoleDelegation(
+    String token,
+    String company, {
+    required String branchId,
+    required String delegateId,
+    required List<String> permissions,
+    required DateTime startsAt,
+    required DateTime endsAt,
+    required String operation,
+  }) async {
+    if (branchId.isEmpty ||
+        delegateId.isEmpty ||
+        permissions.isEmpty ||
+        !endsAt.isAfter(startsAt)) {
+      throw const HostError(ApiFailure.unavailable);
+    }
+    final body = await _request(
+      'POST',
+      '/v1/companies/$company/role-delegations',
+      token: token,
+      body: {
+        'branch_id': branchId,
+        'delegate_id': delegateId,
+        'permissions': permissions,
+        'starts_at': startsAt.toUtc().toIso8601String(),
+        'ends_at': endsAt.toUtc().toIso8601String(),
+      },
+      headers: {'x-operation-id': operation},
+    );
+    return RoleDelegationRecord.fromJson(
+      (body['delegation'] ?? body) as Map<String, dynamic>,
+    );
+  }
+
+  Future<void> revokeRoleDelegation(
+    String token,
+    String company,
+    String delegationId,
+    String operation,
+  ) async {
+    await _request(
+      'POST',
+      '/v1/companies/$company/role-delegations/$delegationId/revoke',
+      token: token,
+      body: const {},
+      headers: {'x-operation-id': operation},
+    );
+  }
+
+  Future<List<RoleChangeRequestRecord>> roleChangeRequests(
+    String token,
+    String company, {
+    String? branchId,
+  }) async {
+    final body = await _request(
+      'GET',
+      '/v1/companies/$company/role-change-requests',
+      token: token,
+      queryParameters: {if (branchId != null) 'branch_id': branchId},
+    );
+    return (body['requests'] as List)
+        .map(
+          (row) => RoleChangeRequestRecord.fromJson(
+            row as Map<String, dynamic>,
+          ),
+        )
+        .toList();
+  }
+
+  Future<RoleChangeRequestRecord> decideRoleChangeRequest(
+    String token,
+    String company,
+    String requestId, {
+    required bool approve,
+    required String operation,
+    required int version,
+    String? reason,
+  }) async {
+    if (!approve && (reason == null || reason.trim().isEmpty)) {
+      throw const HostError(ApiFailure.unavailable);
+    }
+    final body = await _request(
+      'POST',
+      '/v1/companies/$company/role-change-requests/$requestId/${approve ? 'approve' : 'reject'}',
+      token: token,
+      body: {if (!approve) 'reason': reason!.trim()},
+      headers: {'x-operation-id': operation, 'if-match': '$version'},
+    );
+    return RoleChangeRequestRecord.fromJson(
+      (body['request'] ?? body) as Map<String, dynamic>,
     );
   }
 
@@ -2713,6 +3159,147 @@ class HostClient {
           ),
         )
         .toList();
+  }
+
+  Future<EmployeeGroupDirectoryResult> employeeGroups(
+    String token,
+    String company,
+  ) async {
+    final body = await _request(
+      'GET',
+      '/v1/companies/$company/employee-groups',
+      token: token,
+    );
+    return (
+      items: (body['employee_groups'] as List)
+          .map(
+            (row) => EmployeeGroupRecord.fromJson(
+              Map<String, dynamic>.from(row as Map),
+            ),
+          )
+          .toList(),
+      canManage: body['can_manage'] == true,
+    );
+  }
+
+  Future<EmployeeGroupRecord> createEmployeeGroup(
+    String token,
+    String company,
+    String operation, {
+    required String code,
+    required String nameAr,
+    required String nameEn,
+    required String nameFr,
+  }) async {
+    final body = await _request(
+      'POST',
+      '/v1/companies/$company/employee-groups',
+      token: token,
+      headers: {'x-operation-id': operation},
+      body: {
+        'code': code,
+        'name_ar': nameAr,
+        'name_en': nameEn,
+        'name_fr': nameFr,
+      },
+    );
+    return EmployeeGroupRecord.fromJson(
+      Map<String, dynamic>.from(body['employee_group'] as Map),
+    );
+  }
+
+  Future<EmployeeGroupRecord> updateEmployeeGroup(
+    String token,
+    String company,
+    EmployeeGroupRecord group,
+    String operation, {
+    required String code,
+    required String nameAr,
+    required String nameEn,
+    required String nameFr,
+  }) async {
+    final body = await _request(
+      'PUT',
+      '/v1/companies/$company/employee-groups/${group.id}',
+      token: token,
+      headers: {
+        'x-operation-id': operation,
+        'if-match': '${group.version}',
+      },
+      body: {
+        'code': code,
+        'name_ar': nameAr,
+        'name_en': nameEn,
+        'name_fr': nameFr,
+      },
+    );
+    return EmployeeGroupRecord.fromJson(
+      Map<String, dynamic>.from(body['employee_group'] as Map),
+    );
+  }
+
+  Future<void> archiveEmployeeGroup(
+    String token,
+    String company,
+    EmployeeGroupRecord group,
+    String operation,
+  ) async {
+    await _request(
+      'DELETE',
+      '/v1/companies/$company/employee-groups/${group.id}',
+      token: token,
+      headers: {
+        'x-operation-id': operation,
+        'if-match': '${group.version}',
+      },
+    );
+  }
+
+  Future<List<EmployeeGroupAssignment>> employeeGroupAssignments(
+    String token,
+    String company,
+    EmployeeRecord employee,
+  ) async {
+    final body = await _request(
+      'GET',
+      '/v1/companies/$company/employees/${employee.id}/employee-groups',
+      token: token,
+    );
+    return (body['assignments'] as List)
+        .map(
+          (row) => EmployeeGroupAssignment.fromJson(
+            Map<String, dynamic>.from(row as Map),
+          ),
+        )
+        .toList();
+  }
+
+  Future<EmployeeGroupAssignment> setEmployeeGroupMembership(
+    String token,
+    String company,
+    EmployeeRecord employee,
+    String operation, {
+    required String employeeGroupId,
+    required bool membershipActive,
+    required String effectiveFrom,
+  }) async {
+    final body = await _request(
+      'POST',
+      '/v1/companies/$company/employees/${employee.id}/employee-groups',
+      token: token,
+      headers: {
+        'x-operation-id': operation,
+        'if-match': '${employee.version}',
+      },
+      body: {
+        'employee_group_id': employeeGroupId,
+        'membership_active': membershipActive,
+        'effective_from': effectiveFrom,
+      },
+    );
+    return EmployeeGroupAssignment.fromJson(
+      Map<String, dynamic>.from(body['assignment'] as Map),
+    );
   }
 
   Future<void> transferEmployee(
@@ -5027,21 +5614,6 @@ class HostClient {
       token: token,
     );
     return (body['training'] as List)
-        .map((row) => Map<String, dynamic>.from(row as Map))
-        .toList();
-  }
-
-  Future<List<Map<String, dynamic>>> linkableEmployeeTrainingResults(
-    String token,
-    String company,
-    EmployeeRecord employee,
-  ) async {
-    final body = await _request(
-      'GET',
-      '/v1/companies/$company/employees/${employee.id}/training/linkable-results',
-      token: token,
-    );
-    return (body['results'] as List)
         .map((row) => Map<String, dynamic>.from(row as Map))
         .toList();
   }

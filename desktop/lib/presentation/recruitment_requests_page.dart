@@ -373,6 +373,10 @@ class _RecruitmentRequestFormState extends ConsumerState<_RecruitmentRequestForm
   }
 
   Future<void> _loadReferences() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
     final token = ref.read(sessionProvider);
     if (token == null) {
       setState(() {
@@ -579,10 +583,28 @@ class _RecruitmentRequestFormState extends ConsumerState<_RecruitmentRequestForm
       child: _loading
           ? const Center(child: CircularProgressIndicator())
           : _error != null && _departments.isEmpty
-              ? Text(_recruitmentError(context, _error!))
+              ? Column(mainAxisSize: MainAxisSize.min, children: [
+                  Text(_recruitmentError(context, _error!), textAlign: TextAlign.center),
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    onPressed: _loadReferences,
+                    icon: const Icon(Icons.refresh),
+                    label: Text(_recruitmentText(context, 'إعادة المحاولة', 'Retry', 'Réessayer')),
+                  ),
+                ])
               : Form(
                   key: _form,
                   child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    if (_error != null)
+                      MaterialBanner(
+                        content: Text(_recruitmentError(context, _error!)),
+                        actions: [
+                          TextButton(
+                            onPressed: _saving ? null : _loadReferences,
+                            child: Text(_recruitmentText(context, 'إعادة المحاولة', 'Retry', 'Réessayer')),
+                          ),
+                        ],
+                      ),
                     DropdownButtonFormField<String>(
                       key: const ValueKey('recruitment-request-staffing-plan-line'),
                       initialValue: _staffingPlanLineKey,
@@ -891,6 +913,55 @@ class _RecruitmentRequestDetailPageState extends State<_RecruitmentRequestDetail
     await _runMutation((request) => widget.client.submit(widget.token, widget.company.id, request));
   }
 
+  Future<void> _editDraft() async {
+    final current = _detail;
+    if (current == null ||
+        current.request.status != 'draft' ||
+        current.capabilities['can_edit_draft'] != true ||
+        _mutating) {
+      return;
+    }
+    final values = await showDialog<_RecruitmentDraftValues>(
+      context: context,
+      builder: (_) => _RecruitmentRequestDraftEditForm(
+        company: widget.company,
+        request: current.request,
+      ),
+    );
+    if (values == null || !mounted) return;
+    // The dialog may have been open while the request was refreshed or changed.
+    // Do not apply stale form values to a newer draft version.
+    final latest = _detail;
+    if (latest == null ||
+        latest.request.status != 'draft' ||
+        latest.request.version != current.request.version ||
+        latest.capabilities['can_edit_draft'] != true) {
+      setState(() {
+        _mutationError = const HostError(ApiFailure.conflict);
+        _mutationErrorAction = null;
+      });
+      return;
+    }
+    await _runMutation(
+      (request) => widget.client.updateDraft(
+        widget.token,
+        widget.company.id,
+        request,
+        capabilities: latest.capabilities,
+        requestedHeadcount: values.requestedHeadcount,
+        reason: values.reason,
+        jobTitleId: values.jobTitleId,
+        budgetAmount: values.budgetAmount,
+        budgetCurrency: values.budgetCurrency,
+        budgetAllocationRanges: values.budgetAllocationRanges,
+        headcountExceptionRequested: values.headcountExceptionRequested,
+        headcountExceptionReason: values.headcountExceptionReason,
+        budgetExceptionRequested: values.budgetExceptionRequested,
+        budgetExceptionReason: values.budgetExceptionReason,
+      ),
+    );
+  }
+
   Future<void> _decision(String decision) async {
     final current = _detail;
     if (current == null || current.capabilities['can_decide'] != true) return;
@@ -961,7 +1032,24 @@ class _RecruitmentRequestDetailPageState extends State<_RecruitmentRequestDetail
     body: _loading
         ? const Center(child: CircularProgressIndicator())
         : _error != null
-            ? Center(child: Text(_recruitmentError(context, _error!)))
+            ? Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(_recruitmentError(context, _error!), textAlign: TextAlign.center),
+                      const SizedBox(height: 12),
+                      OutlinedButton.icon(
+                        key: const ValueKey('recruitment-request-detail-retry'),
+                        onPressed: _loading ? null : _load,
+                        icon: const Icon(Icons.refresh),
+                        label: Text(_recruitmentText(context, 'إعادة المحاولة', 'Retry', 'Réessayer')),
+                      ),
+                    ],
+                  ),
+                ),
+              )
             : _detail == null
                 ? const SizedBox.shrink()
                 : _content(context, _detail!),
@@ -1096,6 +1184,9 @@ class _RecruitmentRequestDetailPageState extends State<_RecruitmentRequestDetail
 
   Widget _content(BuildContext context, RecruitmentRequestDetail detail) {
     final request = detail.request;
+    final nextApprovalIndex = request.status == 'pending_approval'
+        ? detail.approvalSteps.indexWhere((step) => step['decision'] == null)
+        : -1;
     return ListView(
       padding: const EdgeInsets.all(20),
       children: [
@@ -1212,15 +1303,31 @@ class _RecruitmentRequestDetailPageState extends State<_RecruitmentRequestDetail
         const SizedBox(height: 8),
         Text(_recruitmentText(context, 'مسار الموافقات', 'Approval workflow', 'Circuit d’approbation'), style: Theme.of(context).textTheme.titleMedium),
         if (detail.approvalSteps.isEmpty) Text(_recruitmentText(context, 'لا توجد خطوات موافقة بعد.', 'No approval steps yet.', 'Aucune étape d’approbation pour le moment.')),
-        for (final step in detail.approvalSteps)
-          Card(child: ListTile(
-            title: Text('${step['step_number'] ?? ''} · ${step['stage_key'] ?? ''}'),
-            subtitle: Text([
-              if (step['decision'] is String) step['decision'],
-              if (step['reason'] is String) step['reason'],
-              if (step['decided_at'] is String) step['decided_at'],
-            ].join(' · ')),
-          )),
+        for (var index = 0; index < detail.approvalSteps.length; index++)
+          Builder(builder: (context) {
+            final step = detail.approvalSteps[index];
+            final decision = step['decision'] as String?;
+            final progress = decision != null
+                ? 'completed'
+                : request.status != 'pending_approval'
+                    ? 'not_reached'
+                    : index == nextApprovalIndex
+                        ? 'current'
+                        : 'upcoming';
+            return Card(
+              key: ValueKey('recruitment-approval-step-${step['step_number'] ?? index + 1}'),
+              child: ListTile(
+                leading: CircleAvatar(child: Text('${step['step_number'] ?? index + 1}')),
+                title: Text(_approvalStageLabel(context, step['stage_key'])),
+                subtitle: Text([
+                  _approvalProgressLabel(context, progress),
+                  if (decision != null) _approvalDecisionLabel(context, decision),
+                  if (step['reason'] is String) step['reason'],
+                  if (step['decided_at'] is String) step['decided_at'],
+                ].join(' · ')),
+              ),
+            );
+          }),
         const SizedBox(height: 8),
         Text(_recruitmentText(context, 'سجل التدقيق', 'Audit history', 'Historique d’audit'), style: Theme.of(context).textTheme.titleMedium),
         if (detail.events.isEmpty) Text(_recruitmentText(context, 'لا توجد أحداث مسجلة.', 'No events recorded.', 'Aucun événement enregistré.')),
@@ -1229,13 +1336,22 @@ class _RecruitmentRequestDetailPageState extends State<_RecruitmentRequestDetail
             title: Text('${event['event_type'] ?? ''} · ${event['from_status'] ?? '—'} → ${event['to_status'] ?? ''}'),
             subtitle: Text('${event['occurred_at'] ?? ''} · v${event['version'] ?? ''}'),
           )),
-        if (detail.capabilities['can_submit'] == true ||
+        if ((request.status == 'draft' &&
+                detail.capabilities['can_edit_draft'] == true) ||
+            detail.capabilities['can_submit'] == true ||
             detail.capabilities['can_decide'] == true ||
             detail.capabilities['can_close'] == true ||
             detail.capabilities['can_cancel'] == true)
           Padding(
             padding: const EdgeInsets.only(top: 16),
             child: Wrap(spacing: 8, runSpacing: 8, children: [
+              if (request.status == 'draft' &&
+                  detail.capabilities['can_edit_draft'] == true)
+                OutlinedButton(
+                  key: const ValueKey('recruitment-request-edit-draft'),
+                  onPressed: _mutating ? null : _editDraft,
+                  child: Text(_recruitmentText(context, 'تعديل المسودة', 'Edit draft', 'Modifier le brouillon')),
+                ),
               if (detail.capabilities['can_submit'] == true)
                 FilledButton(
                   key: const ValueKey('recruitment-request-submit'),
@@ -1281,6 +1397,441 @@ class _RecruitmentRequestDetailPageState extends State<_RecruitmentRequestDetail
   }
 }
 
+class _RecruitmentDraftValues {
+  const _RecruitmentDraftValues({
+    required this.requestedHeadcount,
+    required this.reason,
+    required this.jobTitleId,
+    required this.budgetAmount,
+    required this.budgetCurrency,
+    required this.budgetAllocationRanges,
+    required this.headcountExceptionRequested,
+    required this.headcountExceptionReason,
+    required this.budgetExceptionRequested,
+    required this.budgetExceptionReason,
+  });
+
+  final int requestedHeadcount;
+  final String reason;
+  final String? jobTitleId;
+  final String? budgetAmount;
+  final String? budgetCurrency;
+  final List<Map<String, dynamic>> budgetAllocationRanges;
+  final bool headcountExceptionRequested;
+  final String? headcountExceptionReason;
+  final bool budgetExceptionRequested;
+  final String? budgetExceptionReason;
+}
+
+class _RecruitmentRequestDraftEditForm extends ConsumerStatefulWidget {
+  const _RecruitmentRequestDraftEditForm({
+    required this.company,
+    required this.request,
+  });
+
+  final Company company;
+  final RecruitmentRequestRecord request;
+
+  @override
+  ConsumerState<_RecruitmentRequestDraftEditForm> createState() =>
+      _RecruitmentRequestDraftEditFormState();
+}
+
+class _RecruitmentRequestDraftEditFormState
+    extends ConsumerState<_RecruitmentRequestDraftEditForm> {
+  final _form = GlobalKey<FormState>();
+  late final TextEditingController _headcount;
+  late final TextEditingController _reason;
+  late final TextEditingController _amount;
+  late final TextEditingController _headcountExceptionReason;
+  late final TextEditingController _budgetExceptionReason;
+  late final List<_BudgetAllocationRangeInput> _ranges;
+  List<JobTitleRecord> _titles = const [];
+  String? _jobTitleId;
+  String _currency = 'USD';
+  bool _headcountExceptionRequested = false;
+  bool _budgetExceptionRequested = false;
+  bool _saving = false;
+  bool _loadingTitles = true;
+  String? _allocationError;
+  Object? _titleLoadError;
+
+  @override
+  void initState() {
+    super.initState();
+    final request = widget.request;
+    _headcount = TextEditingController(text: '${request.requestedHeadcount}');
+    _reason = TextEditingController(text: request.reason);
+    _amount = TextEditingController(text: request.budgetAmount ?? '');
+    _headcountExceptionRequested = request.headcountExceptionRequested;
+    _budgetExceptionRequested = request.budgetExceptionRequested;
+    _headcountExceptionReason = TextEditingController(
+      text: request.headcountExceptionReason ?? '',
+    );
+    _budgetExceptionReason = TextEditingController(
+      text: request.budgetExceptionReason ?? '',
+    );
+    _jobTitleId = request.jobTitleId;
+    _currency = request.budgetCurrency ?? 'USD';
+    final rawRanges = request.json['budget_allocation_ranges'];
+    _ranges = [
+      if (rawRanges is List)
+        for (final row in rawRanges)
+          if (row is Map)
+            _BudgetAllocationRangeInput(
+              first: '${row['first_seat_ordinal'] ?? ''}',
+              last: '${row['last_seat_ordinal'] ?? ''}',
+            )..amountPerSeat.text = '${row['amount_per_seat'] ?? ''}',
+    ];
+    if (_ranges.isEmpty && request.budgetAmount != null) {
+      _ranges.add(_BudgetAllocationRangeInput(
+        first: '1',
+        last: '${request.requestedHeadcount}',
+      ));
+    }
+    _loadTitles();
+  }
+
+  @override
+  void dispose() {
+    _headcount.dispose();
+    _reason.dispose();
+    _amount.dispose();
+    _headcountExceptionReason.dispose();
+    _budgetExceptionReason.dispose();
+    for (final range in _ranges) {
+      range.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> _loadTitles() async {
+    final token = ref.read(sessionProvider);
+    if (token == null) {
+      if (mounted) setState(() => _loadingTitles = false);
+      return;
+    }
+    try {
+      final result = await ref.read(hostProvider).jobTitles(
+        token,
+        widget.company.id,
+      );
+      if (mounted) {
+        setState(() {
+          _titles = result.items.where((title) => !title.archived).toList();
+          _loadingTitles = false;
+        });
+      }
+    } catch (error) {
+      if (mounted) {
+        setState(() {
+          _titleLoadError = error;
+          _loadingTitles = false;
+        });
+      }
+    }
+  }
+
+  List<Map<String, dynamic>>? _validatedRanges(int headcount) {
+    final total = _amount.text.trim();
+    if (total.isEmpty) {
+      setState(() => _allocationError = null);
+      return const [];
+    }
+    final pattern = RegExp(r'^(?:0|[1-9][0-9]{0,15})(?:\.[0-9]{1,4})?$');
+    BigInt scaled(String value) {
+      final parts = value.split('.');
+      final fraction = parts.length == 1 ? '' : parts[1];
+      return BigInt.parse(parts[0]) * BigInt.from(10000) +
+          BigInt.parse(fraction.padRight(4, '0').isEmpty
+              ? '0'
+              : fraction.padRight(4, '0'));
+    }
+
+    final rows = <({int first, int last, String amount})>[];
+    for (final range in _ranges) {
+      final first = int.tryParse(range.first.text.trim());
+      final last = int.tryParse(range.last.text.trim());
+      final amount = range.amountPerSeat.text.trim();
+      if (first == null || last == null || first < 1 || last < first ||
+          last > headcount || !pattern.hasMatch(amount)) {
+        setState(() => _allocationError = _recruitmentText(
+          context,
+          'أكمل حدود كل نطاق ومبلغ المقعد بصيغة صحيحة.',
+          'Enter valid seat bounds and a per-seat amount for every range.',
+          'Saisissez des bornes et un montant par siège valides pour chaque plage.',
+        ));
+        return null;
+      }
+      rows.add((first: first, last: last, amount: amount));
+    }
+    rows.sort((a, b) => a.first.compareTo(b.first));
+    var next = 1;
+    var allocated = BigInt.zero;
+    for (final row in rows) {
+      if (row.first != next) {
+        setState(() => _allocationError = _recruitmentText(
+          context,
+          'يجب أن تغطي النطاقات كل مقعد مرة واحدة دون فجوات أو تداخل.',
+          'Ranges must cover every seat exactly once, with no gaps or overlaps.',
+          'Les plages doivent couvrir chaque siège une seule fois, sans lacune ni chevauchement.',
+        ));
+        return null;
+      }
+      next = row.last + 1;
+      allocated += BigInt.from(row.last - row.first + 1) * scaled(row.amount);
+    }
+    if (next != headcount + 1 || allocated != scaled(total)) {
+      setState(() => _allocationError = _recruitmentText(
+        context,
+        next != headcount + 1
+            ? 'مدّ النطاقات لتغطية العدد المطلوب كاملاً.'
+            : 'يجب أن يساوي مجموع تخصيص المقاعد المبلغ الإجمالي بدقة، دون تقريب.',
+        next != headcount + 1
+            ? 'Extend the ranges to cover the full requested headcount.'
+            : 'Seat allocations must exactly equal the total budget, with no rounding.',
+        next != headcount + 1
+            ? 'Étendez les plages afin de couvrir tout l’effectif demandé.'
+            : 'La somme des allocations par siège doit égaler exactement le budget total, sans arrondi.',
+      ));
+      return null;
+    }
+    setState(() => _allocationError = null);
+    return [
+      for (final row in rows)
+        {
+          'first_seat_ordinal': row.first,
+          'last_seat_ordinal': row.last,
+          'amount_per_seat': row.amount,
+        },
+    ];
+  }
+
+  void _save() {
+    if (!_form.currentState!.validate()) return;
+    final count = int.parse(_headcount.text.trim());
+    if (_budgetExceptionRequested && _amount.text.trim().isEmpty) {
+      setState(() => _allocationError = _recruitmentText(
+        context,
+        'أدخل مبلغ الطلب عند طلب استثناء الميزانية.',
+        'Enter the request amount when asking for a budget exception.',
+        'Saisissez le montant demandé pour solliciter une exception de budget.',
+      ));
+      return;
+    }
+    final ranges = _validatedRanges(count);
+    if (ranges == null) return;
+    setState(() => _saving = true);
+    Navigator.pop(
+      context,
+      _RecruitmentDraftValues(
+        requestedHeadcount: count,
+        reason: _reason.text.trim(),
+        jobTitleId: _jobTitleId,
+        budgetAmount: _amount.text.trim().isEmpty ? null : _amount.text.trim(),
+        budgetCurrency: _amount.text.trim().isEmpty ? null : _currency,
+        budgetAllocationRanges: ranges,
+        headcountExceptionRequested: _headcountExceptionRequested,
+        headcountExceptionReason: _headcountExceptionRequested
+            ? _headcountExceptionReason.text.trim()
+            : null,
+        budgetExceptionRequested: _budgetExceptionRequested,
+        budgetExceptionReason: _budgetExceptionRequested
+            ? _budgetExceptionReason.text.trim()
+            : null,
+      ),
+    );
+  }
+
+  Widget _budgetRangeEditor() {
+    if (_amount.text.trim().isEmpty) return const SizedBox.shrink();
+    return Column(
+      children: [
+        for (var index = 0; index < _ranges.length; index++)
+          Row(
+            children: [
+              Expanded(
+                child: TextFormField(
+                  key: ValueKey('recruitment-draft-range-first-$index'),
+                  controller: _ranges[index].first,
+                  keyboardType: TextInputType.number,
+                  decoration: InputDecoration(labelText: _recruitmentText(
+                    context, 'من المقعد', 'First seat', 'Premier siège',
+                  )),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: TextFormField(
+                  key: ValueKey('recruitment-draft-range-last-$index'),
+                  controller: _ranges[index].last,
+                  keyboardType: TextInputType.number,
+                  decoration: InputDecoration(labelText: _recruitmentText(
+                    context, 'إلى المقعد', 'Last seat', 'Dernier siège',
+                  )),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                flex: 2,
+                child: TextFormField(
+                  key: ValueKey('recruitment-draft-range-amount-$index'),
+                  controller: _ranges[index].amountPerSeat,
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  decoration: InputDecoration(labelText: _recruitmentText(
+                    context, 'مبلغ المقعد', 'Per-seat amount', 'Montant par siège',
+                  )),
+                ),
+              ),
+              if (_ranges.length > 1)
+                IconButton(
+                  onPressed: _saving ? null : () => setState(() => _ranges.removeAt(index).dispose()),
+                  icon: const Icon(Icons.remove_circle_outline),
+                  tooltip: _recruitmentText(context, 'حذف النطاق', 'Remove range', 'Supprimer la plage'),
+                ),
+            ],
+          ),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: TextButton.icon(
+            key: const ValueKey('recruitment-draft-range-add'),
+            onPressed: _saving ? null : () {
+              final previous = int.tryParse(_ranges.isEmpty ? '' : _ranges.last.last.text.trim());
+              setState(() => _ranges.add(_BudgetAllocationRangeInput(
+                first: _ranges.isEmpty ? '1' : previous == null ? '' : '${previous + 1}',
+                last: _headcount.text.trim(),
+              )));
+            },
+            icon: const Icon(Icons.add),
+            label: Text(_recruitmentText(context, 'إضافة نطاق مقاعد', 'Add seat range', 'Ajouter une plage de sièges')),
+          ),
+        ),
+        if (_allocationError != null)
+          Text(_allocationError!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text(_recruitmentText(context, 'تعديل مسودة طلب التوظيف', 'Edit recruitment request draft', 'Modifier le brouillon de demande de recrutement')),
+    content: SizedBox(
+      width: 520,
+      child: Form(
+        key: _form,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (_titleLoadError != null)
+                Text(_recruitmentError(context, _titleLoadError!)),
+              DropdownButtonFormField<String?>(
+                key: const ValueKey('recruitment-draft-job-title'),
+                initialValue: _jobTitleId,
+                decoration: InputDecoration(labelText: _recruitmentText(context, 'المسمّى الوظيفي', 'Job title', 'Intitulé de poste')),
+                items: [
+                  DropdownMenuItem<String?>(value: null, child: Text(_recruitmentText(context, 'دون مسمّى', 'No title', 'Sans intitulé'))),
+                  if (_jobTitleId != null && !_titles.any((title) => title.id == _jobTitleId))
+                    DropdownMenuItem<String?>(value: _jobTitleId, child: Text(_jobTitleId!)),
+                  for (final title in _titles)
+                    DropdownMenuItem<String?>(value: title.id, child: Text(title.name(Localizations.localeOf(context).languageCode))),
+                ],
+                onChanged: _saving ? null : (value) => setState(() => _jobTitleId = value),
+              ),
+              TextFormField(
+                key: const ValueKey('recruitment-draft-headcount'),
+                controller: _headcount,
+                keyboardType: TextInputType.number,
+                decoration: InputDecoration(labelText: _recruitmentText(context, 'العدد المطلوب *', 'Requested headcount *', 'Effectif demandé *')),
+                validator: (value) {
+                  final count = int.tryParse(value?.trim() ?? '');
+                  return count == null || count < 1 ? _recruitmentText(context, 'أدخل عدداً صحيحاً موجباً.', 'Enter a positive whole number.', 'Saisissez un nombre entier positif.') : null;
+                },
+              ),
+              TextFormField(
+                key: const ValueKey('recruitment-draft-reason'),
+                controller: _reason,
+                maxLength: 2000,
+                maxLines: 3,
+                decoration: InputDecoration(labelText: _recruitmentText(context, 'السبب *', 'Reason *', 'Motif *')),
+                validator: (value) => value == null || value.trim().isEmpty ? _recruitmentText(context, 'السبب مطلوب.', 'A reason is required.', 'Un motif est obligatoire.') : null,
+              ),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextFormField(
+                      key: const ValueKey('recruitment-draft-budget'),
+                      controller: _amount,
+                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      decoration: InputDecoration(labelText: _recruitmentText(context, 'المبلغ (اختياري)', 'Amount (optional)', 'Montant (facultatif)')),
+                      onChanged: (_) => setState(() => _allocationError = null),
+                      validator: (value) {
+                        final amount = value?.trim() ?? '';
+                        if (amount.isEmpty) return _budgetExceptionRequested ? _recruitmentText(context, 'المبلغ مطلوب لاستثناء الميزانية.', 'Amount is required for a budget exception.', 'Le montant est obligatoire pour une exception budgétaire.') : null;
+                        return RegExp(r'^(?:0|[1-9][0-9]{0,15})(?:\.[0-9]{1,4})?$').hasMatch(amount) ? null : _recruitmentText(context, 'أدخل مبلغاً صالحاً.', 'Enter a valid amount.', 'Saisissez un montant valide.');
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  SizedBox(
+                    width: 100,
+                    child: DropdownButtonFormField<String>(
+                      key: const ValueKey('recruitment-draft-currency'),
+                      initialValue: _currency,
+                      decoration: InputDecoration(labelText: _recruitmentText(context, 'العملة', 'Currency', 'Devise')),
+                      items: const [DropdownMenuItem(value: 'USD', child: Text('USD')), DropdownMenuItem(value: 'LBP', child: Text('LBP'))],
+                      onChanged: _saving ? null : (value) { if (value != null) setState(() => _currency = value); },
+                    ),
+                  ),
+                ],
+              ),
+              _budgetRangeEditor(),
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                value: _headcountExceptionRequested,
+                onChanged: _saving ? null : (value) => setState(() => _headcountExceptionRequested = value == true),
+                title: Text(_recruitmentText(context, 'طلب استثناء للعدد', 'Request a headcount exception', 'Demander une exception d’effectif')),
+              ),
+              if (_headcountExceptionRequested)
+                TextFormField(
+                  key: const ValueKey('recruitment-draft-headcount-exception-reason'),
+                  controller: _headcountExceptionReason,
+                  maxLength: 1000,
+                  maxLines: 2,
+                  decoration: InputDecoration(labelText: _recruitmentText(context, 'سبب استثناء العدد *', 'Headcount exception reason *', 'Motif de l’exception d’effectif *')),
+                  validator: (value) => !_headcountExceptionRequested || (value != null && value.trim().isNotEmpty) ? null : _recruitmentText(context, 'أدخل سبب استثناء العدد.', 'Enter a headcount exception reason.', 'Saisissez le motif de l’exception d’effectif.'),
+                ),
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                value: _budgetExceptionRequested,
+                onChanged: _saving ? null : (value) => setState(() => _budgetExceptionRequested = value == true),
+                title: Text(_recruitmentText(context, 'طلب استثناء للميزانية', 'Request a budget exception', 'Demander une exception de budget')),
+              ),
+              if (_budgetExceptionRequested)
+                TextFormField(
+                  key: const ValueKey('recruitment-draft-budget-exception-reason'),
+                  controller: _budgetExceptionReason,
+                  maxLength: 1000,
+                  maxLines: 2,
+                  decoration: InputDecoration(labelText: _recruitmentText(context, 'سبب استثناء الميزانية *', 'Budget exception reason *', 'Motif de l’exception de budget *')),
+                  validator: (value) => !_budgetExceptionRequested || (value != null && value.trim().isNotEmpty) ? null : _recruitmentText(context, 'أدخل سبب استثناء الميزانية.', 'Enter a budget exception reason.', 'Saisissez le motif de l’exception de budget.'),
+                ),
+            ],
+          ),
+        ),
+      ),
+    ),
+    actions: [
+      TextButton(onPressed: _saving ? null : () => Navigator.pop(context), child: Text(_recruitmentText(context, 'إلغاء', 'Cancel', 'Annuler'))),
+      FilledButton(
+        key: const ValueKey('recruitment-request-draft-save'),
+        onPressed: _saving ? null : _save,
+        child: Text(_recruitmentText(context, 'حفظ التعديلات', 'Save changes', 'Enregistrer les modifications')),
+      ),
+    ],
+  );
+}
+
 String _statusLabel(BuildContext context, String status) => switch (status) {
   'draft' => _recruitmentText(context, 'مسودة', 'Draft', 'Brouillon'),
   'pending_approval' => _recruitmentText(context, 'بانتظار الموافقة', 'Pending approval', 'En attente d’approbation'),
@@ -1289,6 +1840,29 @@ String _statusLabel(BuildContext context, String status) => switch (status) {
   'closed' => _recruitmentText(context, 'مغلق', 'Closed', 'Clôturé'),
   'cancelled' => _recruitmentText(context, 'ملغى', 'Cancelled', 'Annulé'),
   _ => status,
+};
+
+String _approvalStageLabel(BuildContext context, Object? stage) => switch (stage) {
+  'hr' => _recruitmentText(context, 'الموارد البشرية', 'Human resources', 'Ressources humaines'),
+  'senior' => _recruitmentText(context, 'الإدارة العليا', 'Senior management', 'Direction générale'),
+  'finance' => _recruitmentText(context, 'المالية', 'Finance', 'Finances'),
+  'department' => _recruitmentText(context, 'القسم', 'Department', 'Département'),
+  String value when value.trim().isNotEmpty => value,
+  _ => _recruitmentText(context, 'مرحلة الموافقة', 'Approval stage', 'Étape d’approbation'),
+};
+
+String _approvalDecisionLabel(BuildContext context, String decision) => switch (decision) {
+  'approved' => _recruitmentText(context, 'موافق عليها', 'Approved', 'Approuvée'),
+  'rejected' => _recruitmentText(context, 'مرفوضة', 'Rejected', 'Rejetée'),
+  _ => decision,
+};
+
+String _approvalProgressLabel(BuildContext context, String progress) => switch (progress) {
+  'current' => _recruitmentText(context, 'المرحلة الحالية', 'Current step', 'Étape en cours'),
+  'upcoming' => _recruitmentText(context, 'بانتظار المرحلة السابقة', 'Waiting for earlier steps', 'En attente des étapes précédentes'),
+  'completed' => _recruitmentText(context, 'مكتملة', 'Completed', 'Terminée'),
+  'not_reached' => _recruitmentText(context, 'لم تُنفذ', 'Not reached', 'Non atteinte'),
+  _ => progress,
 };
 
 class _RequestDecisionDialog extends StatefulWidget {

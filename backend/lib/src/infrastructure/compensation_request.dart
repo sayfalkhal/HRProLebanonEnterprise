@@ -83,7 +83,7 @@ final class CompensationRequest {
         switch (error.code) {
           case '23505' || 'P0409':
             jsonReply(request.response, 409, {'error': 'employee_conflict'});
-          case '23514' || '22023' || '22P02' || '22007':
+          case '23514' || '22023' || '22P02' || '22007' || '22008':
             jsonReply(request.response, 400, {'error': 'invalid_compensation'});
           default:
             rethrow;
@@ -137,7 +137,7 @@ final class CompensationRequest {
       switch (error.code) {
         case '23505' || 'P0409':
           jsonReply(request.response, 409, {'error': 'employee_conflict'});
-        case '23514' || '22023' || '22P02' || '22007':
+        case '23514' || '22023' || '22P02' || '22007' || '22008':
           jsonReply(request.response, 400, {'error': 'invalid_compensation'});
         default:
           rethrow;
@@ -148,6 +148,9 @@ final class CompensationRequest {
 
   String _date(Object? value) {
     if (value is! String || !RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(value)) {
+      throw const FormatException('Invalid effective date');
+    }
+    if (int.parse(value.substring(0, 4)) < 1) {
       throw const FormatException('Invalid effective date');
     }
     final parsed = DateTime.tryParse(value);

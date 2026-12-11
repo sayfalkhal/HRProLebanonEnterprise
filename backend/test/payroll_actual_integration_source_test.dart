@@ -84,6 +84,52 @@ void main() {
     expect(payrollSource, contains('proratedPayrollAmountMinor('));
   });
 
+  test(
+    'absence deduction blocks approved leave against an aggregate snapshot',
+    () {
+      final absence = _methodBody(payrollSource, '_addAbsenceDeduction');
+      final calculation = _methodBody(payrollSource, 'calculateDraftRun');
+      final attendanceSnapshot = _between(
+        calculation,
+        'final attendanceRows = await tx.execute(',
+        'final commissionRows = await tx.execute(',
+      );
+      final leaveLookup = absence.indexOf(
+        'final approvedLeaveRows = await tx.execute(',
+      );
+      final overlapGuard =
+          absence.indexOf("'absence_leave_snapshot_mismatch'");
+      final absenceCalculation =
+          absence.indexOf('calculateAbsenceDeduction(');
+
+      expect(attendanceSnapshot, contains('totals::text'));
+      expect(
+        attendanceSnapshot,
+        contains("'totals': jsonDecode(row[2] as String)"),
+      );
+      expect(
+        absence,
+        contains("attendanceTotals['unjustified_absence_days']"),
+      );
+      expect(leaveLookup, greaterThanOrEqualTo(0));
+      expect(absence, contains("status='approved'"));
+      expect(absence, contains('starts_on<=CAST(@ends AS date)'));
+      expect(absence, contains('ends_on>=CAST(@starts AS date)'));
+      expect(overlapGuard, greaterThanOrEqualTo(0));
+      expect(
+        absence.substring(leaveLookup, overlapGuard),
+        contains('approvedLeaveRows.isNotEmpty'),
+      );
+      expect(absenceCalculation, greaterThan(overlapGuard));
+      expect(
+        absence.substring(overlapGuard, absenceCalculation),
+        contains('return (lines: 0, issues: 1)'),
+        reason:
+            'An aggregate snapshot cannot prove absence and leave are disjoint.',
+      );
+    },
+  );
+
   test('monthly, daily, and hourly pay bases remain explicit', () {
     final calculation = _methodBody(payrollSource, 'calculateDraftRun');
 
@@ -302,6 +348,47 @@ void main() {
     expect(compensation.split('_addAbsenceDeduction('), hasLength(2));
   });
 
+  test(
+    'monthly absence uses prorated compensation before paid-leave offset',
+    () {
+      final compensation = _methodBody(
+        payrollSource,
+        '_addCompensationPayroll',
+      );
+      final proration = compensation.indexOf(
+        'final amount = applyPartialProration(unproratedAmount, basis);',
+      );
+      final storeProratedEarning = compensation.indexOf(
+        'earnings[entry.key] = amount;',
+      );
+      final monthlyAbsence = compensation.indexOf(
+        'salaryMinor: entry.value,',
+        compensation.indexOf(
+          'final absenceResult = await _addAbsenceDeduction(',
+        ),
+      );
+      final paidLeaveOffset = compensation.indexOf(
+        'for (final entry in leaveResult.offsetByCurrency.entries)',
+      );
+
+      expect(compensation, contains("if (basis == 'monthly')"));
+      expect(proration, greaterThanOrEqualTo(0));
+      expect(storeProratedEarning, greaterThan(proration));
+      expect(monthlyAbsence, greaterThan(storeProratedEarning));
+      expect(paidLeaveOffset, greaterThan(monthlyAbsence));
+      expect(
+        compensation.substring(paidLeaveOffset),
+        contains('earnings[entry.key] = periodEarning - entry.value;'),
+        reason:
+            'Paid-leave offset changes the base earning after absence calculation.',
+      );
+      expect(
+        compensation.substring(paidLeaveOffset),
+        isNot(contains('calculateAbsenceDeduction(')),
+      );
+    },
+  );
+
   test('T059 overlap guard and snapshots remain before payroll calculation', () {
     final support = _functionSource(
       calculatorSource,
@@ -438,3 +525,4 @@ int _afterString(String source, int index, String quote) {
   }
   return source.length;
 }
+
