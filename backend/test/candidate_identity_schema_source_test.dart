@@ -67,6 +67,101 @@ void main() {
       expect(migration, contains('ENABLE ROW LEVEL SECURITY'));
     });
 
+    test('each identity table has an explicit forced RLS deny gate', () {
+      const tables = [
+        'recruitment_candidate_identity',
+        'recruitment_candidate_consent',
+        'recruitment_candidate_identity_reference',
+      ];
+      for (final table in tables) {
+        expect(
+          RegExp(
+            'ALTER\\s+TABLE\\s+hr\\.$table\\s+ENABLE\\s+ROW\\s+LEVEL\\s+SECURITY\\s*;',
+            caseSensitive: false,
+          ).hasMatch(migration),
+          isTrue,
+          reason: '$table must enable RLS',
+        );
+        expect(
+          RegExp(
+            'ALTER\\s+TABLE\\s+hr\\.$table\\s+FORCE\\s+ROW\\s+LEVEL\\s+SECURITY\\s*;',
+            caseSensitive: false,
+          ).hasMatch(migration),
+          isTrue,
+          reason: '$table must force RLS',
+        );
+        // No TO clause is intentional: PostgreSQL defaults policy roles to PUBLIC.
+        expect(
+          RegExp(
+            'CREATE\\s+POLICY\\s+\\w+\\s+ON\\s+hr\\.$table\\s+'
+            'AS\\s+RESTRICTIVE\\s+FOR\\s+ALL\\s+'
+            'USING\\s*\\(\\s*false\\s*\\)\\s+'
+            'WITH\\s+CHECK\\s*\\(\\s*false\\s*\\)\\s*;',
+            caseSensitive: false,
+          ).hasMatch(migration),
+          isTrue,
+          reason: '$table must have a restrictive deny-all policy',
+        );
+        expect(
+          RegExp(
+            'REVOKE\\s+ALL(?:\\s+PRIVILEGES)?\\s+ON\\s+(?:TABLE\\s+)?'
+            'hr\\.$table\\s+FROM\\s+PUBLIC\\s*,\\s*hr_app\\s*;',
+            caseSensitive: false,
+          ).hasMatch(migration),
+          isTrue,
+          reason: '$table must revoke PUBLIC and hr_app privileges',
+        );
+        expect(
+          RegExp(
+            'GRANT\\b[^;]*\\bON\\s+(?:TABLE\\s+)?hr\\.$table\\b'
+            '[^;]*\\bTO\\b[^;]*\\bhr_app\\b[^;]*;',
+            caseSensitive: false,
+          ).hasMatch(migration),
+          isFalse,
+          reason: '$table must not grant privileges to hr_app',
+        );
+      }
+    });
+
+    test('identity reference is not bound to an F13 request, purpose or operation', () {
+      final referenceTableStart = migration.indexOf(
+        'CREATE TABLE hr.recruitment_candidate_identity_reference (',
+      );
+      expect(referenceTableStart, isNonNegative);
+      final referenceTableEnd = migration.indexOf('\n);', referenceTableStart);
+      expect(referenceTableEnd, greaterThan(referenceTableStart));
+      final referenceTable = migration.substring(
+        referenceTableStart,
+        referenceTableEnd,
+      );
+
+      expect(
+        RegExp(r'\brequest_id\b', caseSensitive: false)
+            .hasMatch(referenceTable),
+        isFalse,
+      );
+      expect(
+        RegExp(r'\bpurpose(?:_\w+)?\b', caseSensitive: false)
+            .hasMatch(referenceTable),
+        isFalse,
+      );
+      expect(
+        RegExp(r'\boperation(?:_\w+)?\b', caseSensitive: false)
+            .hasMatch(referenceTable),
+        isFalse,
+      );
+
+      // A one-use state trigger is not a server-side resolver/consumer.
+      expect(
+        RegExp(
+          r'CREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION\s+'
+          r'hr\.[\w.]*\b(?:resolve|consume)\w*\s*\(',
+          caseSensitive: false,
+        ).hasMatch(migration),
+        isFalse,
+      );
+    });
+
     test('identity reference consumption is a one-way single-use transition', () {
       expect(migration, contains('candidate reference may only be consumed once'));
       expect(migration, contains("IF TG_OP='DELETE' THEN"));
