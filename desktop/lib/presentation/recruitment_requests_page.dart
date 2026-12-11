@@ -930,12 +930,16 @@ class _RecruitmentRequestDetailPageState extends State<_RecruitmentRequestDetail
     );
     if (values == null || !mounted) return;
     // The dialog may have been open while the request was refreshed or changed.
-    // Re-check the latest server state/capability; updateDraft also sends the
-    // version it opened with and the server enforces the draft transition guard.
+    // Do not apply stale form values to a newer draft version.
     final latest = _detail;
     if (latest == null ||
         latest.request.status != 'draft' ||
+        latest.request.version != current.request.version ||
         latest.capabilities['can_edit_draft'] != true) {
+      setState(() {
+        _mutationError = const HostError(ApiFailure.conflict);
+        _mutationErrorAction = null;
+      });
       return;
     }
     await _runMutation(
