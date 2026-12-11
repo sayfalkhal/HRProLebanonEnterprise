@@ -49,6 +49,11 @@ void main() {
     'Future<Map<String, dynamic>> previewConsumptionWithinTransaction(',
     'String _consumptionDecimal(',
   );
+  final consumptionPolicyValidation = sourceSection(
+    engine,
+    'Future<bool> validateConsumptionPolicyWithinTransaction(',
+    'Future<Map<String, dynamic>> previewConsumptionWithinTransaction(',
+  );
   final adjustment = sourceSection(
     engine,
     'Future<Map<String, dynamic>> adjust({',
@@ -243,12 +248,21 @@ void main() {
       expect(policyConfiguration, contains("configuration['consumes_balance'] is! bool"));
       expect(policyConfiguration, contains('static bool consumesBalance('));
       expect(leaveRequest, contains('LeaveBalanceRule.parse(configuration)'));
-      expect(leaves, contains("requestPolicy['consumes_balance'] is! bool"));
-      expect(decision, contains('previewConsumptionWithinTransaction('));
-      expectInOrder(decision, [
-        "final consumptionPreview = status == 'approved'",
-        'previewConsumptionWithinTransaction(',
-        'UPDATE hr.employee_leave SET status=@status,version=@next',
+      expect(
+        leaveRequest,
+        contains('validateConsumptionPolicyWithinTransaction('),
+      );
+      expect(consumptionPolicyValidation, contains('_policies(tx, company, employee, leaveType)'));
+      expect(consumptionPolicyValidation, contains('if (policy == null) throw const LeaveBalanceUnresolved()'));
+      expect(consumptionPolicyValidation, contains('if (decisions.length != 1) throw const LeaveBalanceUnresolved()'));
+      expect(consumptionPolicyValidation, contains('return decisions.single;'));
+      expect(consumptionPolicyValidation, isNot(contains('previewConsumptionWithinTransaction(')));
+      expect(consumptionPolicyValidation, isNot(contains('readScheduleTimelines(')));
+      expect(consumptionPolicyValidation, isNot(contains('hr.attendance_period_is_open(')));
+      expectInOrder(leaveRequest, [
+        'validateConsumptionPolicyWithinTransaction(',
+        'final id = _uuidV4()',
+        'INSERT INTO hr.employee_leave',
       ]);
     });
   });
