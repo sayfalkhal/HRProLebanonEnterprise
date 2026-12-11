@@ -1055,6 +1055,27 @@ void main() {
     expect(summary.totalsByCurrency['LBP']!.netMinor, 100000000);
   });
 
+  test('checks per-currency payroll total overflow', () {
+    const maxInt64 = 0x7fffffffffffffff;
+    expect(
+      () => calculatePayroll([
+        PayrollLine(
+          code: 'large_salary',
+          kind: PayrollLineKind.earning,
+          currency: 'USD',
+          amountMinor: maxInt64,
+        ),
+        PayrollLine(
+          code: 'small_bonus',
+          kind: PayrollLineKind.earning,
+          currency: 'USD',
+          amountMinor: 1,
+        ),
+      ]),
+      throwsA(isA<RangeError>()),
+    );
+  });
+
   test('rejects invalid currency, amount, or incomplete source linkage', () {
     expect(
       () => PayrollLine(
@@ -1204,6 +1225,196 @@ void main() {
           baseSalaryMinor: 220000,
           currency: 'USD',
           policy: unpaidAnnualLeave,
+        ),
+        throwsArgumentError,
+      );
+      expect(
+        () => calculateApprovedLeaveDeduction(
+          leaveId: 'synthetic-leave',
+          leaveType: 'annual',
+          status: 'approved',
+          unitsInPayrollPeriod: 23,
+          baseSalaryMinor: 220000,
+          currency: 'USD',
+          policy: unpaidAnnualLeave,
+        ),
+        throwsArgumentError,
+      );
+    });
+  });
+
+  group('calculateApprovedLeaveEarning', () {
+    test('pays full and partial leave only under explicit policy', () {
+      final fullPaid = calculateApprovedLeaveEarning(
+        leaveId: 'synthetic-full-paid-leave',
+        leaveType: 'annual',
+        status: 'approved',
+        unitsInPayrollPeriod: 1,
+        baseSalaryMinor: 220000,
+        currency: 'USD',
+        policy: const LeavePayPolicy(
+          leaveType: 'annual',
+          paidBasisPoints: 10000,
+          unitBasis: LeavePayUnitBasis.scheduledWorkDay,
+          unitsPerPayrollPeriod: 22,
+        ),
+      );
+      expect(fullPaid, isNotNull);
+      expect(fullPaid!.amountMinor, 10000);
+      expect(fullPaid.kind, PayrollLineKind.earning);
+      expect(fullPaid.sourceKind, 'leave');
+      expect(fullPaid.sourceId, 'synthetic-full-paid-leave');
+
+      final halfPaid = calculateApprovedLeaveEarning(
+        leaveId: 'synthetic-half-paid-leave',
+        leaveType: 'annual',
+        status: 'approved',
+        unitsInPayrollPeriod: 1,
+        baseSalaryMinor: 220000,
+        currency: 'USD',
+        policy: const LeavePayPolicy(
+          leaveType: 'annual',
+          paidBasisPoints: 5000,
+          unitBasis: LeavePayUnitBasis.calendarDay,
+          unitsPerPayrollPeriod: 22,
+        ),
+      );
+      expect(halfPaid?.amountMinor, 5000);
+      expect(halfPaid?.kind, PayrollLineKind.earning);
+      expect(halfPaid?.sourceKind, 'leave');
+    });
+
+    test('returns no earning for unpaid or nonapproved leave', () {
+      for (final status in ['approved', 'pending', 'rejected']) {
+        expect(
+          calculateApprovedLeaveEarning(
+            leaveId: 'synthetic-unpaid-leave',
+            leaveType: 'annual',
+            status: status,
+            unitsInPayrollPeriod: 1,
+            baseSalaryMinor: 220000,
+            currency: 'USD',
+            policy: const LeavePayPolicy(
+              leaveType: 'annual',
+              paidBasisPoints: 0,
+              unitBasis: LeavePayUnitBasis.scheduledWorkDay,
+              unitsPerPayrollPeriod: 22,
+            ),
+          ),
+          isNull,
+        );
+      }
+    });
+
+    test('rounds half-minor units up and suppresses a zero rounded earning', () {
+      final roundedUp = calculateApprovedLeaveEarning(
+        leaveId: 'synthetic-rounding-leave',
+        leaveType: 'annual',
+        status: 'approved',
+        unitsInPayrollPeriod: 1,
+        baseSalaryMinor: 1,
+        currency: 'USD',
+        policy: const LeavePayPolicy(
+          leaveType: 'annual',
+          paidBasisPoints: 10000,
+          unitBasis: LeavePayUnitBasis.scheduledWorkDay,
+          unitsPerPayrollPeriod: 2,
+        ),
+      );
+      expect(roundedUp?.amountMinor, 1);
+
+      expect(
+        calculateApprovedLeaveEarning(
+          leaveId: 'synthetic-zero-rounding-leave',
+          leaveType: 'annual',
+          status: 'approved',
+          unitsInPayrollPeriod: 1,
+          baseSalaryMinor: 1,
+          currency: 'USD',
+          policy: const LeavePayPolicy(
+            leaveType: 'annual',
+            paidBasisPoints: 5000,
+            unitBasis: LeavePayUnitBasis.scheduledWorkDay,
+            unitsPerPayrollPeriod: 2,
+          ),
+        ),
+        isNull,
+      );
+    });
+
+    test('keeps large intermediate arithmetic exact in minor units', () {
+      const maxInt64 = 0x7fffffffffffffff;
+      final line = calculateApprovedLeaveEarning(
+        leaveId: 'synthetic-large-leave',
+        leaveType: 'annual',
+        status: 'approved',
+        unitsInPayrollPeriod: 22,
+        baseSalaryMinor: maxInt64,
+        currency: 'LBP',
+        policy: const LeavePayPolicy(
+          leaveType: 'annual',
+          paidBasisPoints: 10000,
+          unitBasis: LeavePayUnitBasis.scheduledWorkDay,
+          unitsPerPayrollPeriod: 22,
+        ),
+      );
+      expect(line?.amountMinor, maxInt64);
+    });
+
+    test('rejects leave policy, denominator, identity, and currency mismatches', () {
+      const annualPolicy = LeavePayPolicy(
+        leaveType: 'annual',
+        paidBasisPoints: 5000,
+        unitBasis: LeavePayUnitBasis.scheduledWorkDay,
+        unitsPerPayrollPeriod: 22,
+      );
+      for (final units in [0, 23]) {
+        expect(
+          () => calculateApprovedLeaveEarning(
+            leaveId: 'synthetic-leave',
+            leaveType: 'annual',
+            status: 'approved',
+            unitsInPayrollPeriod: units,
+            baseSalaryMinor: 220000,
+            currency: 'USD',
+            policy: annualPolicy,
+          ),
+          throwsArgumentError,
+        );
+      }
+      expect(
+        () => calculateApprovedLeaveEarning(
+          leaveId: 'synthetic-leave',
+          leaveType: 'sick',
+          status: 'approved',
+          unitsInPayrollPeriod: 1,
+          baseSalaryMinor: 220000,
+          currency: 'USD',
+          policy: annualPolicy,
+        ),
+        throwsArgumentError,
+      );
+      expect(
+        () => calculateApprovedLeaveEarning(
+          leaveId: '',
+          leaveType: 'annual',
+          status: 'approved',
+          unitsInPayrollPeriod: 1,
+          baseSalaryMinor: 220000,
+          currency: 'USD',
+          policy: annualPolicy,
+        ),
+        throwsArgumentError,
+      );
+      expect(
+        () => calculateApprovedLeaveEarning(
+          leaveId: 'synthetic-leave',
+          leaveType: 'annual',
+          status: 'approved',
+          unitsInPayrollPeriod: 1,
+          baseSalaryMinor: 220000,
+          currency: 'US\$',
+          policy: annualPolicy,
         ),
         throwsArgumentError,
       );
@@ -1435,6 +1646,25 @@ void main() {
         isNull,
       );
     });
+
+    test('rejects a per-workday total beyond signed int64', () {
+      const maxInt64 = 0x7fffffffffffffff;
+      expect(
+        compensationAllowanceMinor(
+          rateMinor: 1,
+          basis: 'per_workday',
+          periodFrequency: 'weekly',
+          startsOn: DateTime(2029, 3, 5),
+          endsOn: DateTime(2029, 3, 11),
+          attendanceTotals: {
+            'daily_full_work_days': maxInt64,
+            'daily_partial_work_days': 1,
+          },
+        ),
+        isNull,
+      );
+    });
   });
 }
+
 
