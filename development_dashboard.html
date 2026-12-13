@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>متابعة تطوير HR Pro Lebanon</title>
+<style>
+:root{color-scheme:dark;--bg:#0c1720;--panel:#13242f;--border:#29414e;--text:#edf6f7;--muted:#afc4cc;--mint:#6de1b6;--amber:#ffd48a}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.65 "Segoe UI",Tahoma,sans-serif}main{max-width:1240px;margin:auto;padding:32px 24px 64px}header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;border-bottom:1px solid var(--border);padding-bottom:20px}.brand{color:var(--mint);font-weight:700;letter-spacing:.07em}h1,h2,h3,p{margin:0}h1{font-size:clamp(1.8rem,5vw,2.85rem);line-height:1.3}h2{font-size:1.15rem;margin-bottom:12px}h3{font-size:.97rem}small,.muted{color:var(--muted)}.layout,.cards{display:grid;gap:14px}.layout{grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));margin-top:22px}.cards{grid-template-columns:repeat(auto-fill,minmax(min(100%,235px),1fr))}.panel,.card{border:1px solid var(--border);border-radius:13px;background:var(--panel);padding:18px}.hero{margin-top:24px}.hero strong{font-size:3.6rem;line-height:1;color:var(--mint)}.split{display:flex;align-items:center;justify-content:space-between;gap:12px}.bar{height:8px;border-radius:20px;background:#263c47;margin:12px 0;overflow:hidden}.bar i{display:block;height:100%;background:var(--mint)}section{margin-top:26px}.tag{white-space:nowrap;border-radius:30px;background:#263c47;color:var(--text);padding:3px 8px;font-size:.75rem}.Completed,.Testing{color:var(--mint)}.Blocked,.Failed,.InProgress{color:var(--amber)}ul{margin:0;padding-inline-start:18px}li{margin-block:7px;overflow-wrap:anywhere}details{margin-top:10px}summary{cursor:pointer}button,a,summary{outline-offset:4px}a{color:var(--mint)}#connection{color:var(--mint);font-weight:600}.log{display:grid;gap:6px}.log div{border-bottom:1px solid var(--border);padding:8px 0}
+.module summary{display:block;cursor:pointer}.module summary .split{min-height:32px}.module summary:focus-visible{outline:2px solid var(--mint)}.module .details-label{color:var(--mint);font-size:.85rem}.module .requirements{padding-inline-start:22px}.module li small{display:block}.module li span{margin-inline-start:6px}.module[open]{grid-column:1/-1}.module{margin-top:0}
+</style>
+</head>
+<body><main>
+<header><div><div class="brand" dir="ltr">HR PRO LEBANON</div><h1>متابعة تطوير المشروع</h1></div><div><p id="connection" role="status">جارٍ الاتصال</p><small id="updated"></small></div></header>
+<div class="panel hero"><div class="split"><div><h2>الإنجاز الإجمالي</h2><p id="current"></p><small id="phase"></small></div><strong id="percent" dir="ltr">—</strong></div><div class="bar"><i id="totalBar"></i></div></div>
+<section><h2>فحوص التشغيل والبناء</h2><div id="checks" class="cards"></div></section>
+<section><h2>الأقسام الثلاثون</h2><div id="modules" class="cards"></div></section>
+<div class="layout"><div class="panel"><h2>مهام التطوير</h2><div id="tasks"></div></div><div class="panel"><h2>الملفات</h2><div id="files"></div></div></div>
+<section class="panel"><h2>سجل العمليات والأخطاء</h2><div id="log" class="log"></div></section>
+</main>
+<script>
+const byId = name => document.getElementById(name);
+const element = (tag, content, cls) => {
+ const node = document.createElement(tag);
+ if (content !== undefined) node.textContent = content;
+ if (cls) node.className = cls;
+ return node;
+};
+const date = (value) => new Intl.DateTimeFormat('ar-LB', {dateStyle:'medium',timeStyle:'medium',timeZone:'Asia/Beirut'}).format(new Date(value));
+const badge = s => element('span',s,'tag '+s.replaceAll(' ',''));
+function card(name,status,evidence,percent) {
+ const panel=element('article',undefined,'card'), row=element('div',undefined,'split');
+ row.append(element('h3',name),badge(status)); panel.append(row);
+ if (percent !== undefined) {
+  const bar=element('div',undefined,'bar'), fill=element('i'); fill.style.width=percent+'%';
+  bar.append(fill); panel.append(bar,element('small',percent+'%'));
+ } else if (evidence) panel.append(element('p',evidence,'muted'));
+ return panel;
+}
+const moduleCards = new Map();
+async function loadRequirements(entry, updatedAt) {
+ const request = ++entry.request;
+ try {
+  const response = await fetch('/modules/'+entry.id+'.json', {cache:'no-store',signal:AbortSignal.timeout(3500)});
+  if (!response.ok) throw Error(response.status);
+  const rows = await response.json();
+  if (request !== entry.request) return;
+  entry.body.replaceChildren(...rows.map(r => {
+   const item=element('li'), text=r.text.replace(/^[-*] +/, '');
+   item.append(document.createTextNode(text+' '),badge(r.status));
+   if(r.evidence) item.append(element('small',r.evidence,'muted'));
+   return item;
+  }));
+  entry.loaded=updatedAt;
+ } catch {
+  if(request===entry.request) entry.body.replaceChildren(element('li','تعذّر تحميل البنود. عم نعيد المحاولة.'));
+ }
+}
+function updateModule(m,stamp) {
+ let entry=moduleCards.get(m.id);
+ if(!entry){
+  const node=element('details',undefined,'card module'), summary=element('summary');
+  const heading=element('div',undefined,'split'), status=element('span'), fill=element('i'), bar=element('div',undefined,'bar');
+  heading.append(element('h3',m.id+' · '+m.name),status); bar.append(fill);
+  const label=element('span',undefined,'details-label'), body=element('ol',undefined,'requirements');
+  summary.append(heading,bar,label);node.append(summary,body);
+  entry={id:m.id,node,status,fill,label,body,request:0,loaded:null,stamp:null};
+  moduleCards.set(m.id,entry); byId('modules').append(node);
+  node.addEventListener('toggle',()=>{if(node.open && entry.loaded!==entry.stamp)loadRequirements(entry,entry.stamp);});
+ }
+ entry.stamp=stamp;
+ entry.fill.style.width=m.percent+'%';
+ entry.status.className='tag '+m.status.replaceAll(' ','');entry.status.textContent=m.status;
+ entry.label.textContent=m.percent+'% · عرض بنود القسم';
+ if(entry.node.open && entry.loaded!==stamp)loadRequirements(entry,stamp);
+}
+function list(title,items,key,open=false) {
+ let details=byId(key);
+ if (!details) { details=element('details'); details.id=key; details.open=open; details.append(element('summary'),element('ul')); byId(key.startsWith('file')?'files':'tasks').append(details); }
+ details.firstChild.textContent=title+' · '+items.length;
+ details.lastChild.replaceChildren(...items.map(item=>element('li',item)));
+}
+function render(s) {
+ byId('updated').textContent='آخر تحديث · '+date(s.updatedAt);
+ byId('phase').textContent=s.phase+' · '+s.version;
+ byId('current').textContent=s.current;
+ byId('percent').textContent=s.percent+'%';
+ byId('totalBar').style.width=s.percent+'%';
+ byId('checks').replaceChildren(...Object.entries(s.checks).map(([name,c])=>card(name,c.status,c.evidence)));
+ for(const m of s.modules) updateModule(m,s.updatedAt);
+ for (const [index,[title,states]] of [['مكتملة',['Completed']],['قيد التنفيذ أو الاختبار',['In Progress','Testing']],['متوقفة أو فاشلة',['Blocked','Failed']],['متبقية',['Pending']]].entries()) {
+  list(title,s.tasks.filter(t=>states.includes(t.status)).map(t=>t.label+(t.evidence?' · '+t.evidence:'')),'task'+index,index<3);
+ }
+ list('أُنشئت',s.files.created,'fileCreated',true); list('عُدّلت',s.files.modified,'fileModified',true);
+ byId('log').replaceChildren(...s.log.slice().reverse().map(event=>{
+   const row=element('div',undefined,'split');row.append(element('span',date(event.at)+' · '+event.text),badge(event.status));return row;
+ }));
+}
+async function refresh() {
+ try {
+  const response=await fetch('/project_status.json',{cache:'no-store',signal:AbortSignal.timeout(3500)});
+  if(!response.ok) throw Error(response.status);
+  render(await response.json()); byId('connection').textContent='متابعة مباشرة';
+ } catch {
+  byId('connection').textContent=location.protocol==='file:'?'افتح اللوحة من http://127.0.0.1:8787':'الخدمة غير متاحة · جارٍ إعادة المحاولة';
+ } finally { setTimeout(refresh,4000); }
+}
+refresh();
+</script></body></html>

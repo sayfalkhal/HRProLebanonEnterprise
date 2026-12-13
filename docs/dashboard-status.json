@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-13T13:43:00Z",
+  "updatedAt": "2026-12-13T13:40:00Z",
   "currentPhase": 4,
   "currentSubphase": "Consolidation T050–T097",
-  "currentBatch": "integration/consolidation-2026-12-13-b (temporary integration; final HR batch review)",
-  "summary": "Consolidation checkpoint: audited all 99 non-main branches; 29 contain commits not in main. T061 is merged via PR #831. T080, T086, T088, T089, and T090 are integrated on the temporary branch with identity, referral, and offer lifecycle gates closed. Independent HR batch is prepared for reviewed PR submission. Leave/payroll branches and T093/T094/T095/T097 remain blocked by dependencies, migration/grant issues, or merge conflicts. Tests/build/analyze/format/migrations NOT RUN.",
-  "next": "Submit the closed HR batch from the temporary branch through a reviewed PR. Continue independent branch integration after each dependency/source conflict is safely resolved. Do not activate identity, referral, offers, or confidential interviews.",
+  "currentBatch": "integration/consolidation-2026-12-13-b (temporary; PR-based)",
+  "summary": "Consolidation checkpoint: audited all 99 non-main branches; 29 contain commits not in main. T061 is merged via PR #831. T080, T088, T089, and T090 are staged on temporary integration branch integration/consolidation-2026-12-13-b with privacy and referral access gates closed. T050, T051, T052, T056, T064/T076, T086, T093/T094, T095, and T097 remain blocked by latest-main sync, grants/policy gaps, dependency chains, or merge conflicts. Tests/build/analyze/format/migrations NOT RUN.",
+  "next": "Continue safe source integration in migration/dependency order on the temporary branch. Keep candidate identity/referral consumption and confidential interview access closed. Publish only the reviewed eligible batch through PRs to main.",
   "testGate": "locked",
   "phases": [
     {
@@ -10507,8 +10507,8 @@
   "taskHistoryNote": "Preserved all pre-existing 541 task records unchanged as history; current M2 assignments are in tasks.",
   "consolidation": {
     "startedAt": "2026-12-13T13:03:40Z",
-    "lastUpdatedAt": "2026-12-13T13:43:00Z",
-    "mainBaseSha": "6c256e6c0bb4cf099f4b309ab5c956cd0bcd32c4",
+    "lastUpdatedAt": "2026-12-13T13:40:00Z",
+    "mainBaseSha": "5f00e6168783fc2eac97f4058bc22b632ecd5e7b",
     "integrationBranch": "integration/consolidation-2026-12-13-b",
     "branchesAudited": 99,
     "branchesAheadOfMain": 29,
@@ -10517,7 +10517,6 @@
     ],
     "tasksInIntegration": [
       "T080",
-      "T086",
       "T088",
       "T089",
       "T090"
@@ -10530,9 +10529,10 @@
       "T052 modified published migration 160 and unresolved policy/selector dependency",
       "T056 conflict and T052 ledger dependency",
       "T064/T076 missing preceding payroll dependency chain",
+      "T086 migration 168 awaits dependency integration/conflict resolution",
       "T093/T094 base conflicts and dependency chain",
       "T095 migration 175 awaits earlier reserved migration sequence",
-      "T097 merge conflict and approved confidentiality contract required"
+      "T097 conflict and confidentiality contract required"
     ]
   }
 }
