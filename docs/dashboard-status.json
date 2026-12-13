@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-08T10:21:46Z",
+  "updatedAt": "2026-12-13T13:12:05Z",
   "currentPhase": 4,
-  "currentSubphase": "F13",
-  "currentBatch": "task/M2-F13-staff-referrals@f0e2c456d5dacf8c15a01625202e33f6e1fdf0fc (stacked; unmerged)",
-  "summary": "F13 paused by owner stop #695/7513315507 at contract only (5%). Total 27.4% (1810.25/66), 21/66 measured, 12/66 code_ready, 0 accepted. #747 draft/unmerged; W5 partial client commit 2307227 saved, W1/W4 no F13 code. All M2 workers stopped; no tests/build/check/analyze/format/migrations; main unchanged.",
-  "next": "انتظار إذن صريح من المالك لاستئناف F13. لا دمج لـ#747 أو أي فرع إلى B010/development/main. عند الاستئناف، تابع من #748 والفروع المثبتة، راجع تكامل API/DB/UI والاختبارات المكتوبة دون تشغيلها، ثم توقف قبل F14.",
+  "currentSubphase": "Consolidation T050–T097",
+  "currentBatch": "integration/consolidation-2026-12-13 (temporary; PR-based; no main change yet)",
+  "summary": "Consolidation checkpoint: audited all 99 non-main branches; 30 have commits not yet in main. T061 source review completed and PR #822 merged into the temporary integration branch. T050–T052 and T056/T064/T076 plus later HR branches remain blocked or pending dependency/security review. Tests/build/analyze/format/migrations NOT RUN; project-wide metrics remain unchanged.",
+  "next": "Continue ordered source review of T050–T052, T056, T064/T076, then identity/referral and HR branches. Keep candidate identity/referral activation gates closed. Submit only eligible integration contents to main through a reviewed PR.",
   "testGate": "locked",
   "phases": [
     {
@@ -10504,5 +10504,18 @@
     }
   ],
   "taskHistoryUpdatedAt": "2026-12-07T20:04:27.000Z",
-  "taskHistoryNote": "Preserved all pre-existing 541 task records unchanged as history; current M2 assignments are in tasks."
+  "taskHistoryNote": "Preserved all pre-existing 541 task records unchanged as history; current M2 assignments are in tasks.",
+  "consolidation": {
+    "startedAt": "2026-12-13T13:03:40Z",
+    "lastUpdatedAt": "2026-12-13T13:12:05Z",
+    "mainBaseSha": "84fae4464c8d17201facb8cee5e6e9fcc7bbf3bf",
+    "integrationBranch": "integration/consolidation-2026-12-13",
+    "branchesAudited": 99,
+    "branchesAheadOfMain": 30,
+    "tasksInIntegration": [
+      "T061"
+    ],
+    "tests": "NOT RUN",
+    "mainUpdated": false
+  }
 }
