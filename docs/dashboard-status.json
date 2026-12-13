@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-11T14:45:41Z",
+  "updatedAt": "2026-12-13T13:32:00Z",
   "currentPhase": 4,
-  "currentSubphase": "F13 / T089 referral security (code ready, access gates closed)",
-  "currentBatch": "task/T089-referral-security (unmerged; migration 172 reserved in #824; writes remain gated)",
-  "summary": "F13 remains privacy- and write-gated. T089 policy and audit-writer source are code ready / NOT RUN; migration 172 is reserved in #824. The restrictive false gates, FORCE RLS and app revocations remain. No tests or migrations ran; no acceptance or main merge. Existing aggregate progress figures are unchanged.",
-  "next": "Keep referral reads/writes denied until separate owner-approved activation and T090 integration. Update T090's stale audit-trigger comment in its own authorized task. Tests and migration execution remain locked.",
+  "currentSubphase": "Consolidation T050–T097",
+  "currentBatch": "integration/consolidation-2026-12-13-b (temporary; PR-based)",
+  "summary": "Consolidation checkpoint: audited all 99 non-main branches; 28 contain commits not in main. T061 is merged via PR #831. T080 (#832), T095 (#833), and T086 (#834) have confirmed merge conflicts against the temporary integration base and remain isolated. T050 is not ready pending latest-main sync/Migration 171; T051 fresh-install grants and T052 compatibility/policy issues remain unresolved; T056 depends on the leave ledger and has a conflict; T064/T076 require the preceding payroll chain. HR privacy/legal gates remain closed. Tests/build/analyze/format/migrations NOT RUN.",
+  "next": "Continue from the exact merge conflicts on isolated task branches; integrate only after safe source reconciliation and ordered dependencies. Do not open candidate identity/referral or confidential interview access gates. Keep all test and migration execution prohibited.",
   "testGate": "locked",
   "phases": [
     {
@@ -5623,18 +5623,6 @@
       "worker": "M2/M2-W4",
       "status": "blocked_on_owner",
       "message": "Specific integration blocker verified: #699 close is callable on partially filled approved requests and retains unfilled allocations. #720 owner decision required; hold dependent batch stack. Independent source review continues."
-    },
-    {
-      "at": "2026-12-11T14:32:22:00Z",
-      "worker": "M4/W1–W3",
-      "status": "blocked_on_owner",
-      "message": "Reviewed T089 migration 167 against T080/T088 migration 165/166/169 and T090 without modifying other branches. Source coverage updated; privacy/write gates remain closed. Additional migration awaits central reservation."
-    },
-    {
-      "at": "2026-12-11T14:45:41Z",
-      "worker": "M4/W1–W3",
-      "status": "code_ready_not_run",
-      "message": "Migration 172 reserved in #824 and added to T089 source with a NOLOGIN/NOBYPASSRLS audit writer and narrow event INSERT policy. False gate remains; tests/migration NOT RUN."
     }
   ],
   "modelStatus": "OWNER-CONFIRMED / RUNTIME UNVERIFIED — Luna 6 High / High per #121.",
@@ -10513,19 +10501,36 @@
       "updatedAt": "2026-12-07T08:33:15Z",
       "tests": "NOT RUN",
       "blocker": "Session capacity; no confirmed start."
-    },
-    {
-      "id": "T089-M4-referral-security",
-      "label": "T089 — referral RLS and FORCE RLS audit path",
-      "worker": "M4/W1–W3",
-      "status": "code_ready_not_run",
-      "issue": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/824",
-      "branch": "task/T089-referral-security",
-      "updatedAt": "2026-12-11T14:45:41Z",
-      "tests": "NOT RUN",
-      "blocker": "Referral access remains denied by the restrictive false gate pending separate activation approval and T090 integration."
     }
   ],
-  "taskHistoryUpdatedAt": "2026-12-11T14:45:41Z",
-  "taskHistoryNote": "M4 T089 code-ready source review recorded; aggregate metrics and acceptance counts unchanged; all referral access remains denied."
+  "taskHistoryUpdatedAt": "2026-12-07T20:04:27.000Z",
+  "taskHistoryNote": "Preserved all pre-existing 541 task records unchanged as history; current M2 assignments are in tasks.",
+  "consolidation": {
+    "startedAt": "2026-12-13T13:03:40Z",
+    "lastUpdatedAt": "2026-12-13T13:32:00Z",
+    "mainBaseSha": "f9a67f42c546144b49d8b0f774ac05abb66e3fff",
+    "mainSha": "f9a67f42c546144b49d8b0f774ac05abb66e3fff",
+    "integrationBranch": "integration/consolidation-2026-12-13-b",
+    "branchesAudited": 99,
+    "branchesAheadOfMain": 28,
+    "tasksInMain": [
+      "T061"
+    ],
+    "tasksInIntegration": [],
+    "tests": "NOT RUN",
+    "mainUpdated": true,
+    "blocked": [
+      "T050 latest-main sync and migration 171 unpublished",
+      "T051 runtime grants missing on fresh installs",
+      "T052 modified published migration 160 and unresolved policy/selector dependency",
+      "T056 conflict and T052 ledger dependency",
+      "T064/T076 missing preceding payroll dependency chain",
+      "T080 merge conflict; privacy/legal identity gates remain closed",
+      "T086 merge conflict; legal gate remains closed",
+      "T088/T089/T090 dependency chain and closed privacy gate",
+      "T093/T094 merge conflicts; onboarding dependency",
+      "T095 merge conflict",
+      "T097 merge conflict; confidentiality contract required"
+    ]
+  }
 }
