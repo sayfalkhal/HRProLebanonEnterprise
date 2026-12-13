@@ -1,0 +1,12 @@
+# Acceptance tests
+- Phase 00: validate the live tracker over loopback, all 30 modules, original specification, Git baseline, and Windows doctor.
+- Phase 01: run migrations twice on a fresh synthetic cluster, test RBAC, tenant isolation, session lifecycle, schema integrity, append-only audit, and encrypted cache transactions.
+- Phase 02: Flutter analyze, widget tests in ar/en/fr and RTL/LTR, at logical viewports generated from all requested screen sizes and scaling factors. Verify compact navigation, keyboard and text scaling.
+- Phase 03: integration tests exercise effective-dated records, duplicate detection, persistence, authorization, archive and tenant isolation.
+- Phase 04 attendance: verify effective-dated company night windows across midnight, actual work-interval overlap, paid versus unpaid breaks, immutable history and the unconfigured state. These tests assert minute classification only, not legal premiums.
+- Attendance holiday references: verify company and source-tagged public-reference minutes remain separate, source is required, and reports expose no legal premium calculation.
+- Device-export import: verify CSV/XLSX headers and explicit timestamp offsets, device-code mapping, encrypted unmatched codes, duplicate preservation, idempotent replay, and that manual import makes no connection attempt.
+- Device activity logs: verify each successful manual import is recorded once with aggregate counts, latest logs are visible per device, log details do not expose user codes, and the runtime role cannot update or delete log rows.
+- Phases 04–05: assign expected results from independently computed fixtures listed in section 11. Record engines' versioned inputs and exercise locking, idempotent payment and accounting, and official rule review.
+- Phases 06–08: exercise complete request lifecycles, interruption and replay, encrypted local storage and backup restoration. Vendor and directory simulations are tracked separately from real device and Active Directory certification.
+- Phases 09–10: record load and latency measurements with environment details. Require clean machines with Windows 10/11 x64 and Windows Server as appropriate. Test installers, upgrading, preserving data, rollback and recovery. Check every requirement against release evidence before signing off.

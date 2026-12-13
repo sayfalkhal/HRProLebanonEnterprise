@@ -1,0 +1,170 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:math';
+
+import 'package:http/http.dart' as http;
+
+import 'host_client.dart';
+
+class RecruitmentReferral {
+  const RecruitmentReferral({
+    required this.id,
+    required this.status,
+    required this.version,
+  });
+
+  final String id;
+  final String status;
+  final int version;
+
+  factory RecruitmentReferral.fromJson(Map<String, dynamic> json) {
+    final id = json['referral_id'] ?? json['id'];
+    final status = json['status'];
+    final version = json['version'];
+    if (id is! String || id.isEmpty ||
+        status is! String ||
+        version is! int || version < 1) {
+      throw const FormatException('Invalid recruitment referral.');
+    }
+    return RecruitmentReferral(id: id, status: status, version: version);
+  }
+}
+
+class RecruitmentReferralList {
+  const RecruitmentReferralList({required this.items, required this.capabilities});
+
+  final List<RecruitmentReferral> items;
+  final Map<String, dynamic> capabilities;
+
+  bool get canRead => capabilities['read'] == true;
+  bool get canSubmit => capabilities['submit'] == true;
+  bool get canManage => capabilities['manage'] == true;
+  bool get identitySourceAvailable =>
+      capabilities['identity_source_available'] == true;
+
+  factory RecruitmentReferralList.fromJson(Map<String, dynamic> json) {
+    final rows = json['items'];
+    if (rows is! List || json['capabilities'] is! Map) {
+      throw const FormatException('Invalid recruitment referral list.');
+    }
+    return RecruitmentReferralList(
+      items: rows
+          .map((row) => RecruitmentReferral.fromJson(
+                Map<String, dynamic>.from(row as Map),
+              ))
+          .toList(),
+      capabilities: Map<String, dynamic>.from(json['capabilities'] as Map),
+    );
+  }
+}
+
+/// Company/request scoped F13 referral access.
+///
+/// Referral creation deliberately sends an empty object. The server resolves
+/// the canonical opaque candidate identity from its authorized source; this
+/// client never accepts or transmits candidate identifiers or personal data.
+class RecruitmentReferralClient {
+  const RecruitmentReferralClient(this.host);
+
+  final HostClient host;
+
+  String _path(String company, String request, [String? suffix]) =>
+      '/v1/companies/$company/recruitment/requests/$request/referrals'
+      '${suffix ?? ''}';
+
+  Future<RecruitmentReferralList> list({
+    required String token,
+    required String company,
+    required String request,
+  }) async => RecruitmentReferralList.fromJson(
+    await _request('GET', _path(company, request), token: token),
+  );
+
+  Future<RecruitmentReferral> create({
+    required String token,
+    required String company,
+    required String request,
+    required String operationId,
+  }) async => RecruitmentReferral.fromJson(await _request(
+    'POST',
+    _path(company, request),
+    token: token,
+    operationId: operationId,
+    body: const <String, Object>{},
+  ));
+
+  Future<RecruitmentReferral> transition({
+    required String token,
+    required String company,
+    required String request,
+    required RecruitmentReferral referral,
+    required String toStatus,
+    required String operationId,
+  }) async => RecruitmentReferral.fromJson(await _request(
+    'POST',
+    _path(company, request, '/${referral.id}/transition'),
+    token: token,
+    body: {
+      'expected_version': referral.version,
+      'operation_id': operationId,
+      'to_status': toStatus,
+    },
+  ));
+
+  Future<Map<String, dynamic>> _request(
+    String method,
+    String path, {
+    required String token,
+    String? operationId,
+    Object? body,
+  }) async {
+    final request = http.Request(method, host.base.replace(path: path))
+      ..followRedirects = false
+      ..headers.addAll({
+        'accept': 'application/json',
+        'authorization': 'Bearer $token',
+        if (operationId != null) 'x-operation-id': operationId,
+      });
+    if (body != null) {
+      request.headers['content-type'] = 'application/json';
+      request.body = jsonEncode(body);
+    }
+    try {
+      final response = await http.Response.fromStream(
+        await host.client.send(request),
+      ).timeout(const Duration(seconds: 12));
+      if (response.statusCode == 401) {
+        throw const HostError(ApiFailure.unauthorized);
+      }
+      if (response.statusCode == 403) {
+        throw const HostError(ApiFailure.forbidden);
+      }
+      if (response.statusCode == 409 || response.statusCode == 412) {
+        throw const HostError(ApiFailure.conflict);
+      }
+      if (response.statusCode != 200 && response.statusCode != 201) {
+        throw const HostError(ApiFailure.unavailable);
+      }
+      final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+      if (decoded is! Map<String, dynamic>) {
+        throw const FormatException('Invalid recruitment referral response.');
+      }
+      return decoded;
+    } on HostError {
+      rethrow;
+    } on TimeoutException {
+      throw const HostError(ApiFailure.unavailable);
+    } on http.ClientException {
+      throw const HostError(ApiFailure.unavailable);
+    }
+  }
+}
+
+String newRecruitmentReferralOperationId() {
+  final random = Random.secure();
+  final bytes = List<int>.generate(16, (_) => random.nextInt(256));
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  final hex = bytes.map((value) => value.toRadixString(16).padLeft(2, '0')).join();
+  return '${hex.substring(0, 8)}-${hex.substring(8, 12)}-${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20)}';
+}
