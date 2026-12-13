@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-13T13:27:00Z",
+  "updatedAt": "2026-12-13T13:32:00Z",
   "currentPhase": 4,
   "currentSubphase": "Consolidation T050–T097",
   "currentBatch": "integration/consolidation-2026-12-13-b (temporary; PR-based)",
-  "summary": "Consolidation checkpoint: audited all 99 non-main branches; 28 contain commits not in main. T061 is merged to main via PR #831. T050–T052, T056, T064/T076 and later HR branches remain under dependency, migration, conflict, and security review. Tests/build/analyze/format/migrations NOT RUN; project-wide metrics remain unchanged.",
-  "next": "Continue ordered source review of T050–T052 and payroll dependencies, then independently eligible HR branches. Keep candidate identity/referral and confidential interview access gates closed. Submit only eligible integration contents to main through reviewed PRs.",
+  "summary": "Consolidation checkpoint: audited all 99 non-main branches; 28 contain commits not in main. T061 is merged via PR #831. T080 (#832), T095 (#833), and T086 (#834) have confirmed merge conflicts against the temporary integration base and remain isolated. T050 is not ready pending latest-main sync/Migration 171; T051 fresh-install grants and T052 compatibility/policy issues remain unresolved; T056 depends on the leave ledger and has a conflict; T064/T076 require the preceding payroll chain. HR privacy/legal gates remain closed. Tests/build/analyze/format/migrations NOT RUN.",
+  "next": "Continue from the exact merge conflicts on isolated task branches; integrate only after safe source reconciliation and ordered dependencies. Do not open candidate identity/referral or confidential interview access gates. Keep all test and migration execution prohibited.",
   "testGate": "locked",
   "phases": [
     {
@@ -10507,7 +10507,7 @@
   "taskHistoryNote": "Preserved all pre-existing 541 task records unchanged as history; current M2 assignments are in tasks.",
   "consolidation": {
     "startedAt": "2026-12-13T13:03:40Z",
-    "lastUpdatedAt": "2026-12-13T13:27:00Z",
+    "lastUpdatedAt": "2026-12-13T13:32:00Z",
     "mainBaseSha": "f9a67f42c546144b49d8b0f774ac05abb66e3fff",
     "mainSha": "f9a67f42c546144b49d8b0f774ac05abb66e3fff",
     "integrationBranch": "integration/consolidation-2026-12-13-b",
@@ -10518,6 +10518,19 @@
     ],
     "tasksInIntegration": [],
     "tests": "NOT RUN",
-    "mainUpdated": true
+    "mainUpdated": true,
+    "blocked": [
+      "T050 latest-main sync and migration 171 unpublished",
+      "T051 runtime grants missing on fresh installs",
+      "T052 modified published migration 160 and unresolved policy/selector dependency",
+      "T056 conflict and T052 ledger dependency",
+      "T064/T076 missing preceding payroll dependency chain",
+      "T080 merge conflict; privacy/legal identity gates remain closed",
+      "T086 merge conflict; legal gate remains closed",
+      "T088/T089/T090 dependency chain and closed privacy gate",
+      "T093/T094 merge conflicts; onboarding dependency",
+      "T095 merge conflict",
+      "T097 merge conflict; confidentiality contract required"
+    ]
   }
 }
