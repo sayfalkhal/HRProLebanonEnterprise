@@ -129,7 +129,7 @@ final class RecruitmentReferrals {
             },
           );
           if (rows.isEmpty) throw const OperationDenied();
-          // Migration 166's BEFORE trigger writes recruitment_referral_event
+          // T088 migration 169's AFTER trigger writes recruitment_referral_event
           // in this same transaction; do not insert a second audit event here.
           return _publicResult(rows.single);
         },
