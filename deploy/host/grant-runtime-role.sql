@@ -186,8 +186,7 @@ GRANT INSERT(company_id,code,name_ar,name_en,name_fr)
 GRANT UPDATE(code,name_ar,name_en,name_fr,version,archived_at)
   ON hr.employee_grade TO hrpro_api;
 GRANT SELECT, INSERT ON hr.employee_grade_assignment TO hrpro_api;
-GRANT SELECT ON hr.employm
-ent_type TO hrpro_api;
+GRANT SELECT ON hr.employment_type TO hrpro_api;
 GRANT INSERT(company_id,code,classification,name_ar,name_en,name_fr)
   ON hr.employment_type TO hrpro_api;
 GRANT UPDATE(code,classification,name_ar,name_en,name_fr,version,archived_at)
