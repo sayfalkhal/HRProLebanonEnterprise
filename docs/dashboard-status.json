@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-14T08:27:48Z",
+  "updatedAt": "2026-12-14T09:30:00Z",
   "currentPhase": 4,
   "currentSubphase": "Consolidation T050–T097",
   "currentBatch": "integration/consolidation-2026-12-13-b (temporary; PR-based)",
-  "summary": "T086 (168), T093 (173), T094 (177) and the fresh-install least-privilege grants are merged to main. Candidate identity/lifecycle gates remain closed. Tests/build/analyze/format/migrations NOT RUN.",
-  "next": "Keep T050/T051/T052/T056 and T064/T076 isolated until their policy, dependency, source, and payroll snapshot blockers are resolved.",
+  "summary": "Six remaining branches are being reviewed in parallel against latest main b56abfa. No task changes merged yet; tests/build/analyze/format/migrations remain NOT RUN.",
+  "next": "Complete source patches for T050/T051, T052/T056, T064/T076, then merge only reviewed eligible patches serially through PRs.",
   "testGate": "locked",
   "phases": [
     {
@@ -10506,32 +10506,24 @@
   "taskHistoryUpdatedAt": "2026-12-07T20:04:27.000Z",
   "taskHistoryNote": "Preserved all pre-existing 541 task records unchanged as history; current M2 assignments are in tasks.",
   "consolidation": {
-    "startedAt": "2026-12-14T08:04:11Z",
-    "lastUpdatedAt": "2026-12-14T08:27:48Z",
-    "mainBaseSha": "8372662da0d859c366eb24a3833c9017c56fb950",
-    "integrationBranch": "integration/final-nine-2026-12-14",
-    "branchesAudited": 9,
-    "branchesAheadOfMain": 9,
+    "startedAt": "2026-12-14T09:21:28Z",
+    "lastUpdatedAt": "2026-12-14T09:30:00Z",
+    "mainBaseSha": "b56abfa2c83025eff63009d3f08d64257b3adf02",
+    "integrationBranch": "integration/six-followup-2026-12-14",
+    "branchesAudited": 6,
+    "branchesAheadOfMain": 6,
     "tasksInMain": [
-      "T061",
-      "T080",
-      "T088",
-      "T089",
-      "T090",
-      "T095",
-      "T097",
       "T086",
       "T093",
       "T094"
     ],
     "tasksInIntegration": [],
     "tests": "NOT RUN",
-    "mainUpdated": true,
+    "mainUpdated": false,
     "blocked": [
-      "T050/T051/T052/T056 held: T050 source corrupted/stale and depends on explicit consumption policy; T051 requires T050; T052 depends on T021/T047 and published migration corrections; T056 lacks an approved leave bucket/ledger contract.",
-      "T064/T076 held: T064 deletes the latest T061 absence guard and has an unintegrated compensation replay path; T076 overlaps payroll and uses unapproved legal sources."
+      "Review pending: T050/T051, T052/T056, T064/T076."
     ],
-    "backupBranch": "backup/main-2026-12-14-pre-publish-final-nine",
-    "mainHeadSha": "65689c4f264af6dfcf0e964d9fa70defb7e5c33f"
+    "backupBranch": "backup/main-2026-12-14-pre-six-followup",
+    "model": "GPT-6 High — OWNER-AUTHORIZED for this task; no Luna claim."
   }
 }
