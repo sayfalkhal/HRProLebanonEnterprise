@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-14T09:48:00Z",
+  "updatedAt": "2026-12-14T09:53:00Z",
   "currentPhase": 4,
   "currentSubphase": "Consolidation T050–T097",
   "currentBatch": "integration/consolidation-2026-12-13-b (temporary; PR-based)",
-  "summary": "W1 fixed active-only leave debits and is building a forward-only migration178 for T051/T052 schema. W2 migration179 now enforces explicit consumes_balance/unit/carryover/expiry; T056 has only a blocked policy candidate, no credit posting. W3 T064 overlay is ready with migration180; T076 held. Tests NOT RUN.",
-  "next": "Complete schema/contract integration review, then PR-merge eligible leave and payroll overlays into the temporary branch and publish only after backup and source review.",
+  "summary": "T064 is being assembled on the temporary integration branch. W1 found migration178 cannot be proven compatible without the migration that defines leave/status constraints, so T051/T052 are held pending schema-origin review. T056 credit path lacks an authoritative conversion source/atomic posting; T076 conflicts with T058/T061 protections. Tests NOT RUN.",
+  "next": "Finish T064 with least-privilege dev grants, prepare/review a PR, then continue safe T050 review and report blocked leave branches.",
   "testGate": "locked",
   "phases": [
     {
@@ -45,8 +45,8 @@
       "id": "M",
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
-      "status": "blocked",
-      "task": "All development stopped per owner #695/7513315507; handoff saved, waiting for explicit restart.",
+      "status": "in_progress",
+      "task": "Central consolidation: sequential review/PR integration; actual model GPT-6 High, owner-authorized.",
       "updatedAt": "2026-12-08T10:21:46Z",
       "lastConfirmedAt": "2026-12-08T10:21:46Z",
       "branch": "gh-pages dashboard; F13 stacked branches unmerged.",
@@ -58,8 +58,8 @@
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
-      "status": "unknown",
-      "task": "M1 session is unconfirmed due token exhaustion; no verified worker status.",
+      "status": "review",
+      "task": "T050/T051/T052 source and migration review completed; 178 held pending proof of source constraint definitions.",
       "updatedAt": "2026-12-08T10:21:46Z",
       "lastConfirmedAt": "2026-12-08T10:21:46Z",
       "branch": "PR #673@dd48217 / B010@3bf2ccd",
@@ -71,8 +71,8 @@
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
-      "status": "unknown",
-      "task": "M1 session is unconfirmed due token exhaustion; no verified worker status.",
+      "status": "done",
+      "task": "T052/T056 dependency and security review completed; T056 remains blocked for missing explicit conversion source and atomic ledger path.",
       "updatedAt": "2026-12-08T10:21:46Z",
       "lastConfirmedAt": "2026-12-08T10:21:46Z",
       "branch": "PR #675@57dce3f / B010@3bf2ccd",
@@ -84,8 +84,8 @@
       "id": "W3",
       "name": "QA & Security",
       "role": "QA والأمان وكتابة مصادر الاختبارات",
-      "status": "unknown",
-      "task": "M1 session is unconfirmed due token exhaustion; no verified worker status.",
+      "status": "done",
+      "task": "T064 snapshot/replay overlay prepared; T076 held to preserve T058/T061 and unapproved financial rules.",
       "updatedAt": "2026-12-08T10:21:46Z",
       "lastConfirmedAt": "2026-12-08T10:21:46Z",
       "branch": "Review lane B010@cdd66c8",
@@ -10536,5 +10536,6 @@
       "179": "explicit leave-policy validation",
       "180": "payroll snapshots and replay"
     }
-  }
+  },
+  "model": "GPT-6 High — authorized by the owner for this task; Luna 6 High was not used or claimed."
 }
