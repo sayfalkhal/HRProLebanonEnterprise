@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-13T13:40:00Z",
+  "updatedAt": "2026-12-14T06:55:00Z",
   "currentPhase": 4,
   "currentSubphase": "Consolidation T050–T097",
-  "currentBatch": "integration/consolidation-2026-12-13-b (temporary; PR-based)",
-  "summary": "Consolidation checkpoint: audited all 99 non-main branches; 29 contain commits not in main. T061 is merged via PR #831. T080, T088, T089, and T090 are staged on temporary integration branch integration/consolidation-2026-12-13-b with privacy and referral access gates closed. T050, T051, T052, T056, T064/T076, T086, T093/T094, T095, and T097 remain blocked by latest-main sync, grants/policy gaps, dependency chains, or merge conflicts. Tests/build/analyze/format/migrations NOT RUN.",
-  "next": "Continue safe source integration in migration/dependency order on the temporary branch. Keep candidate identity/referral consumption and confidential interview access closed. Publish only the reviewed eligible batch through PRs to main.",
+  "currentBatch": "integration/consolidation-2026-12-14",
+  "summary": "Recovery consolidation: main tree restored and verified at cd4f46b; backup branch backup/main-2026-12-14-pre-consolidation matches it. 106 non-main branches audited; 30 carry commits absent from main. T061 is in main; T080 is staged on the fresh integration branch with all identity/privacy gates closed. Leave/payroll readiness and HR sequence remain under review. Tests/build/analyze/format/migrations NOT RUN.",
+  "next": "Continue sequential PR merges on the fresh integration branch in migration/dependency order. Publish only reviewed, gate-closed, dependency-complete work to main. Do not open identity/referral/legal/confidentiality gates.",
   "testGate": "locked",
   "phases": [
     {
@@ -10506,33 +10506,30 @@
   "taskHistoryUpdatedAt": "2026-12-07T20:04:27.000Z",
   "taskHistoryNote": "Preserved all pre-existing 541 task records unchanged as history; current M2 assignments are in tasks.",
   "consolidation": {
-    "startedAt": "2026-12-13T13:03:40Z",
-    "lastUpdatedAt": "2026-12-13T13:40:00Z",
-    "mainBaseSha": "5f00e6168783fc2eac97f4058bc22b632ecd5e7b",
-    "integrationBranch": "integration/consolidation-2026-12-13-b",
-    "branchesAudited": 99,
-    "branchesAheadOfMain": 29,
+    "startedAt": "2026-12-14T06:42:18Z",
+    "lastUpdatedAt": "2026-12-14T06:55:00Z",
+    "mainBaseSha": "cd4f46b92b369715995135b9fcb4ed1473dbebb0",
+    "backupBranch": "backup/main-2026-12-14-pre-consolidation",
+    "integrationBranch": "integration/consolidation-2026-12-14",
+    "branchesAudited": 106,
+    "branchesAheadOfMain": 30,
     "tasksInMain": [
       "T061"
     ],
     "tasksInIntegration": [
-      "T080",
-      "T088",
-      "T089",
-      "T090"
+      "T080"
     ],
     "tests": "NOT RUN",
-    "mainUpdated": true,
+    "mainUpdated": false,
     "blocked": [
-      "T050 latest-main sync and migration 171 unpublished",
-      "T051 runtime grants missing on fresh installs",
-      "T052 modified published migration 160 and unresolved policy/selector dependency",
-      "T056 conflict and T052 ledger dependency",
-      "T064/T076 missing preceding payroll dependency chain",
-      "T086 migration 168 awaits dependency integration/conflict resolution",
-      "T093/T094 base conflicts and dependency chain",
-      "T095 migration 175 awaits earlier reserved migration sequence",
-      "T097 conflict and confidentiality contract required"
+      "T050 sync/171 compatibility unpublished",
+      "T051 fresh-install grants missing",
+      "T052 depends on T021/T047/T050/T051 and modifies published migration 160",
+      "T056 contract does not write ledger and depends on T052",
+      "T064/T076 payroll dependency and fresh-install grants unresolved",
+      "T089 audit writer remains blocked by restrictive deny-all policy",
+      "T093/T094 draft/dependency review; T094 requires T093",
+      "T095/T097 migration sequence and confidentiality review pending"
     ]
   }
 }
