@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-14T07:18:53Z",
+  "updatedAt": "2026-12-14T07:19:43Z",
   "currentPhase": 4,
   "currentSubphase": "Consolidation T050–T097",
   "currentBatch": "integration/consolidation-2026-12-13-b (temporary; PR-based)",
-  "summary": "Safe dormant HR schema tranche staged from restored main: T080 (165,170) merged; identity activation remains closed. Other independently reviewed scaffolds will be staged in migration/dependency order. T061 is the only requested task in main. Tests/build/analyze/format/migrations NOT RUN.",
+  "summary": "Safe dormant HR schema tranche staged from restored main: T080 (165,170) and T088 (166,169) are merged to the temporary integration branch. Identity/referral activation remains closed. T061 is the only requested task in main. Tests/build/analyze/format/migrations NOT RUN.",
   "next": "Continue safe source integration in migration/dependency order on the temporary branch. Keep candidate identity/referral consumption and confidential interview access closed. Publish only the reviewed eligible batch through PRs to main.",
   "testGate": "locked",
   "phases": [
@@ -10507,7 +10507,7 @@
   "taskHistoryNote": "Preserved all pre-existing 541 task records unchanged as history; current M2 assignments are in tasks.",
   "consolidation": {
     "startedAt": "2026-12-14T06:42:18Z",
-    "lastUpdatedAt": "2026-12-14T07:18:53Z",
+    "lastUpdatedAt": "2026-12-14T07:19:43Z",
     "mainBaseSha": "cd4f46b92b369715995135b9fcb4ed1473dbebb0",
     "integrationBranch": "integration/consolidation-dormant-2026-12-14",
     "branchesAudited": 106,
@@ -10516,7 +10516,8 @@
       "T061"
     ],
     "tasksInIntegration": [
-      "T080"
+      "T080",
+      "T088"
     ],
     "tests": "NOT RUN",
     "mainUpdated": false,
