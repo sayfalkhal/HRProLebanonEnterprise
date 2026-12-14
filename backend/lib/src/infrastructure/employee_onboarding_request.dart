@@ -23,11 +23,27 @@ final class EmployeeOnboardingRequest {
     '^/v1/companies/($directoryUuid)/employees/($directoryUuid)/onboarding\$',
     caseSensitive: false,
   );
+  static final _taskStatusRoute = RegExp(
+    '^/v1/companies/($directoryUuid)/onboardings/($directoryUuid)'
+    '/tasks/($directoryUuid)/status\$',
+    caseSensitive: false,
+  );
+  static final _completeRoute = RegExp(
+    '^/v1/companies/($directoryUuid)/onboardings/($directoryUuid)/complete\$',
+    caseSensitive: false,
+  );
+  static final _onboardingsRoute = RegExp(
+    '^/v1/companies/($directoryUuid)/onboardings\$',
+    caseSensitive: false,
+  );
 
   Future<bool> handle(HttpRequest request) async {
     final templateMatch = _templatesRoute.matchAsPrefix(request.uri.path);
     final startMatch = _startRoute.matchAsPrefix(request.uri.path);
-    final match = templateMatch ?? startMatch;
+    final taskStatusMatch = _taskStatusRoute.matchAsPrefix(request.uri.path);
+    final completeMatch = _completeRoute.matchAsPrefix(request.uri.path);
+    final onboardingsMatch = _onboardingsRoute.matchAsPrefix(request.uri.path);
+    final match = templateMatch ?? startMatch ?? taskStatusMatch ?? completeMatch ?? onboardingsMatch;
     if (match == null || match.end != request.uri.path.length) return false;
     final company = match.group(1)!.toLowerCase();
     final templateId = templateMatch?.group(2)?.toLowerCase();
@@ -46,6 +62,15 @@ final class EmployeeOnboardingRequest {
       if (templateMatch != null && request.method == 'GET' && templateId == null) {
         jsonReply(request.response, 200, {
           'templates': await onboarding.listTemplates(
+            actor: actor,
+            company: company,
+          ),
+        });
+        return true;
+      }
+      if (onboardingsMatch != null && request.method == 'GET') {
+        jsonReply(request.response, 200, {
+          'onboardings': await onboarding.listOnboardings(
             actor: actor,
             company: company,
           ),
@@ -122,6 +147,43 @@ final class EmployeeOnboardingRequest {
           responsibleEmployeeIds: assignees,
         );
         jsonReply(request.response, 201, {'onboarding': started});
+        return true;
+      }
+      if (taskStatusMatch != null && request.method == 'POST') {
+        final body = await _body(request);
+        if (!_exactKeys(body, {'expected_version', 'status'})) {
+          throw const FormatException('Invalid onboarding task transition');
+        }
+        final status = body['status'];
+        if (status is! String ||
+            (status != 'in_progress' && status != 'completed')) {
+          throw const FormatException('Invalid onboarding task status');
+        }
+        final task = await onboarding.transitionTask(
+          actor: actor,
+          company: company,
+          onboardingId: _uuid(taskStatusMatch.group(2), 'onboarding_id'),
+          taskId: _uuid(taskStatusMatch.group(3), 'task_id'),
+          operation: operationId(request),
+          expectedVersion: _positiveVersion(body['expected_version']),
+          status: status,
+        );
+        jsonReply(request.response, 200, {'task': task});
+        return true;
+      }
+      if (completeMatch != null && request.method == 'POST') {
+        final body = await _body(request);
+        if (!_exactKeys(body, {'expected_version'})) {
+          throw const FormatException('Invalid onboarding completion');
+        }
+        final completed = await onboarding.completeOnboarding(
+          actor: actor,
+          company: company,
+          onboardingId: _uuid(completeMatch.group(2), 'onboarding_id'),
+          operation: operationId(request),
+          expectedVersion: _positiveVersion(body['expected_version']),
+        );
+        jsonReply(request.response, 200, {'onboarding': completed});
         return true;
       }
       jsonReply(request.response, 405, {'error': 'method_not_allowed'});

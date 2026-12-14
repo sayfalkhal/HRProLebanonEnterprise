@@ -49,6 +49,54 @@ final class EmployeeOnboarding {
     return result;
   });
 
+  /// Lists active and completed onboarding records visible in the caller's
+  /// company/branch scope. Cancelled legacy rows are deliberately omitted.
+  Future<List<Map<String, dynamic>>> listOnboardings({
+    required String actor,
+    required String company,
+  }) => pool.runTx((tx) async {
+    await _actor(tx, actor);
+    final rows = await tx.execute(
+      Sql.named('''
+        SELECT o.id::text,o.employee_id::text,e.employee_no,o.branch_id::text,
+          o.template_id::text,o.template_version,o.status,o.version,
+          o.expected_task_count,o.updated_at::text
+        FROM hr.employee_onboarding o
+        JOIN hr.employee e ON e.company_id=o.company_id AND e.id=o.employee_id
+        WHERE o.company_id=CAST(@company AS uuid)
+          AND o.status IN ('started','completed')
+          AND ((o.branch_id IS NULL
+                AND hr.can_access(CAST(@company AS uuid),'employee.manage')
+                AND hr.can_access(CAST(@company AS uuid),'employee.read_sensitive'))
+            OR (o.branch_id IS NOT NULL
+                AND hr.can_access_branch(CAST(@company AS uuid),o.branch_id,
+                  'employee.manage')
+                AND hr.can_access_branch(CAST(@company AS uuid),o.branch_id,
+                  'employee.read_sensitive')))
+        ORDER BY o.updated_at DESC,o.id LIMIT 200
+      '''),
+      parameters: {'company': company},
+    );
+    final result = <Map<String, dynamic>>[];
+    for (final row in rows) {
+      final id = row[0] as String;
+      result.add({
+        'id': id,
+        'employee_id': row[1],
+        'employee_no': row[2],
+        'branch_id': row[3],
+        'template_id': row[4],
+        'template_version': row[5],
+        'status': row[6],
+        'version': row[7],
+        'expected_task_count': row[8],
+        'updated_at': row[9],
+        'tasks': await _onboardingTasks(tx, company, id),
+      });
+    }
+    return result;
+  });
+
   Future<Map<String, dynamic>> createTemplate({
     required String actor,
     required String company,
@@ -446,6 +494,194 @@ final class EmployeeOnboarding {
     },
   );
 
+  /// Moves a task along its only supported lifecycle:
+  /// pending -> in_progress -> completed.
+  ///
+  /// The onboarding row is locked before the task row so a concurrent process
+  /// completion cannot race an in-flight task transition. The database trigger
+  /// appends the corresponding immutable status event in this transaction.
+  Future<Map<String, dynamic>> transitionTask({
+    required String actor,
+    required String company,
+    required String onboardingId,
+    required String taskId,
+    required String operation,
+    required int expectedVersion,
+    required String status,
+  }) {
+    final onboarding = _requiredUuid(onboardingId, 'onboarding');
+    final task = _requiredUuid(taskId, 'task');
+    if (expectedVersion < 1 ||
+        (status != 'in_progress' && status != 'completed')) {
+      throw const FormatException('Invalid onboarding task transition.');
+    }
+    return operations.apply(
+      actor: actor,
+      company: company,
+      operation: operation,
+      permission: 'employee.manage',
+      scopePermissions: const ['employee.manage', 'employee.read_sensitive'],
+      resolveScopeBranches: (tx) => _onboardingScope(tx, company, onboarding),
+      canonicalInput: jsonEncode([
+        'employee.onboarding_task.transition',
+        onboarding,
+        task,
+        expectedVersion,
+        status,
+      ]),
+      mutate: (tx) async {
+        final parent = await tx.execute(
+          Sql.named('''
+            SELECT status,expected_task_count,version,updated_at::text
+            FROM hr.employee_onboarding
+            WHERE company_id=CAST(@company AS uuid)
+              AND id=CAST(@onboarding AS uuid)
+            FOR UPDATE
+          '''),
+          parameters: {'company': company, 'onboarding': onboarding},
+        );
+        if (parent.isEmpty || parent.single[0] != 'started') {
+          throw const OperationConflict();
+        }
+        final taskRows = await tx.execute(
+          Sql.named('''
+            SELECT status,version FROM hr.employee_onboarding_task
+            WHERE company_id=CAST(@company AS uuid)
+              AND onboarding_id=CAST(@onboarding AS uuid)
+              AND id=CAST(@task AS uuid)
+            FOR UPDATE
+          '''),
+          parameters: {
+            'company': company,
+            'onboarding': onboarding,
+            'task': task,
+          },
+        );
+        if (taskRows.isEmpty) throw const OperationDenied();
+        final currentStatus = taskRows.single[0] as String;
+        final currentVersion = taskRows.single[1] as int;
+        if (currentVersion != expectedVersion) {
+          throw const OperationConflict();
+        }
+        final allowed = (currentStatus == 'pending' && status == 'in_progress') ||
+            (currentStatus == 'in_progress' && status == 'completed');
+        if (!allowed || currentVersion >= 2147483647) {
+          throw const OperationConflict();
+        }
+        final updated = await tx.execute(
+          Sql.named('''
+            UPDATE hr.employee_onboarding_task
+            SET status=@status,version=version+1,updated_at=now()
+            WHERE company_id=CAST(@company AS uuid)
+              AND onboarding_id=CAST(@onboarding AS uuid)
+              AND id=CAST(@task AS uuid) AND version=@version
+            RETURNING status,version,updated_at::text
+          '''),
+          parameters: {
+            'company': company,
+            'onboarding': onboarding,
+            'task': task,
+            'status': status,
+            'version': expectedVersion,
+          },
+        );
+        if (updated.isEmpty) throw const OperationConflict();
+        return {
+          'onboarding_id': onboarding,
+          'task_id': task,
+          'status': updated.single[0],
+          'version': updated.single[1],
+          'updated_at': updated.single[2],
+        };
+      },
+    );
+  }
+
+  /// Explicitly completes an onboarding only after every expected task row is
+  /// present and completed. Completion is never inferred from the last task.
+  Future<Map<String, dynamic>> completeOnboarding({
+    required String actor,
+    required String company,
+    required String onboardingId,
+    required String operation,
+    required int expectedVersion,
+  }) {
+    final onboarding = _requiredUuid(onboardingId, 'onboarding');
+    if (expectedVersion < 1) {
+      throw const FormatException('Invalid onboarding version.');
+    }
+    return operations.apply(
+      actor: actor,
+      company: company,
+      operation: operation,
+      permission: 'employee.manage',
+      scopePermissions: const ['employee.manage', 'employee.read_sensitive'],
+      resolveScopeBranches: (tx) => _onboardingScope(tx, company, onboarding),
+      canonicalInput: jsonEncode([
+        'employee.onboarding.complete',
+        onboarding,
+        expectedVersion,
+      ]),
+      mutate: (tx) async {
+        final parent = await tx.execute(
+          Sql.named('''
+            SELECT status,expected_task_count,version
+            FROM hr.employee_onboarding
+            WHERE company_id=CAST(@company AS uuid)
+              AND id=CAST(@onboarding AS uuid)
+            FOR UPDATE
+          '''),
+          parameters: {'company': company, 'onboarding': onboarding},
+        );
+        if (parent.isEmpty || parent.single[0] != 'started') {
+          throw const OperationConflict();
+        }
+        final currentVersion = parent.single[2] as int;
+        if (currentVersion != expectedVersion || currentVersion >= 2147483647) {
+          throw const OperationConflict();
+        }
+        final expectedCount = parent.single[1] as int;
+        final taskCount = await tx.execute(
+          Sql.named('''
+            SELECT count(*)::bigint,
+              count(*) FILTER (WHERE status='completed')::bigint
+            FROM hr.employee_onboarding_task
+            WHERE company_id=CAST(@company AS uuid)
+              AND onboarding_id=CAST(@onboarding AS uuid)
+          '''),
+          parameters: {'company': company, 'onboarding': onboarding},
+        );
+        final actualCount = taskCount.single[0] as int;
+        final completedCount = taskCount.single[1] as int;
+        if (actualCount != expectedCount || completedCount != expectedCount) {
+          throw const OperationConflict();
+        }
+        final updated = await tx.execute(
+          Sql.named('''
+            UPDATE hr.employee_onboarding
+            SET status='completed',version=version+1,updated_at=now()
+            WHERE company_id=CAST(@company AS uuid)
+              AND id=CAST(@onboarding AS uuid) AND status='started'
+              AND version=@version
+            RETURNING status,version,updated_at::text
+          '''),
+          parameters: {
+            'company': company,
+            'onboarding': onboarding,
+            'version': expectedVersion,
+          },
+        );
+        if (updated.isEmpty) throw const OperationConflict();
+        return {
+          'id': onboarding,
+          'status': updated.single[0],
+          'version': updated.single[1],
+          'updated_at': updated.single[2],
+        };
+      },
+    );
+  }
+
   Future<Map<String, dynamic>> _template(
     Session tx,
     String company,
@@ -491,6 +727,36 @@ final class EmployeeOnboarding {
     return [
       for (final row in rows)
         {'id': row[0], 'position': row[1], 'title': row[2]},
+    ];
+  }
+
+  Future<List<Map<String, dynamic>>> _onboardingTasks(
+    Session tx,
+    String company,
+    String onboarding,
+  ) async {
+    final rows = await tx.execute(
+      Sql.named('''
+        SELECT id::text,position,title,responsible_employee_id::text,
+          status,version,updated_at::text
+        FROM hr.employee_onboarding_task
+        WHERE company_id=CAST(@company AS uuid)
+          AND onboarding_id=CAST(@onboarding AS uuid)
+        ORDER BY position,id
+      '''),
+      parameters: {'company': company, 'onboarding': onboarding},
+    );
+    return [
+      for (final row in rows)
+        {
+          'id': row[0],
+          'position': row[1],
+          'title': row[2],
+          'responsible_employee_id': row[3],
+          'status': row[4],
+          'version': row[5],
+          'updated_at': row[6],
+        },
     ];
   }
 
@@ -553,6 +819,24 @@ final class EmployeeOnboarding {
         FOR SHARE
       '''),
       parameters: {'company': company, 'template': template},
+    );
+    if (rows.isEmpty) throw const OperationDenied();
+    final branch = rows.single[0] as String?;
+    return branch == null ? null : [branch];
+  }
+
+  Future<List<String>?> _onboardingScope(
+    Session tx,
+    String company,
+    String onboarding,
+  ) async {
+    final rows = await tx.execute(
+      Sql.named('''
+        SELECT branch_id::text FROM hr.employee_onboarding
+        WHERE company_id=CAST(@company AS uuid)
+          AND id=CAST(@onboarding AS uuid)
+      '''),
+      parameters: {'company': company, 'onboarding': onboarding},
     );
     if (rows.isEmpty) throw const OperationDenied();
     final branch = rows.single[0] as String?;
