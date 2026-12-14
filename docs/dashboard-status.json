@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-14T06:55:00Z",
+  "updatedAt": "2026-12-14T06:53:34Z",
   "currentPhase": 4,
   "currentSubphase": "Consolidation T050–T097",
   "currentBatch": "integration/consolidation-2026-12-14",
-  "summary": "Recovery consolidation: main tree restored and verified at cd4f46b; backup branch backup/main-2026-12-14-pre-consolidation matches it. 106 non-main branches audited; 30 carry commits absent from main. T061 is in main; T080 is staged on the fresh integration branch with all identity/privacy gates closed. Leave/payroll readiness and HR sequence remain under review. Tests/build/analyze/format/migrations NOT RUN.",
+  "summary": "Recovery consolidation: main tree verified at cd4f46b and backed up before merges. Audited 106 non-main branches; 30 carry commits absent from main. T061 is in main. T080 and T088 are staged on the fresh integration branch, with identity/referral RLS and deny gates closed. Leave/payroll blockers and remaining HR dependencies stay isolated. Tests/build/analyze/format/migrations NOT RUN.",
   "next": "Continue sequential PR merges on the fresh integration branch in migration/dependency order. Publish only reviewed, gate-closed, dependency-complete work to main. Do not open identity/referral/legal/confidentiality gates.",
   "testGate": "locked",
   "phases": [
@@ -10507,7 +10507,7 @@
   "taskHistoryNote": "Preserved all pre-existing 541 task records unchanged as history; current M2 assignments are in tasks.",
   "consolidation": {
     "startedAt": "2026-12-14T06:42:18Z",
-    "lastUpdatedAt": "2026-12-14T06:55:00Z",
+    "lastUpdatedAt": "2026-12-14T06:53:34Z",
     "mainBaseSha": "cd4f46b92b369715995135b9fcb4ed1473dbebb0",
     "backupBranch": "backup/main-2026-12-14-pre-consolidation",
     "integrationBranch": "integration/consolidation-2026-12-14",
@@ -10517,7 +10517,8 @@
       "T061"
     ],
     "tasksInIntegration": [
-      "T080"
+      "T080",
+      "T088"
     ],
     "tests": "NOT RUN",
     "mainUpdated": false,
