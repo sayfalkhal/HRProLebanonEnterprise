@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-14T06:53:34Z",
+  "updatedAt": "2026-12-14T07:19:43Z",
   "currentPhase": 4,
   "currentSubphase": "Consolidation T050–T097",
-  "currentBatch": "integration/consolidation-2026-12-14",
-  "summary": "Recovery consolidation: main tree verified at cd4f46b and backed up before merges. Audited 106 non-main branches; 30 carry commits absent from main. T061 is in main. T080 and T088 are staged on the fresh integration branch, with identity/referral RLS and deny gates closed. Leave/payroll blockers and remaining HR dependencies stay isolated. Tests/build/analyze/format/migrations NOT RUN.",
-  "next": "Continue sequential PR merges on the fresh integration branch in migration/dependency order. Publish only reviewed, gate-closed, dependency-complete work to main. Do not open identity/referral/legal/confidentiality gates.",
+  "currentBatch": "integration/consolidation-2026-12-13-b (temporary; PR-based)",
+  "summary": "Safe dormant HR schema tranche staged from restored main: T080 (165,170) and T088 (166,169) are merged to the temporary integration branch. Identity/referral activation remains closed. T061 is the only requested task in main. Tests/build/analyze/format/migrations NOT RUN.",
+  "next": "Continue safe source integration in migration/dependency order on the temporary branch. Keep candidate identity/referral consumption and confidential interview access closed. Publish only the reviewed eligible batch through PRs to main.",
   "testGate": "locked",
   "phases": [
     {
@@ -10507,10 +10507,9 @@
   "taskHistoryNote": "Preserved all pre-existing 541 task records unchanged as history; current M2 assignments are in tasks.",
   "consolidation": {
     "startedAt": "2026-12-14T06:42:18Z",
-    "lastUpdatedAt": "2026-12-14T06:53:34Z",
+    "lastUpdatedAt": "2026-12-14T07:19:43Z",
     "mainBaseSha": "cd4f46b92b369715995135b9fcb4ed1473dbebb0",
-    "backupBranch": "backup/main-2026-12-14-pre-consolidation",
-    "integrationBranch": "integration/consolidation-2026-12-14",
+    "integrationBranch": "integration/consolidation-dormant-2026-12-14",
     "branchesAudited": 106,
     "branchesAheadOfMain": 30,
     "tasksInMain": [
@@ -10523,14 +10522,13 @@
     "tests": "NOT RUN",
     "mainUpdated": false,
     "blocked": [
-      "T050 sync/171 compatibility unpublished",
-      "T051 fresh-install grants missing",
-      "T052 depends on T021/T047/T050/T051 and modifies published migration 160",
-      "T056 contract does not write ledger and depends on T052",
-      "T064/T076 payroll dependency and fresh-install grants unresolved",
-      "T089 audit writer remains blocked by restrictive deny-all policy",
-      "T093/T094 draft/dependency review; T094 requires T093",
-      "T095/T097 migration sequence and confidentiality review pending"
-    ]
+      "T086/T093/T094 held from main due runtime grants skipped before hrpro_api creation; grant-runtime-role.sql lacks onboarding/offer grants.",
+      "T089/172 remains deny-only by restrictive false policy.",
+      "T050/T051/T052/T056 leave blockers remain.",
+      "T064/T076 payroll dependencies/legal sources remain unresolved.",
+      "T097 confidentiality contract/grants absent; API route unregistered.",
+      "T095 API route/UI unregistered."
+    ],
+    "backupBranch": "backup/main-2026-12-14-pre-consolidation"
   }
 }
