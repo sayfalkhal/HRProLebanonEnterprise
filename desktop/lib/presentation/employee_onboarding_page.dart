@@ -33,6 +33,7 @@ class _EmployeeOnboardingPageState
   final _stepTitle = TextEditingController();
   final List<TextEditingController> _steps = [TextEditingController()];
   List<Map<String, dynamic>> _templates = const [];
+  List<Map<String, dynamic>> _onboardings = const [];
   List<Map<String, dynamic>> _employees = const [];
   List<Map<String, dynamic>> _branches = const [];
   Map<String, dynamic>? _editing;
@@ -88,10 +89,12 @@ class _EmployeeOnboardingPageState
     });
     try {
       final templates = await _client.listTemplates(token, widget.company.id);
+      final onboardings = await _client.listOnboardings(token, widget.company.id);
       final directory = await _client.listDirectory(token, widget.company.id);
       if (!mounted || ref.read(sessionProvider) != token) return;
       setState(() {
         _templates = templates;
+        _onboardings = onboardings;
         _employees = (directory['employees'] as List? ?? const [])
             .map((row) => Map<String, dynamic>.from(row as Map))
             .where((row) => row['status'] == 'active' && row['archived_at'] == null)
@@ -362,6 +365,7 @@ class _EmployeeOnboardingPageState
                             ScaffoldMessenger.of(context).showSnackBar(SnackBar(
                               content: Text(_onboardingText(context, 'بدأت قائمة المباشرة.', 'Onboarding started.', 'L’intégration a commencé.')),
                             ));
+                            await _load();
                           }
                         } catch (error) {
                           refreshDialog(() => dialogError = error);
@@ -376,6 +380,82 @@ class _EmployeeOnboardingPageState
         },
       ),
     );
+  }
+
+  bool _allExpectedTasksComplete(Map<String, dynamic> onboarding) {
+    final expected = onboarding['expected_task_count'];
+    final rawTasks = onboarding['tasks'];
+    if (expected is! int || expected < 1 || rawTasks is! List ||
+        rawTasks.length != expected) {
+      return false;
+    }
+    return rawTasks.every((raw) =>
+        raw is Map && Map<String, dynamic>.from(raw)['status'] == 'completed');
+  }
+
+  String _taskStatusText(String status) => switch (status) {
+    'pending' => _onboardingText(context, 'معلّقة', 'Pending', 'En attente'),
+    'in_progress' => _onboardingText(context, 'قيد التنفيذ', 'In progress', 'En cours'),
+    'completed' => _onboardingText(context, 'مكتملة', 'Completed', 'Terminée'),
+    _ => _onboardingText(context, 'غير متاحة', 'Unavailable', 'Indisponible'),
+  };
+
+  Future<void> _transitionTask(
+    Map<String, dynamic> onboarding,
+    Map<String, dynamic> task,
+    String status,
+  ) async {
+    if (!_canManage) return;
+    final token = ref.read(sessionProvider);
+    if (token == null) {
+      setState(() => _error = const HostError(ApiFailure.unauthorized));
+      return;
+    }
+    setState(() { _saving = true; _error = null; });
+    try {
+      await _client.transitionTask(
+        token: token,
+        companyId: widget.company.id,
+        onboardingId: onboarding['id'] as String,
+        taskId: task['id'] as String,
+        operationId: newEmployeeOnboardingOperationId(),
+        expectedVersion: task['version'] as int,
+        status: status,
+      );
+      if (!mounted) return;
+      await _load();
+    } catch (error) {
+      if (mounted) setState(() => _error = error);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _completeOnboarding(Map<String, dynamic> onboarding) async {
+    if (!_canManage ||
+        onboarding['status'] != 'started' ||
+        !_allExpectedTasksComplete(onboarding)) return;
+    final token = ref.read(sessionProvider);
+    if (token == null) {
+      setState(() => _error = const HostError(ApiFailure.unauthorized));
+      return;
+    }
+    setState(() { _saving = true; _error = null; });
+    try {
+      await _client.completeOnboarding(
+        token: token,
+        companyId: widget.company.id,
+        onboardingId: onboarding['id'] as String,
+        operationId: newEmployeeOnboardingOperationId(),
+        expectedVersion: onboarding['version'] as int,
+      );
+      if (!mounted) return;
+      await _load();
+    } catch (error) {
+      if (mounted) setState(() => _error = error);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
   }
 
   @override
@@ -541,6 +621,57 @@ class _EmployeeOnboardingPageState
                         'Aucun modèle pour le moment.',
                       )),
                     ),
+                  ),
+                const SizedBox(height: 16),
+                Text(_onboardingText(context, 'متابعة قوائم المباشرة', 'Onboarding follow-up', 'Suivi des intégrations'), style: Theme.of(context).textTheme.titleLarge),
+                for (final onboarding in _onboardings)
+                  Card(
+                    key: ValueKey('onboarding-instance-${onboarding['id']}'),
+                    child: ExpansionTile(
+                      title: Text(_employeeName({
+                        'employee_no': onboarding['employee_no'],
+                        'id': onboarding['employee_id'],
+                      })),
+                      subtitle: Text('${_onboardingText(context, 'الحالة', 'Status', 'Statut')}: ${onboarding['status']} · ${_onboardingText(context, 'الإصدار', 'Version', 'Version')} ${onboarding['version']}'),
+                      children: [
+                        for (final rawTask in onboarding['tasks'] as List? ?? const [])
+                          Builder(builder: (context) {
+                            final task = Map<String, dynamic>.from(rawTask as Map);
+                            final status = task['status'] as String? ?? '';
+                            final nextStatus = status == 'pending'
+                                ? 'in_progress'
+                                : status == 'in_progress' ? 'completed' : null;
+                            return ListTile(
+                              title: Text(task['title'] as String? ?? ''),
+                              subtitle: Text(_taskStatusText(status)),
+                              trailing: nextStatus == null
+                                  ? null
+                                  : TextButton(
+                                      key: ValueKey('onboarding-task-${nextStatus == 'in_progress' ? 'in-progress' : 'complete'}-${task['id']}'),
+                                      onPressed: _saving ? null : () => _transitionTask(onboarding, task, nextStatus),
+                                      child: Text(nextStatus == 'in_progress'
+                                          ? _onboardingText(context, 'بدء المهمة', 'Start task', 'Démarrer la tâche')
+                                          : _onboardingText(context, 'إكمال المهمة', 'Complete task', 'Terminer la tâche')),
+                                    ),
+                            );
+                          }),
+                        if (onboarding['status'] == 'started' && _allExpectedTasksComplete(onboarding))
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 8),
+                            child: FilledButton.icon(
+                              key: ValueKey('onboarding-complete-${onboarding['id']}'),
+                              onPressed: _saving ? null : () => _completeOnboarding(onboarding),
+                              icon: const Icon(Icons.done_all),
+                              label: Text(_onboardingText(context, 'إنهاء قائمة المباشرة', 'Complete onboarding', 'Terminer l’intégration')),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                if (_onboardings.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    child: Center(child: Text(_onboardingText(context, 'لا توجد قوائم مباشرة قيد المتابعة.', 'No onboarding processes to follow up.', 'Aucun processus d’intégration à suivre.'))),
                   ),
               ],
             ),
