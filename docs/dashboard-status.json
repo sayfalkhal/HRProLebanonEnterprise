@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-14T06:56:17Z",
+  "updatedAt": "2026-12-14T06:57:29Z",
   "currentPhase": 4,
   "currentSubphase": "Consolidation T050–T097",
   "currentBatch": "integration/consolidation-2026-12-14",
-  "summary": "Recovery consolidation: main tree verified at cd4f46b; backup branch is intact. 106 non-main branches audited, 30 ahead. T061 is in main; T080, T088, and T089 are staged on this fresh integration branch. Identity/referral access and audit writes remain blocked by restrictive RLS; tests/build/analyze/format/migrations NOT RUN.",
+  "summary": "Recovery consolidation: T080, T086, T088, and T089 are staged on the fresh integration branch after source review. Identity/referral remain deny-only; T086's legal gate remains disabled and candidate responses unavailable. T061 remains the only requested task in main. 106 non-main refs audited, 30 ahead. Tests/build/analyze/format/migrations NOT RUN.",
   "next": "Continue sequential PR merges on the fresh integration branch in migration/dependency order. Publish only reviewed, gate-closed, dependency-complete work to main. Do not open identity/referral/legal/confidentiality gates.",
   "testGate": "locked",
   "phases": [
@@ -10507,7 +10507,7 @@
   "taskHistoryNote": "Preserved all pre-existing 541 task records unchanged as history; current M2 assignments are in tasks.",
   "consolidation": {
     "startedAt": "2026-12-14T06:42:18Z",
-    "lastUpdatedAt": "2026-12-14T06:56:17Z",
+    "lastUpdatedAt": "2026-12-14T06:57:29Z",
     "mainBaseSha": "cd4f46b92b369715995135b9fcb4ed1473dbebb0",
     "backupBranch": "backup/main-2026-12-14-pre-consolidation",
     "integrationBranch": "integration/consolidation-2026-12-14",
@@ -10518,6 +10518,7 @@
     ],
     "tasksInIntegration": [
       "T080",
+      "T086",
       "T088",
       "T089"
     ],
