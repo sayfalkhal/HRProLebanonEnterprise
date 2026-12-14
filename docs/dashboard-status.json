@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-14T09:53:00Z",
+  "updatedAt": "2026-12-14T10:00:00Z",
   "currentPhase": 4,
   "currentSubphase": "Consolidation T050–T097",
   "currentBatch": "integration/consolidation-2026-12-13-b (temporary; PR-based)",
-  "summary": "T064 is being assembled on the temporary integration branch. W1 found migration178 cannot be proven compatible without the migration that defines leave/status constraints, so T051/T052 are held pending schema-origin review. T056 credit path lacks an authoritative conversion source/atomic posting; T076 conflicts with T058/T061 protections. Tests NOT RUN.",
-  "next": "Finish T064 with least-privilege dev grants, prepare/review a PR, then continue safe T050 review and report blocked leave branches.",
+  "summary": "T064 passes source/static review and its W3 patch applies cleanly to exact main; final source publication was blocked by automatic review rejecting upload of the internal payroll source file to GitHub. No bypass attempted. T050 PR #794 is stale (base ca8ca0e, not current main) and not mergeable. W1 migration178 held because source constraint definitions are absent. T052 therefore held; T056 lacks authoritative conversion/atomic posting; T076 conflicts with T058/T061. Tests NOT RUN.",
+  "next": "Await explicit approval for the blocked source-code upload. Continue unaffected review and keep main unchanged.",
   "testGate": "locked",
   "phases": [
     {
@@ -45,14 +45,14 @@
       "id": "M",
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
-      "status": "in_progress",
-      "task": "Central consolidation: sequential review/PR integration; actual model GPT-6 High, owner-authorized.",
+      "status": "blocked",
+      "task": "T064 reviewed; publication paused at automatic review gate.",
       "updatedAt": "2026-12-08T10:21:46Z",
       "lastConfirmedAt": "2026-12-08T10:21:46Z",
       "branch": "gh-pages dashboard; F13 stacked branches unmerged.",
       "lastDelivery": "W5 WIP draft commit 2307227 pushed; #747 remains draft.",
       "backupTask": "Direct source/code review.",
-      "blocker": "Owner stop; no further work permitted until explicit resume."
+      "blocker": "Automatic approval review rejected upload of payroll_runs.dart as sensitive source code to GitHub; do not bypass."
     },
     {
       "id": "W1",
@@ -10537,5 +10537,6 @@
       "180": "payroll snapshots and replay"
     }
   },
-  "model": "GPT-6 High — authorized by the owner for this task; Luna 6 High was not used or claimed."
+  "model": "GPT-6 High — owner-authorized for this task; Luna 6 High was not used or claimed.",
+  "blocker": "Automatic approval review rejected upload of payroll_runs.dart as sensitive source code to GitHub; do not bypass."
 }
