@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-14T08:04:11Z",
+  "updatedAt": "2026-12-14T08:10:43Z",
   "currentPhase": 4,
   "currentSubphase": "Consolidation T050–T097",
   "currentBatch": "integration/consolidation-2026-12-13-b (temporary; PR-based)",
-  "summary": "Final-nine consolidation in progress from main 8372662. New pre-merge backup matches main. Three parallel lanes reviewing T050/T051/T052/T056, T064/T076, and T086/T093/T094; tests remain NOT RUN.",
+  "summary": "Final-nine integration ongoing from main 8372662; backup matches main. W1/W2/W3 source audits have identified blockers; staged fixes pending. No tests or migrations run.",
   "next": "Continue safe source integration in migration/dependency order on the temporary branch. Keep candidate identity/referral consumption and confidential interview access closed. Publish only the reviewed eligible batch through PRs to main.",
   "testGate": "locked",
   "phases": [
@@ -10507,7 +10507,7 @@
   "taskHistoryNote": "Preserved all pre-existing 541 task records unchanged as history; current M2 assignments are in tasks.",
   "consolidation": {
     "startedAt": "2026-12-14T08:04:11Z",
-    "lastUpdatedAt": "2026-12-14T08:04:11Z",
+    "lastUpdatedAt": "2026-12-14T08:10:43Z",
     "mainBaseSha": "8372662da0d859c366eb24a3833c9017c56fb950",
     "integrationBranch": "integration/final-nine-2026-12-14",
     "branchesAudited": 9,
@@ -10525,10 +10525,10 @@
     "tests": "NOT RUN",
     "mainUpdated": false,
     "blocked": [
-      "T056 leave credit: no approved balance bucket/unit/carryover/expiry policy; no atomic ledger linkage contract for approved overtime.",
-      "Fresh-install grant path pending W3 review for T086/T093/T094; do not publish until role grants verified.",
-      "T064/T076 payroll dependencies and legal-policy inputs pending W2 review.",
-      "T050/T051/T052 leave dependencies/migration changes pending W1 review."
+      "T050 selective source sync/review pending; T051 depends on T050; T052 requires T021/T047 and safe corrective migration; T056 lacks approved leave bucket and atomic ledger contract.",
+      "T064 held for lost snapshot-mismatch guard and weakened request validation; T076 overlaps stale T059/T061 code and has unapproved tax/NSSF/FX assumptions.",
+      "T086/T093/T094 await least-privilege runtime grants in grant-runtime-role.sql and dev bootstrap.",
+      "Migration 176 reserved for T096; 177 reserved T094; no published migration edits allowed."
     ],
     "backupBranch": "backup/main-2026-12-14-pre-final-nine"
   }
