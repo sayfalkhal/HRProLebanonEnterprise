@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-14T07:06:34Z",
+  "updatedAt": "2026-12-14T07:09:12Z",
   "currentPhase": 4,
   "currentSubphase": "Consolidation T050–T097",
   "currentBatch": "integration/consolidation-2026-12-14",
-  "summary": "Recovery consolidation: T080, T086, T088, T089, T090, T093, T097, and T095 are staged on the fresh integration branch. Identity/referral remains deny-only; T086 legal gate remains disabled; T093 only starts onboarding for existing authorized employees; T097 confidentiality contract and grants are absent, and its route is unregistered. T061 is the only requested task in main. 106 non-main branches audited, 30 ahead. Tests/build/analyze/format/migrations NOT RUN.",
+  "summary": "Recovery consolidation: T080, T086, T088, T089, T090, T093, T094, T095, and T097 are staged on the fresh integration branch. Identity/referral remains deny-only; T086 legal gate remains disabled; T093 only starts onboarding for existing authorized employees; T097 confidentiality contract and grants are absent, and its route is unregistered. T061 is the only requested task in main. 106 non-main branches audited, 30 ahead. Tests/build/analyze/format/migrations NOT RUN.",
   "next": "Continue sequential PR merges on the fresh integration branch in migration/dependency order. Publish only reviewed, gate-closed, dependency-complete work to main. Do not open identity/referral/legal/confidentiality gates.",
   "testGate": "locked",
   "phases": [
@@ -10507,7 +10507,7 @@
   "taskHistoryNote": "Preserved all pre-existing 541 task records unchanged as history; current M2 assignments are in tasks.",
   "consolidation": {
     "startedAt": "2026-12-14T06:42:18Z",
-    "lastUpdatedAt": "2026-12-14T07:06:34Z",
+    "lastUpdatedAt": "2026-12-14T07:09:12Z",
     "mainBaseSha": "cd4f46b92b369715995135b9fcb4ed1473dbebb0",
     "backupBranch": "backup/main-2026-12-14-pre-consolidation",
     "integrationBranch": "integration/consolidation-2026-12-14",
@@ -10523,8 +10523,9 @@
       "T089",
       "T090",
       "T093",
-      "T097",
-      "T095"
+      "T094",
+      "T095",
+      "T097"
     ],
     "tests": "NOT RUN",
     "mainUpdated": false,
@@ -10535,9 +10536,9 @@
       "T056 contract does not write ledger and depends on T052",
       "T064/T076 payroll dependency and fresh-install grants unresolved",
       "T089 audit writer remains blocked by restrictive deny-all policy",
-      "T094 depends on T093; T095 review pending; migration 176 reserved/no branch.",
       "T097 is staged as an inert scaffold; contract, scoped grants, and route/UI activation remain blocked.",
-      "T095 staged schema only; route/UI wiring is absent, tests NOT RUN."
+      "T095 staged schema only; route/UI wiring is absent, tests NOT RUN.",
+      "T094 migration 177 grants progress UPDATE only if runtime roles exist at migration time; fresh-install role creation ordering needs confirmation. Migration 176 remains reserved for absent T096."
     ]
   }
 }
