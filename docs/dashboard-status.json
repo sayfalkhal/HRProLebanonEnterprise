@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-14T08:18:43Z",
+  "updatedAt": "2026-12-14T08:24:30Z",
   "currentPhase": 4,
   "currentSubphase": "Consolidation T050–T097",
   "currentBatch": "integration/consolidation-2026-12-13-b (temporary; PR-based)",
-  "summary": "T086 (168), T093 (173), T094 (177) are staged on final-nine integration in dependency order. Offer lifecycle/legal gate remains disabled; onboarding is limited to existing authorized employees; explicit completion is required. Fresh-install grants are pending. Tests/build/analyze/format/migrations NOT RUN.",
-  "next": "Continue safe source integration in migration/dependency order on the temporary branch. Keep candidate identity/referral consumption and confidential interview access closed. Publish only the reviewed eligible batch through PRs to main.",
+  "summary": "T086 (168), T093 (173), and T094 (177) plus fresh-install least-privilege grants are staged on final-nine integration. Candidate identity/lifecycle gates remain closed. Tests/build/analyze/format/migrations NOT RUN.",
+  "next": "Open the reviewed eligible integration batch as a PR to main after creating a fresh backup; keep the six held leave/payroll branches isolated.",
   "testGate": "locked",
   "phases": [
     {
@@ -10507,7 +10507,7 @@
   "taskHistoryNote": "Preserved all pre-existing 541 task records unchanged as history; current M2 assignments are in tasks.",
   "consolidation": {
     "startedAt": "2026-12-14T08:04:11Z",
-    "lastUpdatedAt": "2026-12-14T08:18:43Z",
+    "lastUpdatedAt": "2026-12-14T08:24:30Z",
     "mainBaseSha": "8372662da0d859c366eb24a3833c9017c56fb950",
     "integrationBranch": "integration/final-nine-2026-12-14",
     "branchesAudited": 9,
@@ -10529,9 +10529,8 @@
     "tests": "NOT RUN",
     "mainUpdated": false,
     "blocked": [
-      "T050/T051/T052/T056 held: T050 source corrupted/stale and depends on explicit consumption policy; T051 requires T050; T052 depends on T021/T047 and published migration fixes; T056 lacks an approved leave bucket/ledger contract.",
-      "T064/T076 held: T064 branch deletes latest T061 absence guard and has an unintegrated compensation replay path; T076 overlaps payroll stack and unapproved legal sources.",
-      "T093/T094 still pending after T086; fresh-install least-privilege grants are prepared but not yet merged."
+      "T050/T051/T052/T056 held: T050 source corrupted/stale and depends on an explicit consumption policy; T051 requires T050; T052 depends on T021/T047 and published migration corrections; T056 lacks an approved leave bucket/ledger contract.",
+      "T064/T076 held: T064 deletes the latest T061 absence guard and has an unintegrated compensation replay path; T076 overlaps the payroll stack and uses unapproved legal sources."
     ],
     "backupBranch": "backup/main-2026-12-14-pre-final-nine"
   }
