@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-14T08:16:22Z",
+  "updatedAt": "2026-12-14T08:17:35Z",
   "currentPhase": 4,
   "currentSubphase": "Consolidation T050–T097",
   "currentBatch": "integration/consolidation-2026-12-13-b (temporary; PR-based)",
-  "summary": "T086 gated offer lifecycle is staged on final-nine integration via PR #857. Gate remains closed; runtime grants are pending. Other lanes remain under review; tests/build/analyze/format/migrations NOT RUN.",
+  "summary": "T086 (168) and T093 (173) are staged on final-nine integration in dependency order. Offer lifecycle/legal gate remains disabled; onboarding is limited to existing authorized employees. Fresh-install grants are pending. Tests/build/analyze/format/migrations NOT RUN.",
   "next": "Continue safe source integration in migration/dependency order on the temporary branch. Keep candidate identity/referral consumption and confidential interview access closed. Publish only the reviewed eligible batch through PRs to main.",
   "testGate": "locked",
   "phases": [
@@ -10507,7 +10507,7 @@
   "taskHistoryNote": "Preserved all pre-existing 541 task records unchanged as history; current M2 assignments are in tasks.",
   "consolidation": {
     "startedAt": "2026-12-14T08:04:11Z",
-    "lastUpdatedAt": "2026-12-14T08:16:22Z",
+    "lastUpdatedAt": "2026-12-14T08:17:35Z",
     "mainBaseSha": "8372662da0d859c366eb24a3833c9017c56fb950",
     "integrationBranch": "integration/final-nine-2026-12-14",
     "branchesAudited": 9,
@@ -10522,7 +10522,8 @@
       "T097"
     ],
     "tasksInIntegration": [
-      "T086"
+      "T086",
+      "T093"
     ],
     "tests": "NOT RUN",
     "mainUpdated": false,
