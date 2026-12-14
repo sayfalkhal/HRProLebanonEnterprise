@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-14T09:43:00Z",
+  "updatedAt": "2026-12-14T09:48:00Z",
   "currentPhase": 4,
   "currentSubphase": "Consolidation T050–T097",
   "currentBatch": "integration/consolidation-2026-12-13-b (temporary; PR-based)",
-  "summary": "W1 T050 source patch is ready; T051 schema178 compatibility re-review underway against all available main migrations. W2 standalone migration179 is ready; T052 core ledger and T056 configured-unit/settlement integration still under review. W3 T064 snapshot replay source patch is ready, T076 held. Tests NOT RUN.",
-  "next": "Finish compatible patches and grants; integrate only reviewed task overlays sequentially into this temporary branch, then submit an eligible PR to main.",
+  "summary": "W1 fixed active-only leave debits and is building a forward-only migration178 for T051/T052 schema. W2 migration179 now enforces explicit consumes_balance/unit/carryover/expiry; T056 has only a blocked policy candidate, no credit posting. W3 T064 overlay is ready with migration180; T076 held. Tests NOT RUN.",
+  "next": "Complete schema/contract integration review, then PR-merge eligible leave and payroll overlays into the temporary branch and publish only after backup and source review.",
   "testGate": "locked",
   "phases": [
     {
@@ -10507,7 +10507,7 @@
   "taskHistoryNote": "Preserved all pre-existing 541 task records unchanged as history; current M2 assignments are in tasks.",
   "consolidation": {
     "startedAt": "2026-12-14T09:21:28Z",
-    "lastUpdatedAt": "2026-12-14T09:43:00Z",
+    "lastUpdatedAt": "2026-12-14T09:48:00Z",
     "mainBaseSha": "b56abfa2c83025eff63009d3f08d64257b3adf02",
     "integrationBranch": "integration/six-followup-2026-12-14",
     "branchesAudited": 6,
@@ -10519,17 +10519,22 @@
     ],
     "tasksInIntegration": [
       "T050",
+      "T051",
       "T052",
       "T064"
     ],
     "tests": "NOT RUN",
     "mainUpdated": false,
     "blocked": [
-      "T051 remains pending migration178 forward-compatibility review and least-privilege grants.",
-      "T052 core engine/ledger reconciliation remains unported and its dependency on reversal schema must be resolved; T056 credit mapping must be explicitly configured or remain gated.",
-      "T076 held: branch removes T058 formula engine and T061 leave protection; overflow and unapproved legal/financial inputs."
+      "T056 remains blocked: no authoritative minutes-per-unit setting or atomic decision-linked credit/reversal path.",
+      "T076 remains held for conflict with T058 formula engine, T061 leave guard, BigInt overflow safety, and unapproved legal/financial inputs."
     ],
     "backupBranch": "backup/main-2026-12-14-pre-six-followup",
-    "model": "GPT-6 High — OWNER-AUTHORIZED for this task; no Luna claim."
+    "model": "GPT-6 High — OWNER-AUTHORIZED for this task; no Luna claim.",
+    "migrationReservations": {
+      "178": "leave approval/reversal/carryover additive schema",
+      "179": "explicit leave-policy validation",
+      "180": "payroll snapshots and replay"
+    }
   }
 }
