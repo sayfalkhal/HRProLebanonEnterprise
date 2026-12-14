@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-14T09:37:03Z",
+  "updatedAt": "2026-12-14T09:43:00Z",
   "currentPhase": 4,
   "currentSubphase": "Consolidation T050–T097",
   "currentBatch": "integration/consolidation-2026-12-13-b (temporary; PR-based)",
-  "summary": "Source proposals staged: W1 leave approval/reversal overlay awaiting new schema178; W2 explicit policy/compensation overlay, migration179 being made standalone; W3 T064 snapshot replay overlay reviewed, migration180 and grants coordinated. T076 remains held pending safe port. Tests NOT RUN.",
-  "next": "Finish independent source reviews and migrations 178–180; reconcile W1/W2 shared contracts, then integrate eligible task overlays serially into this branch and submit one reviewed PR to main.",
+  "summary": "W1 T050 source patch is ready; T051 schema178 compatibility re-review underway against all available main migrations. W2 standalone migration179 is ready; T052 core ledger and T056 configured-unit/settlement integration still under review. W3 T064 snapshot replay source patch is ready, T076 held. Tests NOT RUN.",
+  "next": "Finish compatible patches and grants; integrate only reviewed task overlays sequentially into this temporary branch, then submit an eligible PR to main.",
   "testGate": "locked",
   "phases": [
     {
@@ -10507,7 +10507,7 @@
   "taskHistoryNote": "Preserved all pre-existing 541 task records unchanged as history; current M2 assignments are in tasks.",
   "consolidation": {
     "startedAt": "2026-12-14T09:21:28Z",
-    "lastUpdatedAt": "2026-12-14T09:37:03Z",
+    "lastUpdatedAt": "2026-12-14T09:43:00Z",
     "mainBaseSha": "b56abfa2c83025eff63009d3f08d64257b3adf02",
     "integrationBranch": "integration/six-followup-2026-12-14",
     "branchesAudited": 6,
@@ -10519,17 +10519,15 @@
     ],
     "tasksInIntegration": [
       "T050",
-      "T051",
       "T052",
-      "T056",
       "T064"
     ],
     "tests": "NOT RUN",
     "mainUpdated": false,
     "blocked": [
-      "T050/T051: source overlay prepared; migration178 must provide missing reversal schema without backdating migration161; installation grants coordinated with W2.",
-      "T052/T056: W2 overlay prepared; migration179 must be standalone and align explicit consumes_balance rules; compensatory leave posting remains gated absent approved bucket/unit/consumption policy.",
-      "T064: snapshot replay overlay and migration180 prepared; fresh-install grants must be in post-role grants. T076 remains held because branch conflicts with T058/T061 and BigInt safety."
+      "T051 remains pending migration178 forward-compatibility review and least-privilege grants.",
+      "T052 core engine/ledger reconciliation remains unported and its dependency on reversal schema must be resolved; T056 credit mapping must be explicitly configured or remain gated.",
+      "T076 held: branch removes T058 formula engine and T061 leave protection; overflow and unapproved legal/financial inputs."
     ],
     "backupBranch": "backup/main-2026-12-14-pre-six-followup",
     "model": "GPT-6 High — OWNER-AUTHORIZED for this task; no Luna claim."
