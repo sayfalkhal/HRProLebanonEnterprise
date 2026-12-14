@@ -186,7 +186,8 @@ GRANT INSERT(company_id,code,name_ar,name_en,name_fr)
 GRANT UPDATE(code,name_ar,name_en,name_fr,version,archived_at)
   ON hr.employee_grade TO hrpro_api;
 GRANT SELECT, INSERT ON hr.employee_grade_assignment TO hrpro_api;
-GRANT SELECT ON hr.employment_type TO hrpro_api;
+GRANT SELECT ON hr.employm
+ent_type TO hrpro_api;
 GRANT INSERT(company_id,code,classification,name_ar,name_en,name_fr)
   ON hr.employment_type TO hrpro_api;
 GRANT UPDATE(code,classification,name_ar,name_en,name_fr,version,archived_at)
@@ -337,3 +338,42 @@ GRANT EXECUTE ON FUNCTION hr.employee_shift_user_has_scope_permission(uuid,uuid,
   hr.employee_shift_request_apply_allowed(uuid,uuid),
   hr.complete_employee_shift_request_apply(uuid,uuid),
   hr.end_employee_shift_request_apply(uuid,uuid) TO hrpro_api;
+
+-- F14 onboarding templates and progress (migrations 173/177).
+-- Keep status updates column-scoped; task/event history remains append-only.
+GRANT SELECT, INSERT ON hr.employee_onboarding_template TO hrpro_api;
+REVOKE UPDATE ON hr.employee_onboarding_template FROM hrpro_api;
+GRANT UPDATE(name,status,version,updated_by,updated_at,archived_at)
+  ON hr.employee_onboarding_template TO hrpro_api;
+GRANT SELECT, INSERT ON hr.employee_onboarding_template_step,
+  hr.employee_onboarding, hr.employee_onboarding_task TO hrpro_api;
+REVOKE UPDATE ON hr.employee_onboarding, hr.employee_onboarding_task
+  FROM hrpro_api;
+GRANT UPDATE(status,version,updated_at)
+  ON hr.employee_onboarding, hr.employee_onboarding_task TO hrpro_api;
+GRANT SELECT ON hr.employee_onboarding_event TO hrpro_api;
+REVOKE INSERT, UPDATE, DELETE ON hr.employee_onboarding_event FROM hrpro_api;
+REVOKE UPDATE, DELETE ON hr.employee_onboarding_template_step FROM hrpro_api;
+REVOKE DELETE ON hr.employee_onboarding_template,
+  hr.employee_onboarding, hr.employee_onboarding_task FROM hrpro_api;
+
+-- F12 internal offer workflow (migrations 149/151/153/168).
+-- Keep terms mutable only through the versioned workflow columns. The
+-- lifecycle gate remains inaccessible; this grants only its read helper.
+GRANT SELECT, UPDATE(status) ON hr.recruitment_request TO hrpro_api;
+GRANT SELECT ON hr.recruitment_candidate_invitation TO hrpro_api;
+GRANT SELECT, INSERT ON hr.recruitment_offer TO hrpro_api;
+REVOKE UPDATE, DELETE ON hr.recruitment_offer FROM hrpro_api;
+GRANT UPDATE(salary_amount,salary_currency,pay_period,expected_start_date,
+  expires_at,status,approved_by,approved_at,version,last_change_kind,
+  last_changed_by,last_operation,updated_at)
+  ON hr.recruitment_offer TO hrpro_api;
+GRANT SELECT, INSERT ON hr.recruitment_offer_event TO hrpro_api;
+REVOKE UPDATE, DELETE ON hr.recruitment_offer_event FROM hrpro_api;
+GRANT EXECUTE ON FUNCTION
+  hr.recruitment_request_has_access(uuid,uuid,text),
+  hr.recruitment_request_branch_scope(uuid,uuid,text),
+  hr.recruitment_candidate_invitation_access(uuid,uuid,text),
+  hr.recruitment_offer_access(uuid,uuid,text),
+  hr.recruitment_offer_lifecycle_enabled() TO hrpro_api;
+
