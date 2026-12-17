@@ -2,7 +2,7 @@
 /// policy unit. Values are aggregated without floating-point arithmetic or
 /// implicit rounding.
 const int leaveConsumptionMicrosPerUnit = 1000000;
-const Set<String> _supportedLeaveConsumptionUnits = {'days', 'hours'};
+const Set<String> _supportedLeaveConsumptionUnits = {'days', 'hours', 'minutes'};
 
 /// Explicit company leave policy inputs needed by the pure calculator.
 ///
@@ -115,6 +115,14 @@ LeaveConsumptionResult calculateLeaveConsumption(
         fact.quantityMicros,
         'dailyFacts.quantityMicros',
         'Quantity cannot be negative',
+      );
+    }
+    if (policy.unitCode == 'minutes' &&
+        fact.quantityMicros % leaveConsumptionMicrosPerUnit != 0) {
+      throw ArgumentError.value(
+        fact.quantityMicros,
+        'dailyFacts.quantityMicros',
+        'Minute quantities must be whole minutes',
       );
     }
     if (policy.consumesBalance) {

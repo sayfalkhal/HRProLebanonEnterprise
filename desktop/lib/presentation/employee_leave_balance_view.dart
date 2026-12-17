@@ -31,7 +31,14 @@ final class EmployeeLeaveBalanceView extends ConsumerStatefulWidget {
 
 final class _EmployeeLeaveBalanceViewState
     extends ConsumerState<EmployeeLeaveBalanceView> {
-  static const _leaveTypes = ['annual', 'sick', 'unpaid', 'personal', 'other'];
+  static const _leaveTypes = [
+    'annual',
+    'sick',
+    'unpaid',
+    'personal',
+    'other',
+    'compensatory',
+  ];
 
   String? _leaveType;
   DateTime? _asOf;
@@ -104,6 +111,12 @@ final class _EmployeeLeaveBalanceViewState
       'شخصية',
       'Personal',
       'Personnelle',
+    ),
+    'compensatory' => _leaveBalanceText(
+      _locale,
+      'تعويضية',
+      'Compensatory',
+      'Compensatoire',
     ),
     _ => _leaveBalanceText(_locale, 'أخرى', 'Other', 'Autre'),
   };
@@ -203,7 +216,10 @@ final class _EmployeeLeaveBalanceViewState
       response['as_of'] == asOf &&
       response['balance'] is String &&
       (response['balance'] as String).isNotEmpty &&
-      const {'days', 'hours'}.contains(response['unit']) &&
+      (leaveType == 'compensatory'
+          ? response['unit'] == 'minutes' &&
+                RegExp(r'^(0|[1-9][0-9]*)$').hasMatch(response['balance'] as String)
+          : const {'days', 'hours'}.contains(response['unit'])) &&
       response['ledger_version'] is int &&
       response['policy_version'] is int &&
       response['policy_effective_from'] is String;
@@ -672,7 +688,7 @@ final class _EmployeeLeaveBalanceViewState
             ),
           ),
         ),
-        if (_canAccrue) ...[
+        if (_canAccrue && _leaveType != 'compensatory') ...[
           const SizedBox(height: 16),
           Card(
             child: Padding(
@@ -858,10 +874,32 @@ final class _EmployeeLeaveBalanceViewState
                     style: Theme.of(context).textTheme.headlineMedium,
                   ),
                   Text(
-                    balance['unit'] == 'days'
-                        ? _leaveBalanceText(_locale, 'أيام', 'days', 'jours')
-                        : _leaveBalanceText(_locale, 'ساعات', 'hours', 'heures'),
+                    balance['unit'] == 'minutes'
+                        ? _leaveBalanceText(_locale, 'دقيقة', 'minutes', 'minutes')
+                        : balance['unit'] == 'days'
+                            ? _leaveBalanceText(_locale, 'أيام', 'days', 'jours')
+                            : _leaveBalanceText(_locale, 'ساعات', 'hours', 'heures'),
                   ),
+                  if (balance['leave_type'] == 'compensatory' &&
+                      balance['expiry_mode'] is String)
+                    Text(
+                      balance['expiry_mode'] == 'after_days' &&
+                              balance['expiry_days'] is int
+                          ? _leaveBalanceText(
+                              _locale,
+                              'تنتهي الأهلية بعد ${balance['expiry_days']} يوماً وفق سياسة الشركة.',
+                              'Expires after ${balance['expiry_days']} days under company policy.',
+                              'Expire après ${balance['expiry_days']} jours selon la politique de l’entreprise.',
+                            )
+                          : balance['expiry_mode'] == 'none'
+                              ? _leaveBalanceText(
+                                  _locale,
+                                  'لا تنتهي وفق سياسة الشركة الحالية.',
+                                  'No expiry under the current company policy.',
+                                  'Aucune expiration selon la politique actuelle de l’entreprise.',
+                                )
+                              : '',
+                    ),
                   const SizedBox(height: 8),
                   Text(
                     '${_leaveBalanceText(_locale, 'تاريخ الرصيد', 'Balance as of', 'Solde au')}: ${balance['as_of']}',
@@ -877,11 +915,12 @@ final class _EmployeeLeaveBalanceViewState
             ),
           ),
         ],
-        EmployeeLeaveBalanceOpeningWorkflow(
-          company: widget.company,
-          employee: widget.employee,
-        ),
-        if (_leaveType != null)
+        if (_leaveType != 'compensatory')
+          EmployeeLeaveBalanceOpeningWorkflow(
+            company: widget.company,
+            employee: widget.employee,
+          ),
+        if (_leaveType != null && _leaveType != 'compensatory')
           EmployeeLeaveBalanceAdjustmentWorkflow(
             key: ValueKey('employee-leave-adjustment-${widget.employee.id}-$_leaveType'),
             company: widget.company,

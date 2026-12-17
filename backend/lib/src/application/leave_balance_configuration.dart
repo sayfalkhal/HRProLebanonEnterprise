@@ -77,7 +77,7 @@ final class LeaveBalanceRule {
     return value;
   }
 
-  static List<LeaveBalanceRule> parse(Object? value) {
+  static List<LeaveBalanceRule> parse(Object? value, {bool allowMinutes = false}) {
     if (value is! Map<String, dynamic>) throw const LeaveBalanceConfiguration();
     if (value.isEmpty) return const [];
     final consumes = consumesBalance(value);
@@ -93,11 +93,15 @@ final class LeaveBalanceRule {
     final ids = <String>{};
     return [
       for (final raw in rawRules)
-        _parseRule(raw, ids),
+        _parseRule(raw, ids, allowMinutes: allowMinutes),
     ];
   }
 
-  static LeaveBalanceRule _parseRule(Object? raw, Set<String> ids) {
+  static LeaveBalanceRule _parseRule(
+    Object? raw,
+    Set<String> ids, {
+    required bool allowMinutes,
+  }) {
     if (raw is! Map<String, dynamic> ||
         !_keys(raw, {
           'rule_id',
@@ -147,7 +151,11 @@ final class LeaveBalanceRule {
 
     final amount = _decimal(raw['amount_per_period']);
     final unit = raw['unit'];
-    if (unit is! String || !{'days', 'hours'}.contains(unit)) {
+    if (unit is! String ||
+        !{'days', 'hours', if (allowMinutes) 'minutes'}.contains(unit)) {
+      throw const LeaveBalanceConfiguration();
+    }
+    if (unit == 'minutes' && !_wholeMinutes(amount)) {
       throw const LeaveBalanceConfiguration();
     }
 
@@ -231,6 +239,9 @@ final class LeaveBalanceRule {
         throw const LeaveBalanceConfiguration();
       }
       carryoverMaximum = _decimal(carryover['maximum_units']);
+      if (unit == 'minutes' && !_wholeMinutes(carryoverMaximum)) {
+        throw const LeaveBalanceConfiguration();
+      }
       resetAnchor = _resetAnchor(carryover['reset_anchor']);
     } else {
       throw const LeaveBalanceConfiguration();
@@ -267,6 +278,9 @@ final class LeaveBalanceRule {
         throw const LeaveBalanceConfiguration();
       }
       balanceCap = _decimal(cap['maximum_units']);
+      if (unit == 'minutes' && !_wholeMinutes(balanceCap)) {
+        throw const LeaveBalanceConfiguration();
+      }
     } else {
       throw const LeaveBalanceConfiguration();
     }
@@ -284,7 +298,13 @@ final class LeaveBalanceRule {
         throw const LeaveBalanceConfiguration();
       }
       maximumDebt = _decimal(negative['maximum_debt']);
+      if (unit == 'minutes' && !_wholeMinutes(maximumDebt)) {
+        throw const LeaveBalanceConfiguration();
+      }
     } else {
+      throw const LeaveBalanceConfiguration();
+    }
+    if (unit == 'minutes' && negativeBalanceMode != 'forbidden') {
       throw const LeaveBalanceConfiguration();
     }
 
@@ -381,6 +401,9 @@ final class LeaveBalanceRule {
 
   static bool _isZero(String value) =>
       value.replaceAll('.', '').split('').every((digit) => digit == '0');
+
+  static bool _wholeMinutes(String value) =>
+      RegExp(r'^(?:0|[1-9][0-9]{0,17})$').hasMatch(value);
 
   static String _resetAnchor(Object? value) {
     if (value is! String ||

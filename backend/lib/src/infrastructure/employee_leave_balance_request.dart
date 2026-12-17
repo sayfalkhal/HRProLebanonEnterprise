@@ -58,6 +58,15 @@ final class EmployeeLeaveBalanceRequest {
         }
         final leaveType = _leaveType(request.uri.queryParameters['leave_type']);
         final asOf = _date(request.uri.queryParameters['as_of']);
+        if (leaveType == 'compensatory') {
+          jsonReply(request.response, 200, await _compensatoryBalance(
+            actor: actor,
+            company: company,
+            employee: employee,
+            asOf: asOf,
+          ));
+          return true;
+        }
         jsonReply(request.response, 200, await engine.balance(
           actor: actor,
           company: company,
@@ -223,6 +232,80 @@ final class EmployeeLeaveBalanceRequest {
     }
     return true;
   }
+
+  Future<Map<String, dynamic>> _compensatoryBalance({
+    required String actor,
+    required String company,
+    required String employee,
+    required String asOf,
+  }) => store.pool.runTx((tx) async {
+    await tx.execute(
+      Sql.named("SELECT set_config('hr.actor_id',@actor,true)"),
+      parameters: {'actor': actor},
+    );
+    final access = await tx.execute(
+      Sql.named('''
+        SELECT EXISTS (SELECT 1 FROM hr.employee
+          WHERE company_id=CAST(@company AS uuid) AND id=CAST(@employee AS uuid)
+            AND archived_at IS NULL),
+          (hr.employee_has_access(CAST(@company AS uuid),CAST(@employee AS uuid),'employee.read')
+            OR hr.employee_has_access(CAST(@company AS uuid),CAST(@employee AS uuid),'employee.manage')),
+          hr.attendance_employee_has_access(CAST(@company AS uuid),CAST(@employee AS uuid),'employee.read_sensitive')
+      '''),
+      parameters: {'company': company, 'employee': employee},
+    );
+    if (access.single[0] != true) throw const OperationConflict();
+    if (access.single[1] != true || access.single[2] != true) {
+      throw const OperationDenied();
+    }
+    final rows = await tx.execute(
+      Sql.named('''
+        SELECT COALESCE((SELECT sum(c.minutes_delta+COALESCE(
+              (SELECT sum(e.minutes_delta)
+               FROM hr.employee_compensatory_leave_ledger e
+               WHERE e.company_id=c.company_id
+                 AND e.credit_entry_id=c.id
+                 AND e.effective_on<=CAST(@as_of AS date)),0))
+            FROM hr.employee_compensatory_leave_ledger c
+            WHERE c.company_id=CAST(@company AS uuid)
+              AND c.employee_id=CAST(@employee AS uuid)
+              AND c.event_type='credit'
+              AND c.effective_on<=CAST(@as_of AS date)
+              AND (c.expires_on IS NULL OR c.expires_on>CAST(@as_of AS date))),0)::bigint,
+          (SELECT count(*)::bigint FROM hr.employee_compensatory_leave_ledger
+            WHERE company_id=CAST(@company AS uuid)
+              AND employee_id=CAST(@employee AS uuid)
+              AND effective_on<=CAST(@as_of AS date))
+      '''),
+      parameters: {
+        'company': company,
+        'employee': employee,
+        'as_of': asOf,
+      },
+    );
+    final policy = await tx.execute(
+      Sql.named('''
+        SELECT version,effective_from::text,expiry_mode,expiry_days
+        FROM hr.company_compensatory_leave_policy
+        WHERE company_id=CAST(@company AS uuid)
+          AND effective_from<=CAST(@as_of AS date)
+        ORDER BY effective_from DESC,version DESC LIMIT 1
+      '''),
+      parameters: {'company': company, 'as_of': asOf},
+    );
+    final selected = policy.isEmpty ? null : policy.single;
+    return {
+      'leave_type': 'compensatory',
+      'balance': (rows.single[0] as int).toString(),
+      'unit': 'minutes',
+      'as_of': asOf,
+      'policy_version': selected?[0],
+      'policy_effective_from': selected?[1],
+      if (selected != null) 'expiry_mode': selected[2],
+      if (selected != null && selected[3] != null) 'expiry_days': selected[3],
+      'ledger_version': (rows.single[1] as int).toString(),
+    };
+  });
 
   static Future<Map<String, dynamic>> _body(HttpRequest request) async {
     if (request.headers.contentType?.mimeType != 'application/json') {

@@ -22,7 +22,9 @@ final class EmployeeLeaveBalanceEngine {
   final FieldCipher cipher;
   final IdempotentOperations operations;
 
-  static const leaveTypes = {'annual', 'sick', 'unpaid', 'personal', 'other'};
+  static const leaveTypes = {
+    'annual', 'sick', 'unpaid', 'personal', 'other', 'compensatory',
+  };
   static const _maxPeriods = 100;
   static const _maxDays = 36600;
 
@@ -77,6 +79,11 @@ final class EmployeeLeaveBalanceEngine {
     required String startsOn,
     required String endsOn,
   }) async {
+    if (leaveType == 'compensatory') {
+      // Compensatory requests carry a validated integer requested_minutes
+      // value and must use previewCompensatoryMinutesWithinTransaction.
+      throw const LeaveBalanceUnresolved();
+    }
     if (!leaveTypes.contains(leaveType)) {
       throw const LeaveBalanceUnresolved();
     }
@@ -219,6 +226,16 @@ final class EmployeeLeaveBalanceEngine {
         quantityMicros = BigInt.zero;
       } else if (rule.unit == 'days') {
         quantityMicros = BigInt.from(1000000);
+      } else if (rule.unit == 'minutes' &&
+          leaveType == 'compensatory' &&
+          rule.basisKind == 'scheduled_work_day') {
+        scheduledMinutes = _consumptionScheduledMinutes(schedule);
+        if (scheduledMinutes == null ||
+            scheduledMinutes <= 0 ||
+            scheduledMinutes > 1440) {
+          throw const LeaveBalanceUnresolved();
+        }
+        quantityMicros = BigInt.from(scheduledMinutes) * BigInt.from(1000000);
       } else if (rule.unit == 'hours' &&
           rule.basisKind == 'scheduled_work_day') {
         scheduledMinutes = _consumptionScheduledMinutes(schedule);
@@ -259,6 +276,84 @@ final class EmployeeLeaveBalanceEngine {
       'quantity': _consumptionDecimal(totalMicros),
       'daily_facts': dailyFacts,
     };
+  }
+
+  /// Returns an exact compensatory leave debit without converting the request
+  /// through days, hours, schedules, or cash factors.
+  Future<Map<String, dynamic>> previewCompensatoryMinutesWithinTransaction(
+    Session tx, {
+    required String company,
+    required String employee,
+    required String startsOn,
+    required String endsOn,
+    required int requestedMinutes,
+  }) async {
+    if (requestedMinutes <= 0 || requestedMinutes > 2147483647) {
+      throw const LeaveBalanceUnresolved();
+    }
+    final first = _date(startsOn);
+    final last = _date(endsOn);
+    final dayCount = last.difference(first).inDays + 1;
+    if (dayCount < 1 || dayCount > _maxDays) {
+      throw const LeaveBalanceUnresolved();
+    }
+    await _authorizeEmployee(tx, company, employee, manage: true);
+    return {
+      'consumes_balance': true,
+      'unit': 'minutes',
+      'quantity': requestedMinutes.toString(),
+      'requested_minutes': requestedMinutes,
+      'daily_facts': const <Map<String, dynamic>>[],
+    };
+  }
+
+  /// Enforces the existing leave-approval scope and open-period protections
+  /// for compensatory requests without deriving an entitlement or debit.
+  Future<void> validateCompensatoryApprovalWithinTransaction(
+    Session tx, {
+    required String company,
+    required String employee,
+    required String startsOn,
+    required String endsOn,
+  }) async {
+    final first = _date(startsOn);
+    final last = _date(endsOn);
+    final dayCount = last.difference(first).inDays + 1;
+    if (dayCount < 1 || dayCount > _maxDays) {
+      throw const LeaveBalanceUnresolved();
+    }
+    await _authorizeEmployee(tx, company, employee, manage: true);
+    await lockAttendanceCompany(tx, company);
+    final scoped = await tx.execute(
+      Sql.named('''
+        SELECT branch_id::text,status FROM hr.employee
+        WHERE company_id=CAST(@company AS uuid)
+          AND id=CAST(@employee AS uuid) AND archived_at IS NULL
+        FOR SHARE
+      '''),
+      parameters: {'company': company, 'employee': employee},
+    );
+    if (scoped.length != 1 || scoped.single[1] != 'active') {
+      throw const OperationConflict();
+    }
+    final branch = scoped.single[0] as String?;
+    final attendanceOpen = await tx.execute(
+      Sql.named('''
+        SELECT COALESCE(bool_and(hr.attendance_period_is_open(
+          CAST(@company AS uuid),CAST(@branches AS uuid[]),
+          (days.day::date + TIME '12:00') AT TIME ZONE 'Asia/Beirut'
+        )),false)
+        FROM generate_series(CAST(@starts AS date),CAST(@ends AS date),
+          interval '1 day') days(day)
+      '''),
+      parameters: {
+        'company': company,
+        'branches': branch == null ? null : [branch],
+        'starts': startsOn,
+        'ends': endsOn,
+      },
+    );
+    if (attendanceOpen.single[0] != true) throw const OperationConflict();
   }
 
   String _consumptionDecimal(BigInt micros) {
@@ -312,6 +407,58 @@ final class EmployeeLeaveBalanceEngine {
   }) => pool.runTx((tx) async {
     await _actor(tx, actor);
     await _authorizeEmployee(tx, company, employee, manage: false);
+    if (leaveType == 'compensatory') {
+      final asOfDate = _date(asOf);
+      final rows = await tx.execute(
+        Sql.named('''
+          SELECT COALESCE(sum(CASE
+              WHEN movement.event_type='expiry' THEN 0
+              WHEN movement.event_type='credit'
+                AND movement.expires_on IS NOT NULL
+                AND movement.expires_on<=CAST(@as_of AS date) THEN 0
+              WHEN movement.event_type='reversal' AND EXISTS (
+                SELECT 1 FROM hr.employee_compensatory_leave_ledger source
+                WHERE source.company_id=movement.company_id
+                  AND source.id=movement.reverses_entry_id
+                  AND source.event_type='credit'
+                  AND source.expires_on IS NOT NULL
+                  AND source.expires_on<=CAST(@as_of AS date)
+              ) THEN 0
+              WHEN movement.event_type IN ('consumption','consumption_reversal') AND EXISTS (
+                SELECT 1
+                FROM hr.employee_compensatory_leave_ledger source
+                WHERE source.company_id=movement.company_id
+                  AND source.id=COALESCE(movement.credit_entry_id,(
+                    SELECT original.credit_entry_id
+                    FROM hr.employee_compensatory_leave_ledger original
+                    WHERE original.company_id=movement.company_id
+                      AND original.id=movement.reverses_entry_id
+                  ))
+                  AND source.event_type='credit'
+                  AND source.expires_on IS NOT NULL
+                  AND source.expires_on<=CAST(@as_of AS date)
+              ) THEN 0
+              WHEN movement.effective_on<=CAST(@as_of AS date) THEN movement.minutes_delta
+              ELSE 0 END),0)::bigint,
+            count(*) FILTER (WHERE movement.effective_on<=CAST(@as_of AS date))::integer
+          FROM hr.employee_compensatory_leave_ledger movement
+          WHERE movement.company_id=CAST(@company AS uuid)
+            AND movement.employee_id=CAST(@employee AS uuid)
+        '''),
+        parameters: {
+          'company': company,
+          'employee': employee,
+          'as_of': _dateKey(asOfDate),
+        },
+      );
+      return {
+        'leave_type': 'compensatory',
+        'balance': (rows.single[0] as int).toString(),
+        'unit': 'minutes',
+        'ledger_version': rows.single[1] as int,
+        'as_of': asOf,
+      };
+    }
     final policies = await _policies(tx, company, employee, leaveType);
     final policy = _policyAt(policies, asOf);
     if (policy == null) throw const LeaveBalanceUnresolved();
@@ -385,6 +532,7 @@ final class EmployeeLeaveBalanceEngine {
     required String leaveType,
     required String effectiveOn,
   }) => pool.runTx((tx) async {
+    if (leaveType == 'compensatory') throw const OperationConflict();
     await _actor(tx, actor);
     await _authorizeEmployee(
       tx, company, employee, manage: true, requireActive: true,
@@ -460,6 +608,256 @@ final class EmployeeLeaveBalanceEngine {
     };
   });
 
+  /// Posts the exact minute allocations for one approved compensatory request.
+  ///
+  /// The leave approval transaction supplies explicit source-credit legs. This
+  /// method does not choose a conversion, expiration period, or allocation
+  /// order: callers must derive the exact minute total from the approved
+  /// request and the company's explicit compensatory policy. The database
+  /// trigger rechecks the employee, source credit, remaining balance, expiry,
+  /// scope, and operation while the same transaction is open.
+  Future<List<Map<String, dynamic>>> consumeCompensatoryWithinTransaction({
+    required Session tx,
+    required String actor,
+    required String company,
+    required String employee,
+    required String leave,
+    required String effectiveOn,
+    required int leaveVersion,
+    required int requestedMinutes,
+    required String operation,
+    required List<Map<String, dynamic>> allocations,
+  }) async {
+    if (allocations.isEmpty || leaveVersion < 1 || requestedMinutes < 1) {
+      throw const OperationConflict();
+    }
+    _date(effectiveOn);
+    await _actor(tx, actor);
+    await tx.execute(
+      Sql.named("SELECT set_config('hr.operation_id',@operation,true)"),
+      parameters: {'operation': operation},
+    );
+    await _authorizeEmployee(tx, company, employee, manage: true);
+    await _lockLedger(tx, company, employee, 'compensatory');
+    final employeeLock = await tx.execute(
+      Sql.named('''
+        SELECT id FROM hr.employee
+        WHERE company_id=CAST(@company AS uuid)
+          AND id=CAST(@employee AS uuid) AND archived_at IS NULL
+        FOR UPDATE
+      '''),
+      parameters: {'company': company, 'employee': employee},
+    );
+    if (employeeLock.length != 1) throw const OperationConflict();
+    final request = await tx.execute(
+      Sql.named('''
+        SELECT starts_on::text,ends_on::text FROM hr.employee_leave
+        WHERE company_id=CAST(@company AS uuid)
+          AND employee_id=CAST(@employee AS uuid)
+          AND id=CAST(@leave AS uuid) AND leave_type='compensatory'
+          AND status='approved' AND version=@version
+          AND starts_on<=CAST(@date AS date) AND ends_on>=CAST(@date AS date)
+        FOR KEY SHARE
+      '''),
+      parameters: {
+        'company': company,
+        'employee': employee,
+        'leave': leave,
+        'version': leaveVersion,
+        'date': effectiveOn,
+      },
+    );
+    if (request.length != 1 || request.single[0] != effectiveOn) {
+      throw const OperationConflict();
+    }
+    final leaveEndsOn = request.single[1] as String;
+
+    final seenCredits = <String>{};
+    final rows = <Map<String, dynamic>>[];
+    var allocatedMinutes = 0;
+    for (final allocation in allocations) {
+      final credit = allocation['credit_entry_id'];
+      final minutes = allocation['minutes'];
+      if (credit is! String ||
+          !RegExp(
+            r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
+          ).hasMatch(credit) ||
+          !seenCredits.add(credit.toLowerCase()) ||
+          minutes is! int ||
+          minutes <= 0) {
+        throw const OperationConflict();
+      }
+      if (minutes > requestedMinutes - allocatedMinutes) {
+        throw const OperationConflict();
+      }
+      allocatedMinutes += minutes;
+      final eligibleCredit = await tx.execute(
+        Sql.named('''
+          SELECT id FROM hr.employee_compensatory_leave_ledger
+          WHERE company_id=CAST(@company AS uuid)
+            AND employee_id=CAST(@employee AS uuid)
+            AND id=CAST(@credit AS uuid) AND event_type='credit'
+            AND effective_on<=CAST(@date AS date)
+            AND (expires_on IS NULL OR expires_on>CAST(@leave_ends AS date))
+          FOR UPDATE
+        '''),
+        parameters: {
+          'company': company,
+          'employee': employee,
+          'credit': credit,
+          'date': effectiveOn,
+          'leave_ends': leaveEndsOn,
+        },
+      );
+      if (eligibleCredit.length != 1) throw const OperationConflict();
+      final idempotencyKey =
+          'compensatory-consumption:v1:$leave:${credit.toLowerCase()}';
+      final inserted = await tx.execute(
+        Sql.named('''
+          INSERT INTO hr.employee_compensatory_leave_ledger(
+            company_id,employee_id,event_type,minutes_delta,credit_entry_id,
+            leave_id,effective_on,idempotency_key,operation_id,created_by)
+          VALUES(CAST(@company AS uuid),CAST(@employee AS uuid),'consumption',
+            -@minutes,CAST(@credit AS uuid),CAST(@leave AS uuid),
+            CAST(@date AS date),@idempotency,CAST(@operation AS uuid),
+            CAST(@actor AS uuid))
+          RETURNING id::text,minutes_delta
+        '''),
+        parameters: {
+          'company': company,
+          'employee': employee,
+          'minutes': minutes,
+          'credit': credit,
+          'leave': leave,
+          'date': effectiveOn,
+          'idempotency': idempotencyKey,
+          'operation': operation,
+          'actor': actor,
+        },
+      );
+      if (inserted.length != 1) throw const OperationConflict();
+      rows.add({
+        'id': inserted.single[0],
+        'credit_entry_id': credit.toLowerCase(),
+        'minutes': minutes,
+      });
+    }
+    if (allocatedMinutes != requestedMinutes) {
+      throw const OperationConflict();
+    }
+    return rows;
+  }
+
+  /// Restores minutes consumed by a cancelled compensatory leave as new
+  /// append-only entries. Each original consumption is reversed at most once.
+  Future<List<Map<String, dynamic>>> reverseCompensatoryConsumptionWithinTransaction({
+    required Session tx,
+    required String actor,
+    required String company,
+    required String employee,
+    required String leave,
+    required int cancelledLeaveVersion,
+    required String effectiveOn,
+    required String operation,
+  }) async {
+    if (cancelledLeaveVersion < 2) throw const OperationConflict();
+    _date(effectiveOn);
+    await _actor(tx, actor);
+    await tx.execute(
+      Sql.named("SELECT set_config('hr.operation_id',@operation,true)"),
+      parameters: {'operation': operation},
+    );
+    await _authorizeEmployee(tx, company, employee, manage: true);
+    await _lockLedger(tx, company, employee, 'compensatory');
+    final employeeLock = await tx.execute(
+      Sql.named('''
+        SELECT id FROM hr.employee
+        WHERE company_id=CAST(@company AS uuid)
+          AND id=CAST(@employee AS uuid) AND archived_at IS NULL
+        FOR UPDATE
+      '''),
+      parameters: {'company': company, 'employee': employee},
+    );
+    if (employeeLock.length != 1) throw const OperationConflict();
+    final cancelled = await tx.execute(
+      Sql.named('''
+        SELECT 1 FROM hr.employee_leave l
+        JOIN hr.employee_leave_history h
+          ON h.company_id=l.company_id AND h.employee_id=l.employee_id
+          AND h.leave_id=l.id AND h.version=l.version
+          AND h.previous_status='approved' AND h.new_status='cancelled'
+        WHERE l.company_id=CAST(@company AS uuid)
+          AND l.employee_id=CAST(@employee AS uuid)
+          AND l.id=CAST(@leave AS uuid) AND l.leave_type='compensatory'
+          AND l.status='cancelled' AND l.version=@version
+        FOR KEY SHARE OF l
+      '''),
+      parameters: {
+        'company': company,
+        'employee': employee,
+        'leave': leave,
+        'version': cancelledLeaveVersion,
+      },
+    );
+    if (cancelled.length != 1) throw const OperationConflict();
+    final consumed = await tx.execute(
+      Sql.named('''
+        SELECT c.id::text,c.credit_entry_id::text,-c.minutes_delta
+        FROM hr.employee_compensatory_leave_ledger c
+        WHERE c.company_id=CAST(@company AS uuid)
+          AND c.employee_id=CAST(@employee AS uuid)
+          AND c.leave_id=CAST(@leave AS uuid)
+          AND c.event_type='consumption'
+          AND NOT EXISTS (
+            SELECT 1 FROM hr.employee_compensatory_leave_ledger r
+            WHERE r.company_id=c.company_id
+              AND r.event_type='consumption_reversal'
+              AND r.reverses_entry_id=c.id)
+        ORDER BY c.credit_entry_id,c.id
+        FOR UPDATE OF c
+      '''),
+      parameters: {
+        'company': company,
+        'employee': employee,
+        'leave': leave,
+      },
+    );
+    final rows = <Map<String, dynamic>>[];
+    for (final consumption in consumed) {
+      final id = consumption[0] as String;
+      final credit = consumption[1] as String;
+      final minutes = consumption[2] as int;
+      final inserted = await tx.execute(
+        Sql.named('''
+          INSERT INTO hr.employee_compensatory_leave_ledger(
+            company_id,employee_id,event_type,minutes_delta,credit_entry_id,
+            leave_id,reverses_entry_id,effective_on,idempotency_key,
+            operation_id,created_by)
+          VALUES(CAST(@company AS uuid),CAST(@employee AS uuid),
+            'consumption_reversal',@minutes,CAST(@credit AS uuid),
+            CAST(@leave AS uuid),CAST(@consumption AS uuid),CAST(@date AS date),
+            @idempotency,CAST(@operation AS uuid),CAST(@actor AS uuid))
+          RETURNING id::text
+        '''),
+        parameters: {
+          'company': company,
+          'employee': employee,
+          'minutes': minutes,
+          'credit': credit,
+          'leave': leave,
+          'consumption': id,
+          'date': effectiveOn,
+          'idempotency': 'compensatory-consumption-reversal:v1:$id',
+          'operation': operation,
+          'actor': actor,
+        },
+      );
+      if (inserted.length != 1) throw const OperationConflict();
+      rows.add({'id': inserted.single[0], 'reverses_id': id, 'minutes': minutes});
+    }
+    return rows;
+  }
+
   Future<Map<String, dynamic>> accrue({
     required String actor,
     required String company,
@@ -483,6 +881,7 @@ final class EmployeeLeaveBalanceEngine {
       ledgerVersion,
     ]),
     mutate: (tx) async {
+      if (leaveType == 'compensatory') throw const OperationConflict();
       await _actor(tx, actor);
       await _lockLedger(tx, company, employee, leaveType);
       await _authorizeEmployee(tx, company, employee, manage: true);
@@ -718,6 +1117,7 @@ final class EmployeeLeaveBalanceEngine {
       cipher.fingerprint(reason),
     ]),
     mutate: (tx) async {
+      if (leaveType == 'compensatory') throw const OperationConflict();
       await _actor(tx, actor);
       await _authorizeEmployee(tx, company, employee, manage: true);
       // Serialize prepare requests for this employee/leave type so the
@@ -1024,6 +1424,7 @@ final class EmployeeLeaveBalanceEngine {
     permission: 'employee.manage',
     scopePermissions: const ['employee.manage', 'employee.read_sensitive'],
     resolveScopeBranches: (tx) async {
+      if (leaveType == 'compensatory') throw const OperationConflict();
       if (approvedLeaveId == null) {
         if (expectedPolicyId != null || expectedPolicyVersion != null ||
             expectedRuleId != null) {
@@ -1360,6 +1761,7 @@ final class EmployeeLeaveBalanceEngine {
     required String operation,
     required String effectiveOn,
   }) async {
+    if (leaveType == 'compensatory') throw const OperationConflict();
     _date(effectiveOn);
     await _authorizeEmployee(tx, company, employee, manage: true);
     await _lockLedger(tx, company, employee, leaveType);
@@ -1801,7 +2203,10 @@ final class EmployeeLeaveBalanceEngine {
           throw const LeaveBalanceConfiguration();
         }
         decoded = Map<String, dynamic>.from(raw);
-        rules = LeaveBalanceRule.parse(decoded);
+        rules = LeaveBalanceRule.parse(
+          decoded,
+          allowMinutes: leaveType == 'compensatory',
+        );
         LeaveBalanceRule.validateEffectiveBoundary(row[2] as String, rules);
       } on FormatException {
         throw const LeaveBalanceUnresolved();
@@ -1856,7 +2261,7 @@ final class EmployeeLeaveBalanceEngine {
     if (LeaveBalanceRule.consumesBalance(configuration) != true) {
       throw const LeaveBalanceUnresolved();
     }
-    final rules = LeaveBalanceRule.parse(configuration);
+    final rules = LeaveBalanceRule.parse(configuration, allowMinutes: true);
     if (rules.isEmpty) throw const LeaveBalanceUnresolved();
     final context = history ?? await _readHistory(tx, company, employee, date);
     final serviceState = context.serviceStateOn(date);
