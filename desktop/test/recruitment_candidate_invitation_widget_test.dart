@@ -257,6 +257,33 @@ void main() {
       expect(find.textContaining('issued'), findsNothing);
     });
 
+    testWidgets('ignores unexpected candidate PII fields in invitation responses', (
+      tester,
+    ) async {
+      final server = _InvitationServer(
+        manageCapability: false,
+        initialItems: [
+          {
+            ..._invitation(),
+            'candidate_name': 'Synthetic Candidate Secret',
+            'candidate_email': 'candidate@example.invalid',
+            'candidate_phone': '+96100000000',
+            'resume_url': 'https://server.example.invalid/private-resume',
+          },
+        ],
+      );
+      await tester.pumpWidget(_app(server));
+      await _settle(tester);
+
+      expect(find.byKey(const ValueKey('candidate-invitation-invitation-synthetic-1')), findsOneWidget);
+      expect(find.textContaining('Synthetic Candidate Secret'), findsNothing);
+      expect(find.textContaining('candidate@example.invalid'), findsNothing);
+      expect(find.textContaining('+96100000000'), findsNothing);
+      expect(find.textContaining('private-resume'), findsNothing);
+      expect(find.byType(TextFormField), findsNothing);
+      expect(find.byKey(const ValueKey('candidate-profile-submit-disabled')), findsOneWidget);
+    });
+
     for (final capability in <bool?>[null, false]) {
       testWidgets(
         'fails closed for manage capability $capability',
@@ -403,6 +430,8 @@ void main() {
       );
       expect(button.onPressed, isNull);
       expect(find.byType(TextFormField), findsNothing);
+      expect(find.byKey(const ValueKey('candidate-invitation-issue')), findsNothing);
+      expect(find.textContaining('candidate@example.invalid'), findsNothing);
     });
 
     test('source keeps one-time secrets transient and excludes persistence/copy/logging', () {

@@ -34,11 +34,12 @@ const _collectionPath =
 const _detailPath = '$_collectionPath/$_claimId';
 
 EmployeeRecord _employee({
+  String id = _employeeId,
   bool canManage = false,
   bool canReadSensitive = true,
   String? branchId,
 }) => EmployeeRecord(
-  id: _employeeId,
+  id: id,
   employeeNo: 'F42-001',
   status: 'active',
   hireDate: '2025-01-01',
@@ -70,13 +71,14 @@ Map<String, dynamic> _capabilities({
 };
 
 Map<String, dynamic> _claimMetadata({
+  String id = _claimId,
   String status = 'draft',
   int version = 1,
   int revision = 1,
   String? branchIdAtSubmission,
   bool includeBranchSnapshot = true,
 }) => {
-  'id': _claimId,
+  'id': id,
   'status': status,
   'version': version,
   'current_revision': revision,
@@ -87,6 +89,8 @@ Map<String, dynamic> _claimMetadata({
 };
 
 Map<String, dynamic> _claimDetail({
+  String claimId = _claimId,
+  String purpose = 'Synthetic original purpose',
   String status = 'draft',
   int version = 1,
   int currentRevision = 1,
@@ -99,6 +103,7 @@ Map<String, dynamic> _claimDetail({
   bool includeBranchSnapshot = true,
 }) => {
   'claim': _claimMetadata(
+    id: claimId,
     status: status,
     version: version,
     revision: currentRevision,
@@ -115,7 +120,7 @@ Map<String, dynamic> _claimDetail({
           'category_id': categoryId,
           'project_reference': null,
           'cost_center_id': null,
-          'purpose': 'Synthetic original purpose',
+          'purpose': purpose,
           'created_by': 'expense-claims-actor',
           'created_at': '2026-12-04T12:00:00Z',
         },
@@ -345,6 +350,94 @@ Future<void> _fillRequiredDraft(
 }
 
 void main() {
+  testWidgets('switching employee scope clears old claim details', (tester) async {
+    const otherEmployeeId = '91000000-0000-4000-a000-000000000002';
+    final firstCollectionPath = _collectionPath;
+    final secondCollectionPath =
+        '/v1/companies/company-id/employees/$otherEmployeeId/expense-claims';
+    final pendingOldDetail = Completer<http.Response>();
+    final pendingSecondCollection = Completer<http.Response>();
+    var firstDetailReads = 0;
+    final client = MockClient((request) async {
+      if (request.method == 'GET' && request.url.path == firstCollectionPath) {
+        return _json(
+          _collection(
+            canRead: true,
+            canCreateDraft: false,
+            canReviseDraft: false,
+            canWithdrawDraft: false,
+            claims: [_claimMetadata()],
+          ),
+          200,
+        );
+      }
+      if (request.method == 'GET' && request.url.path == secondCollectionPath) {
+        return pendingSecondCollection.future;
+      }
+      if (request.method == 'GET' && request.url.path == _detailPath) {
+        firstDetailReads++;
+        if (firstDetailReads == 1) {
+          return _json(
+            _claimDetail(purpose: 'Employee A private purpose'),
+            200,
+          );
+        }
+        return pendingOldDetail.future;
+      }
+      return _json({'error': 'not_found'}, 404);
+    });
+    final host = HostClient(
+      Uri.parse('https://server200:8788'),
+      client,
+      allowLoopbackHttp: false,
+    );
+    await tester.binding.setSurfaceSize(const Size(1500, 1000));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(_app(host));
+    await tester.pumpAndSettle();
+    final claimsTab = find.text('Expense Claims').last;
+    await tester.ensureVisible(claimsTab);
+    await tester.tap(claimsTab);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(ValueKey('expense-claim-row-$_claimId')));
+    await tester.pumpAndSettle();
+    expect(find.text('Employee A private purpose'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('expense-claim-refresh')));
+    await tester.pump();
+    await tester.pump();
+    expect(firstDetailReads, 2);
+    expect(find.text('Employee A private purpose'), findsNothing);
+
+    await tester.pumpWidget(
+      _app(host, employee: _employee(id: otherEmployeeId)),
+    );
+    await tester.pump();
+    expect(find.text('Employee A private purpose'), findsNothing);
+    expect(find.byKey(ValueKey('expense-claim-row-$_claimId')), findsNothing);
+
+    pendingOldDetail.complete(
+      _json(_claimDetail(purpose: 'Late Employee A private purpose'), 200),
+    );
+    pendingSecondCollection.complete(
+      _json(
+        _collection(
+          canRead: true,
+          canCreateDraft: false,
+          canReviseDraft: false,
+          canWithdrawDraft: false,
+        ),
+        200,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Employee A private purpose'), findsNothing);
+    expect(find.text('Late Employee A private purpose'), findsNothing);
+    expect(tester.takeException(), isNull);
+    client.close();
+  });
+
   testWidgets('unknown claim status and history event are localized in English', (
     tester,
   ) async {

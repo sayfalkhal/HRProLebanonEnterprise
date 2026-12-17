@@ -484,18 +484,30 @@ final class EmployeeWorkSchedules {
     required String effectiveFrom,
     required Map<String, Object?> schedule,
   }) {
-    final employeeIds =
-        employees.map((employee) => employee.toLowerCase()).toList()..sort();
-    if (employeeIds.isEmpty ||
-        employeeIds.length > 100 ||
-        employeeIds.toSet().length != employeeIds.length) {
-      throw const FormatException('Invalid work schedule group');
-    }
+    final employeeIds = _validatedGroup(
+      employeeIds: employees,
+      effectiveFrom: effectiveFrom,
+    );
     return operations.apply(
       actor: actor,
       company: company,
       operation: operation,
       permission: 'employee.manage',
+      scopePermissions: const ['employee.manage', 'employee.read_sensitive'],
+      requireActiveBranches: true,
+      resolveScopeBranches: (tx) async {
+        await lockAttendanceCompany(tx, company);
+        final rows = await _groupEmployeeRows(
+          tx,
+          company: company,
+          employeeIds: employeeIds,
+          forUpdate: true,
+        );
+        _requireEligibleGroup(rows, employeeIds);
+        final branches = rows.map((row) => row[4] as String?).toSet();
+        if (branches.contains(null)) return null;
+        return branches.cast<String>().toList();
+      },
       canonicalInput: jsonEncode([
         'employee.work_schedule.assign_group',
         employeeIds,
@@ -503,38 +515,42 @@ final class EmployeeWorkSchedules {
         cipher.fingerprint(jsonEncode(schedule)),
       ]),
       mutate: (tx) async {
-        final privateAllowed = await tx.execute(
-          Sql.named(
-            "SELECT hr.can_access(CAST(@company AS uuid),'employee.read_sensitive')",
-          ),
-          parameters: {'company': company},
+        // Branch-scoped authorization is handled by operations.apply above.
+        // Employees without a branch still require both company permissions.
+        final preflight = await _groupEmployeeRows(
+          tx,
+          company: company,
+          employeeIds: employeeIds,
+          forUpdate: false,
         );
-        if (privateAllowed.single[0] != true) throw const OperationDenied();
-        await lockAttendanceCompany(tx, company);
-
-        final employeeRows = await tx.execute(
-          Sql.named('''
-            SELECT e.id::text,e.version,e.status,e.hire_date::text
-            FROM hr.employee e
-            JOIN jsonb_array_elements_text(CAST(@employees AS jsonb)) chosen(id)
-              ON e.id=CAST(chosen.id AS uuid)
-            WHERE e.company_id=CAST(@company AS uuid)
-              AND e.archived_at IS NULL
-            ORDER BY e.id
-            FOR UPDATE OF e
-          '''),
-          parameters: {
-            'company': company,
-            'employees': jsonEncode(employeeIds),
-          },
-        );
-        if (employeeRows.length != employeeIds.length ||
-            employeeRows.any((row) => row[2] != 'active')) {
-          throw const OperationConflict();
+        _requireEligibleGroup(preflight, employeeIds);
+        if (preflight.any((row) => row[4] == null)) {
+          final companyAllowed = await tx.execute(
+            Sql.named('''
+              SELECT hr.can_access(CAST(@company AS uuid),'employee.manage'),
+                     hr.can_access(CAST(@company AS uuid),'employee.read_sensitive')
+            '''),
+            parameters: {'company': company},
+          );
+          if (companyAllowed.single[0] != true ||
+              companyAllowed.single[1] != true) {
+            throw const OperationDenied();
+          }
         }
+        await lockAttendanceCompany(tx, company);
+        final employeeRows = await _groupEmployeeRows(
+          tx,
+          company: company,
+          employeeIds: employeeIds,
+          forUpdate: true,
+        );
+        _requireEligibleGroup(employeeRows, employeeIds);
 
         final changes = <Map<String, dynamic>>[];
         for (final row in employeeRows) {
+          if (effectiveFrom.compareTo(row[3] as String) < 0) {
+            throw const OperationConflict();
+          }
           final change = await _appendChange(
             tx,
             actor: actor,
@@ -550,6 +566,165 @@ final class EmployeeWorkSchedules {
         return {'assigned_count': changes.length, 'changes': changes};
       },
     );
+  }
+
+  Future<Map<String, dynamic>> previewGroup({
+    required String actor,
+    required String company,
+    required List<String> employees,
+    required String effectiveFrom,
+    required Map<String, Object?> schedule,
+  }) async {
+    final employeeIds = _validatedGroup(
+      employeeIds: employees,
+      effectiveFrom: effectiveFrom,
+    );
+    return pool.runTx(
+      (tx) async {
+        await _actor(tx, actor);
+        final employeeRows = await _groupEmployeeRows(
+          tx,
+          company: company,
+          employeeIds: employeeIds,
+          forUpdate: false,
+        );
+        _requireEligibleGroup(employeeRows, employeeIds);
+        for (final row in employeeRows) {
+          final employee = row[0] as String;
+          final branch = row[4] as String?;
+          if (branch != null) {
+            final activeBranch = await tx.execute(
+              Sql.named('''
+                SELECT hr.attendance_branch_is_active(
+                  CAST(@company AS uuid),CAST(@branch AS uuid))
+              '''),
+              parameters: {'company': company, 'branch': branch},
+            );
+            if (activeBranch.single[0] != true) {
+              throw const OperationConflict();
+            }
+          }
+          final allowed = await tx.execute(
+            Sql.named(branch == null
+                ? '''
+                  SELECT hr.can_access(CAST(@company AS uuid),'employee.manage'),
+                         hr.can_access(CAST(@company AS uuid),'employee.read_sensitive')
+                '''
+                : '''
+                  SELECT hr.employee_has_access(CAST(@company AS uuid),
+                    CAST(@employee AS uuid),'employee.manage'),
+                    hr.employee_has_access(CAST(@company AS uuid),
+                    CAST(@employee AS uuid),'employee.read_sensitive')
+                '''),
+            parameters: {'company': company, 'employee': employee},
+          );
+          if (allowed.single[0] != true || allowed.single[1] != true) {
+            throw const OperationDenied();
+          }
+        }
+
+        final conflicts = <Map<String, dynamic>>[];
+        for (final row in employeeRows) {
+          final employee = row[0] as String;
+          final hireDate = row[3] as String;
+          if (effectiveFrom.compareTo(hireDate) < 0) {
+            throw const OperationConflict();
+          }
+          final nextRevision = await _requireUnclosedScheduleDates(
+            tx,
+            company: company,
+            employee: employee,
+            effectiveFrom: effectiveFrom,
+            schedule: schedule,
+          );
+          final employeeConflicts = await collectNewScheduleConflicts(
+            tx,
+            cipher,
+            company: company,
+            employee: employee,
+            hireDate: hireDate,
+            effectiveFrom: effectiveFrom,
+            draft: schedule,
+            overrideKind: null,
+            nextRevision: nextRevision,
+          );
+          for (final conflict in employeeConflicts) {
+            conflicts.add({
+              'employee_id': employee,
+              'date': conflict.date,
+              'start_time': shiftClockTime(conflict.overlap.start),
+              'end_time': shiftClockTime(conflict.overlap.end),
+            });
+          }
+        }
+        conflicts.sort((left, right) {
+          final byDate = (left['date'] as String).compareTo(
+            right['date'] as String,
+          );
+          return byDate != 0
+              ? byDate
+              : (left['employee_id'] as String)
+                  .compareTo(right['employee_id'] as String);
+        });
+        return {'eligible_count': employeeRows.length, 'conflicts': conflicts};
+      },
+      settings: TransactionSettings(
+        isolationLevel: IsolationLevel.repeatableRead,
+        accessMode: AccessMode.readOnly,
+      ),
+    );
+  }
+
+  List<String> _validatedGroup({
+    required List<String> employeeIds,
+    required String effectiveFrom,
+  }) {
+    final ids = employeeIds.map((employee) => employee.toLowerCase()).toList()
+      ..sort();
+    if (ids.isEmpty ||
+        ids.length > 100 ||
+        ids.toSet().length != ids.length ||
+        ids.any((id) => !RegExp(
+          r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$',
+        ).hasMatch(id))) {
+      throw const FormatException('Invalid work schedule group');
+    }
+    final date = DateTime.tryParse(effectiveFrom);
+    if (date == null ||
+        date.toIso8601String().substring(0, 10) != effectiveFrom ||
+        effectiveFrom.compareTo(scheduleDateKey(firstScheduleDate)) < 0 ||
+        effectiveFrom.compareTo(scheduleDateKey(lastScheduleDate)) > 0) {
+      throw const FormatException('Invalid work schedule effective date');
+    }
+    return ids;
+  }
+
+  Future<List<dynamic>> _groupEmployeeRows(
+    Session tx, {
+    required String company,
+    required List<String> employeeIds,
+    required bool forUpdate,
+  }) async => tx.execute(
+    Sql.named('''
+      SELECT e.id::text,e.version,e.status,e.hire_date::text,e.branch_id::text
+      FROM hr.employee e
+      JOIN jsonb_array_elements_text(CAST(@employees AS jsonb)) chosen(id)
+        ON e.id=CAST(chosen.id AS uuid)
+      WHERE e.company_id=CAST(@company AS uuid) AND e.archived_at IS NULL
+      ORDER BY e.id
+      ${forUpdate ? 'FOR UPDATE OF e' : ''}
+    '''),
+    parameters: {'company': company, 'employees': jsonEncode(employeeIds)},
+  );
+
+  void _requireEligibleGroup(
+    List<dynamic> rows,
+    List<String> employeeIds,
+  ) {
+    if (rows.length != employeeIds.length ||
+        rows.any((row) => row[2] != 'active')) {
+      throw const OperationConflict();
+    }
   }
 
   Future<Map<String, dynamic>> swapSchedules({

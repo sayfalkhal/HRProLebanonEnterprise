@@ -9,6 +9,8 @@ import '../data/f44_goal_http_client.dart';
 import '../data/performance_cycle_client.dart';
 import 'branch_directory.dart';
 import 'employee_directory.dart';
+import 'employee_groups_page.dart';
+import 'employee_onboarding_page.dart';
 import 'employee_contracts.dart';
 import 'employee_documents.dart';
 import 'attendance_page.dart';
@@ -410,6 +412,61 @@ class CompanyDashboardPage extends ConsumerWidget {
                                   MaterialPageRoute<void>(
                                     builder: (_) =>
                                         LeaveCalendarPage(company: company),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          if (company.canManageEmployees &&
+                              company.canReadSensitive)
+                            SizedBox(
+                              width: metricWidth,
+                              child: _QuickAccessCard(
+                                key: const ValueKey('dashboard-employee-onboarding-entry'),
+                                title: _text(
+                                  context,
+                                  'تهيئة الموظفين الجدد',
+                                  'Employee onboarding',
+                                  'Intégration des employés',
+                                ),
+                                detail: _text(
+                                  context,
+                                  'إدارة القوالب وبدء التهيئة لموظف مسجل ضمن الشركة.',
+                                  'Manage templates and start onboarding for an existing company employee.',
+                                  'Gérez les modèles et démarrez l’intégration d’un employé déjà enregistré dans l’entreprise.',
+                                ),
+                                icon: Icons.checklist_outlined,
+                                onTap: () => Navigator.of(context).push(
+                                  MaterialPageRoute<void>(
+                                    builder: (_) => EmployeeOnboardingPage(
+                                      company: company,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          if (company.canManageEmployees &&
+                              company.canReadSensitive)
+                            SizedBox(
+                              width: metricWidth,
+                              child: _QuickAccessCard(
+                                key: const ValueKey('dashboard-employee-groups-entry'),
+                                title: _text(
+                                  context,
+                                  'مجموعات الموظفين',
+                                  'Employee groups',
+                                  'Groupes de salariés',
+                                ),
+                                detail: _text(
+                                  context,
+                                  'إدارة المجموعات وعضويات الموظفين المؤرخة.',
+                                  'Manage employee groups and dated memberships.',
+                                  'Gérer les groupes et les adhésions datées.',
+                                ),
+                                icon: Icons.groups_outlined,
+                                onTap: () => Navigator.of(context).push(
+                                  MaterialPageRoute<void>(
+                                    builder: (_) =>
+                                        EmployeeGroupsPage(company: company),
                                   ),
                                 ),
                               ),

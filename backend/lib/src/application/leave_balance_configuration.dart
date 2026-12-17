@@ -113,7 +113,7 @@ final class LeaveBalanceRule {
       if (!_keys(selector, {'kind'}) || selectorId != null) {
         throw const LeaveBalanceConfiguration();
       }
-    } else if ({'employee', 'grade', 'employment_type', 'contract'}
+    } else if ({'employee', 'grade', 'employment_type', 'employee_group', 'contract'}
         .contains(selectorKind)) {
       if (!_keys(selector, {'kind', 'id'})) throw const LeaveBalanceConfiguration();
     } else {
@@ -298,12 +298,15 @@ final class LeaveBalanceRule {
     List<LeaveBalanceRule> rules, {
     String? priorAnchor,
   }) {
-    final date = DateTime.tryParse('${effectiveFrom}T00:00:00Z');
+    final date = _date(effectiveFrom);
     if (date == null) throw const LeaveBalanceConfiguration();
     final anchor = priorAnchor == null
         ? null
-        : DateTime.tryParse('${priorAnchor}T00:00:00Z');
+        : _date(priorAnchor);
     if (priorAnchor != null && anchor == null) {
+      throw const LeaveBalanceConfiguration();
+    }
+    if (anchor != null && !date.isAfter(anchor)) {
       throw const LeaveBalanceConfiguration();
     }
     for (final rule in rules) {
@@ -317,6 +320,18 @@ final class LeaveBalanceRule {
         throw const LeaveBalanceConfiguration();
       }
     }
+  }
+
+  static DateTime? _date(String value) {
+    if (!RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(value)) return null;
+    final date = DateTime.tryParse('${value}T00:00:00Z');
+    if (date == null ||
+        date.year.toString().padLeft(4, '0') != value.substring(0, 4) ||
+        date.month.toString().padLeft(2, '0') != value.substring(5, 7) ||
+        date.day.toString().padLeft(2, '0') != value.substring(8, 10)) {
+      return null;
+    }
+    return date;
   }
 
   static String _uuid(Object? value) {

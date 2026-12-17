@@ -6,6 +6,7 @@ import '../application/idempotent_operations.dart';
 import '../application/leave_balance_configuration.dart';
 import '../application/work_schedule_on_date.dart';
 import '../security/field_cipher.dart';
+import 'attendance_company_lock.dart';
 import 'schedule_timeline.dart';
 
 final class LeaveBalanceUnresolved implements Exception {
@@ -23,6 +24,219 @@ final class EmployeeLeaveBalanceEngine {
   static const leaveTypes = {'annual', 'sick', 'unpaid', 'personal', 'other'};
   static const _maxPeriods = 100;
   static const _maxDays = 36600;
+
+  /// Resolves a full-day leave request into dated candidate quantities.
+  ///
+  /// This read-only step shares the caller's transaction so an approval can
+  /// validate facts before changing the request. The balance policy does not
+  /// say whether a leave type consumes balance. Balance deduction and
+  /// consumption booking are performed by the later atomic integration.
+  Future<Map<String, dynamic>> previewConsumptionWithinTransaction(
+    Session tx, {
+    required String company,
+    required String employee,
+    required String leaveType,
+    required String startsOn,
+    required String endsOn,
+  }) async {
+    if (!leaveTypes.contains(leaveType)) {
+      throw const LeaveBalanceUnresolved();
+    }
+    final first = _date(startsOn);
+    final last = _date(endsOn);
+    final dayCount = last.difference(first).inDays + 1;
+    if (dayCount < 1 || dayCount > _maxDays) {
+      throw const LeaveBalanceUnresolved();
+    }
+    await _authorizeEmployee(tx, company, employee, manage: true);
+    await lockAttendanceCompany(tx, company);
+    final scoped = await tx.execute(
+      Sql.named('''
+        SELECT branch_id::text FROM hr.employee
+        WHERE company_id=CAST(@company AS uuid)
+          AND id=CAST(@employee AS uuid) AND archived_at IS NULL
+        FOR SHARE
+      '''),
+      parameters: {'company': company, 'employee': employee},
+    );
+    if (scoped.length != 1) throw const OperationConflict();
+    final branch = scoped.single[0] as String?;
+    // The approved security-definer guard sees closed attendance periods
+    // while preserving the employee's company or branch write scope.
+    final attendanceOpen = await tx.execute(
+      Sql.named('''
+        SELECT COALESCE(bool_and(hr.attendance_period_is_open(
+          CAST(@company AS uuid),CAST(@branches AS uuid[]),
+          (days.day::date + TIME '12:00') AT TIME ZONE 'Asia/Beirut'
+        )),false)
+        FROM generate_series(CAST(@starts AS date),CAST(@ends AS date),
+          interval '1 day') days(day)
+      '''),
+      parameters: {
+        'company': company,
+        'branches': branch == null ? null : [branch],
+        'starts': startsOn,
+        'ends': endsOn,
+      },
+    );
+    if (attendanceOpen.single[0] != true) throw const OperationConflict();
+
+    final policies = await _policies(tx, company, employee, leaveType);
+    final history = await _readHistory(tx, company, employee, endsOn);
+    final schedules = await readScheduleTimelines(
+      tx,
+      cipher,
+      company: company,
+      employees: [employee],
+      from: startsOn,
+      to: endsOn,
+    );
+    final timeline = schedules[employee];
+    final holidays = await readScheduleHolidays(
+      tx,
+      company: company,
+      employee: employee,
+      from: startsOn,
+      to: endsOn,
+    );
+    String? unit;
+    var totalMicros = BigInt.zero;
+    final dailyFacts = <Map<String, dynamic>>[];
+    for (var day = first;
+        !day.isAfter(last);
+        day = day.add(const Duration(days: 1))) {
+      final date = _dateKey(day);
+      final policy = _policyAt(policies, date);
+      if (policy == null) throw const LeaveBalanceUnresolved();
+      final selected = await _resolveRule(
+        tx,
+        company: company,
+        employee: employee,
+        date: date,
+        configuration: policy.configuration,
+        history: history,
+      );
+      if (selected == null) throw const LeaveBalanceUnresolved();
+      final rule = selected.rule;
+      if (unit != null && unit != rule.unit) {
+        throw const LeaveBalanceUnresolved();
+      }
+      unit = rule.unit;
+
+      final schedule = timeline?.onDay(date);
+      final holiday = holidays[date];
+      for (final source in holiday?.values ?? const <dynamic>[]) {
+        if (source is! Map ||
+            !{'applicable', 'not_applicable'}
+                .contains(source['applicability_status'])) {
+          throw const LeaveBalanceUnresolved();
+        }
+      }
+      final applicableHoliday = applicableHolidayOnDate(holiday);
+      final scheduledWorkday = switch (schedule?['override_kind']) {
+        'work' => true,
+        'rest' => false,
+        _ => isScheduledWorkday(schedule, day.weekday),
+      };
+      if (rule.basisKind == 'scheduled_work_day' && schedule == null) {
+        throw const LeaveBalanceUnresolved();
+      }
+      final excludedHoliday =
+          rule.basisKind == 'scheduled_work_day' &&
+          rule.holidayTreatment == 'exclude_company_holidays' &&
+          applicableHoliday != null &&
+          !holidayRequiresWork(schedule, holiday);
+      final chargeable = rule.basisKind == 'calendar_day'
+          ? true
+          : scheduledWorkday && !excludedHoliday;
+      BigInt quantityMicros;
+      int? scheduledMinutes;
+      if (!chargeable) {
+        quantityMicros = BigInt.zero;
+      } else if (rule.unit == 'days') {
+        quantityMicros = BigInt.from(1000000);
+      } else if (rule.unit == 'hours' &&
+          rule.basisKind == 'scheduled_work_day') {
+        scheduledMinutes = _consumptionScheduledMinutes(schedule);
+        if (scheduledMinutes == null ||
+            scheduledMinutes <= 0 ||
+            scheduledMinutes > 1440) {
+          throw const LeaveBalanceUnresolved();
+        }
+        final numerator = BigInt.from(scheduledMinutes) *
+            BigInt.from(1000000);
+        if (numerator % BigInt.from(60) != BigInt.zero) {
+          // The policy has no approved rounding rule for consumption.
+          throw const LeaveBalanceUnresolved();
+        }
+        quantityMicros = numerator ~/ BigInt.from(60);
+      } else {
+        // Calendar-day hours need an explicit conversion policy.
+        throw const LeaveBalanceUnresolved();
+      }
+      totalMicros += quantityMicros;
+      dailyFacts.add({
+        'date': date,
+        'quantity': _consumptionDecimal(quantityMicros),
+        'unit': rule.unit,
+        'policy_id': policy.id,
+        'policy_version': policy.version,
+        'policy_effective_from': policy.effectiveFrom,
+        'rule_id': rule.id,
+        'scheduled_workday': scheduledWorkday,
+        'holiday_applicable': applicableHoliday != null,
+        if (scheduledMinutes != null) 'scheduled_minutes': scheduledMinutes,
+      });
+    }
+    if (unit == null) throw const LeaveBalanceUnresolved();
+    return {
+      'unit': unit,
+      'quantity': _consumptionDecimal(totalMicros),
+      'daily_facts': dailyFacts,
+    };
+  }
+
+  String _consumptionDecimal(BigInt micros) {
+    final whole = micros ~/ BigInt.from(1000000);
+    final fraction = (micros % BigInt.from(1000000))
+        .toString()
+        .padLeft(6, '0')
+        .replaceFirst(RegExp(r'0+$'), '');
+    return fraction.isEmpty ? '$whole' : '$whole.$fraction';
+  }
+
+  int? _consumptionScheduledMinutes(Map<String, dynamic>? schedule) {
+    if (schedule == null) return null;
+    final required = schedule['required_work_minutes'];
+    if (required is int) return required;
+    // Legacy fixed schedules can be resolved from their normalized clock
+    // fields. Split/rotating shifts require an explicit required-work value.
+    if (schedule['segments'] != null || schedule['type'] == 'rotating') {
+      return null;
+    }
+    final start = schedule['start_time'];
+    final end = schedule['end_time'];
+    if (start is! String || end is! String ||
+        !RegExp(r'^\d{2}:\d{2}$').hasMatch(start) ||
+        !RegExp(r'^\d{2}:\d{2}$').hasMatch(end)) {
+      return null;
+    }
+    final startMinute = int.parse(start.substring(0, 2)) * 60 +
+        int.parse(start.substring(3, 5));
+    final endMinute = int.parse(end.substring(0, 2)) * 60 +
+        int.parse(end.substring(3, 5)) +
+        (schedule['ends_next_day'] == true ? 1440 : 0);
+    if (startMinute >= 1440 || endMinute > 2880 ||
+        endMinute <= startMinute) {
+      return null;
+    }
+    final breaks = schedule['breaks'];
+    if (breaks is List && breaks.isNotEmpty &&
+        schedule['break_policy'] != 'paid') {
+      return null;
+    }
+    return endMinute - startMinute;
+  }
 
   Future<Map<String, dynamic>> balance({
     required String actor,
@@ -1044,6 +1258,7 @@ final class EmployeeLeaveBalanceEngine {
         'employment_type' => context.assignmentOn(context.employmentTypes, date) == null
             ? null
             : context.assignmentOn(context.employmentTypes, date) == rule.selectorId,
+        'employee_group' => context.memberOfGroup(rule.selectorId!, date),
         // A contract outside its inclusive starts_on/ends_on interval is a
         // known non-match; an in-interval date without an explicit event is
         // unknown and follows the same priority fail-closed rule as other
@@ -1077,8 +1292,32 @@ final class EmployeeLeaveBalanceEngine {
       throw const LeaveBalanceUnresolved();
     }
     final top = matching.where((rule) => rule.priority == matching.first.priority).toList();
-    if (top.length != 1) throw const LeaveBalanceUnresolved();
-    return _ResolvedRule(top.single, serviceState);
+    if (top.length > 1 &&
+        top.skip(1).any((rule) => !_sameRuleOutcome(top.first, rule))) {
+      throw const LeaveBalanceUnresolved();
+    }
+    return _ResolvedRule(top.first, serviceState);
+  }
+
+  bool _sameRuleOutcome(LeaveBalanceRule left, LeaveBalanceRule right) {
+    return left.amount == right.amount &&
+        left.unit == right.unit &&
+        left.cadenceKind == right.cadenceKind &&
+        left.customDays == right.customDays &&
+        left.basisKind == right.basisKind &&
+        left.holidayTreatment == right.holidayTreatment &&
+        left.proration == right.proration &&
+        left.roundingMode == right.roundingMode &&
+        left.roundingScale == right.roundingScale &&
+        left.carryoverMode == right.carryoverMode &&
+        left.carryoverMaximum == right.carryoverMaximum &&
+        left.resetAnchor == right.resetAnchor &&
+        left.expiryMode == right.expiryMode &&
+        left.expiryDays == right.expiryDays &&
+        left.balanceCapMode == right.balanceCapMode &&
+        left.balanceCap == right.balanceCap &&
+        left.negativeBalanceMode == right.negativeBalanceMode &&
+        left.maximumDebt == right.maximumDebt;
   }
 
   Future<Map<String, bool?>> _contractEligibilityAsOf(
@@ -1199,7 +1438,19 @@ final class EmployeeLeaveBalanceEngine {
       '''),
       parameters: {'company': company, 'employee': employee, 'through': through},
     );
-    if (gradeRows.length > 5000 || typeRows.length > 5000) {
+    final groupRows = await tx.execute(
+      Sql.named('''
+        SELECT employee_group_id::text,membership_active,effective_from::text
+        FROM hr.employee_group_assignment
+        WHERE company_id=CAST(@company AS uuid) AND employee_id=CAST(@employee AS uuid)
+          AND effective_from<=CAST(@through AS date)
+        ORDER BY employee_group_id,effective_from,created_at,id
+        LIMIT 5001
+      '''),
+      parameters: {'company': company, 'employee': employee, 'through': through},
+    );
+    if (gradeRows.length > 5000 || typeRows.length > 5000 ||
+        groupRows.length > 5000) {
       throw const LeaveBalanceUnresolved();
     }
     List<_Assignment> assignments(List<List<dynamic>> rows) => [
@@ -1210,6 +1461,14 @@ final class EmployeeLeaveBalanceEngine {
       services: services,
       grades: assignments(gradeRows.map((row) => row.toList()).toList()),
       employmentTypes: assignments(typeRows.map((row) => row.toList()).toList()),
+      employeeGroups: [
+        for (final row in groupRows)
+          _GroupMembershipEvent(
+            row[0] as String,
+            row[1] as bool,
+            row[2] as String,
+          ),
+      ],
     );
   }
 
@@ -2547,16 +2806,26 @@ final class _Assignment {
   final String effectiveFrom;
 }
 
+final class _GroupMembershipEvent {
+  const _GroupMembershipEvent(this.groupId, this.active, this.effectiveFrom);
+
+  final String groupId;
+  final bool active;
+  final String effectiveFrom;
+}
+
 final class _HistoryContext {
   const _HistoryContext({
     required this.services,
     required this.grades,
     required this.employmentTypes,
+    required this.employeeGroups,
   });
 
   final List<_ServiceEvent> services;
   final List<_Assignment> grades;
   final List<_Assignment> employmentTypes;
+  final List<_GroupMembershipEvent> employeeGroups;
 
   String? serviceStateOn(String date) {
     final index = _latestIndex(services, date, (value) => value.effectiveOn);
@@ -2580,6 +2849,22 @@ final class _HistoryContext {
       return null;
     }
     return selected.id;
+  }
+
+  bool? memberOfGroup(String groupId, String date) {
+    String? latestDate;
+    bool? active;
+    for (final event in employeeGroups) {
+      if (event.groupId != groupId || event.effectiveFrom.compareTo(date) > 0) {
+        continue;
+      }
+      if (latestDate == event.effectiveFrom) return null;
+      if (latestDate == null || latestDate.compareTo(event.effectiveFrom) < 0) {
+        latestDate = event.effectiveFrom;
+        active = event.active;
+      }
+    }
+    return active ?? false;
   }
 
   int _latestIndex<T>(List<T> values, String date, String Function(T) key) {

@@ -270,7 +270,7 @@ final class PayrollRequest {
               (reference is String &&
                   (reference.trim().isEmpty ||
                       reference.trim().length > 120 ||
-                      reference.trim().contains(
+                      reference.contains(
                         RegExp(r'[\x00-\x1f\x7f]'),
                       )))) {
             throw const FormatException(
@@ -859,7 +859,7 @@ final class PayrollRequest {
           jsonReply(request.response, 409, {'error': 'payroll_duplicate'});
         case 'P0409':
           jsonReply(request.response, 409, {'error': 'payroll_conflict'});
-        case '23514' || '22023' || '22P02' || '22007':
+        case '23514' || '22023' || '22P02' || '22007' || '22008':
           jsonReply(request.response, 400, {
             'error': 'invalid_payroll_request',
           });
@@ -985,7 +985,7 @@ final class PayrollRequest {
       switch (error.code) {
         case '23505':
           jsonReply(request.response, 409, {'error': 'payroll_duplicate'});
-        case '23514' || '22023' || '22P02' || '22007':
+        case '23514' || '22023' || '22P02' || '22007' || '22008':
           jsonReply(request.response, 400, {
             'error': 'invalid_payroll_request',
           });
@@ -1083,7 +1083,7 @@ final class PayrollRequest {
       switch (error.code) {
         case '23505':
           jsonReply(request.response, 409, {'error': 'payroll_duplicate'});
-        case '23514' || '22023' || '22P02' || '22007':
+        case '23514' || '22023' || '22P02' || '22007' || '22008':
           jsonReply(request.response, 400, {
             'error': 'invalid_payroll_request',
           });
@@ -1183,7 +1183,7 @@ final class PayrollRequest {
       switch (error.code) {
         case '23505':
           jsonReply(request.response, 409, {'error': 'payroll_duplicate'});
-        case '23514' || '22023' || '22P02' || '22007':
+        case '23514' || '22023' || '22P02' || '22007' || '22008':
           jsonReply(request.response, 400, {
             'error': 'invalid_payroll_request',
           });
@@ -1251,7 +1251,7 @@ final class PayrollRequest {
       switch (error.code) {
         case '23505':
           jsonReply(request.response, 409, {'error': 'payroll_duplicate'});
-        case '23514' || '22023' || '22P02' || '22007':
+        case '23514' || '22023' || '22P02' || '22007' || '22008':
           jsonReply(request.response, 400, {
             'error': 'invalid_payroll_request',
           });
@@ -1311,7 +1311,7 @@ final class PayrollRequest {
       switch (error.code) {
         case '23505':
           jsonReply(request.response, 409, {'error': 'payroll_duplicate'});
-        case '23514' || '22023' || '22P02' || '22007':
+        case '23514' || '22023' || '22P02' || '22007' || '22008':
           jsonReply(request.response, 400, {
             'error': 'invalid_payroll_request',
           });
@@ -1364,7 +1364,7 @@ final class PayrollRequest {
       switch (error.code) {
         case '23505':
           jsonReply(request.response, 409, {'error': 'payroll_duplicate'});
-        case '23514' || '22023' || '22P02' || '22007':
+        case '23514' || '22023' || '22P02' || '22007' || '22008':
           jsonReply(request.response, 400, {
             'error': 'invalid_payroll_request',
           });
@@ -1417,7 +1417,7 @@ final class PayrollRequest {
       switch (error.code) {
         case '23505':
           jsonReply(request.response, 409, {'error': 'payroll_duplicate'});
-        case '23514' || '22023' || '22P02' || '22007':
+        case '23514' || '22023' || '22P02' || '22007' || '22008':
           jsonReply(request.response, 400, {
             'error': 'invalid_payroll_request',
           });
@@ -1435,7 +1435,7 @@ final class PayrollRequest {
       throw const FormatException('Invalid payroll period date');
     }
     final parsed = DateTime.tryParse(value);
-    if (parsed == null || parsed.toIso8601String().substring(0, 10) != value) {
+    if (parsed == null || parsed.year < 1 || parsed.toIso8601String().substring(0, 10) != value) {
       throw const FormatException('Invalid payroll period date');
     }
     return value;

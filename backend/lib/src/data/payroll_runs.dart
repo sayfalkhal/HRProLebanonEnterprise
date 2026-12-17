@@ -3693,6 +3693,28 @@ final class PayrollRuns {
         throw const OperationConflict();
       }
       if (targetStatus == 'locked') {
+        final otherFinalizedRuns = await tx.execute(
+          Sql.named('''
+            SELECT EXISTS(
+              SELECT 1 FROM hr.payroll_run other_run
+              WHERE other_run.company_id=CAST(@company AS uuid)
+                AND other_run.period_id=CAST(@period AS uuid)
+                AND other_run.id<>CAST(@run AS uuid)
+                AND other_run.status IN ('locked','paid','accounting_exported')
+                AND NOT EXISTS (
+                  SELECT 1 FROM hr.payroll_run_correction correction
+                  WHERE correction.company_id=other_run.company_id
+                    AND correction.run_id=other_run.id
+                    AND correction.corrective_run_id=CAST(@run AS uuid)
+                    AND correction.status='approved'
+                )
+            )
+          '''),
+          parameters: {'company': company, 'period': period, 'run': run},
+        );
+        if (otherFinalizedRuns.single[0] == true) {
+          throw const OperationConflict();
+        }
         final otherOpenRuns = await tx.execute(
           Sql.named('''
             SELECT EXISTS(
@@ -5398,6 +5420,34 @@ final class PayrollRuns {
       return (lines: 0, issues: 1);
     }
     if (rawAbsenceDays == 0) return (lines: 0, issues: 0);
+    final approvedLeaveRows = await tx.execute(
+      Sql.named('''
+        SELECT 1
+        FROM hr.employee_leave
+        WHERE company_id=CAST(@company AS uuid)
+          AND employee_id=CAST(@employee AS uuid) AND status='approved'
+          AND starts_on<=CAST(@ends AS date) AND ends_on>=CAST(@starts AS date)
+        LIMIT 1
+      '''),
+      parameters: {
+        'company': company,
+        'employee': employee,
+        'starts': _dateText(starts),
+        'ends': _dateText(ends),
+      },
+    );
+    if (approvedLeaveRows.isNotEmpty) {
+      await _insertIssue(
+        tx,
+        company,
+        run,
+        firstIssue,
+        employee,
+        'absence_leave_snapshot_mismatch',
+        {'unjustified_absence_days': rawAbsenceDays},
+      );
+      return (lines: 0, issues: 1);
+    }
     if (attendancePeriodId == null ||
         !RegExp(
           r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$',

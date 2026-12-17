@@ -6,14 +6,17 @@ import 'package:postgres/postgres.dart';
 import '../application/idempotent_operations.dart';
 import '../application/device_network.dart';
 import '../data/attendance.dart';
+import '../data/attendance_device_sync_store.dart';
 import '../data/store.dart';
 import 'directory_input.dart';
 
 final class AttendanceRequest {
-  AttendanceRequest(this.store, this.attendance);
+  AttendanceRequest(this.store, this.attendance)
+    : deviceSyncStore = AttendanceDeviceSyncStore(store.pool);
 
   final Store store;
   final Attendance attendance;
+  final AttendanceDeviceSyncStore deviceSyncStore;
   static final _route = RegExp(
     '^/v1/companies/($directoryUuid)/attendance(?:/(.*))?\$',
     caseSensitive: false,
@@ -85,9 +88,21 @@ final class AttendanceRequest {
           request.method == 'GET') {
         final branchValue = request.uri.queryParameters['branch_id'];
         final employeeValue = request.uri.queryParameters['employee_id'];
+        final contractValue = request.uri.queryParameters['contract_id'];
         final employmentTypeValue =
             request.uri.queryParameters['employment_type_id'];
-        if ([branchValue, employeeValue, employmentTypeValue]
+        final employeeGroupValue =
+            request.uri.queryParameters['employee_group_id'];
+        if ((contractValue != null && employeeValue == null) ||
+            (contractValue != null &&
+                [branchValue, employmentTypeValue, employeeGroupValue]
+                    .any((value) => value != null)) ||
+            [
+                  branchValue,
+                  contractValue == null ? employeeValue : contractValue,
+                  employmentTypeValue,
+                  employeeGroupValue,
+                ]
                 .where((value) => value != null)
                 .length >
             1) {
@@ -99,10 +114,64 @@ final class AttendanceRequest {
             company: company,
             branch: branchValue == null ? null : _uuid(branchValue),
             employee: employeeValue == null ? null : _uuid(employeeValue),
+            contractId: contractValue == null ? null : _uuid(contractValue),
             employmentType: employmentTypeValue == null
                 ? null
                 : _uuid(employmentTypeValue),
+            employeeGroup: employeeGroupValue == null
+                ? null
+                : _uuid(employeeGroupValue),
           ),
+        });
+        return true;
+      }
+      if (segments.length == 3 &&
+          segments[0] == 'holidays' &&
+          segments[2] == 'applicability-rules' &&
+          request.method == 'GET') {
+        final employeeValue = request.uri.queryParameters['employee_id'];
+        final contractValue = request.uri.queryParameters['contract_id'];
+        if (employeeValue == null || contractValue == null ||
+            request.uri.queryParameters.keys.any(
+              (key) => !{'employee_id', 'contract_id'}.contains(key),
+            )) {
+          throw const FormatException(
+            'Employee and contract are required to read contract applicability',
+          );
+        }
+        final holidays = await attendance.holidays(
+          actor: actor,
+          company: company,
+          holiday: _uuid(segments[1]),
+          employee: _uuid(employeeValue),
+          contractId: _uuid(contractValue),
+        );
+        final holidayId = _uuid(segments[1]);
+        final matching = holidays.where((holiday) => holiday['id'] == holidayId);
+        if (matching.isEmpty) {
+          throw const AttendanceResourceNotFound();
+        }
+        final ruleHistory = matching.first['applicability_rule_history'];
+        jsonReply(request.response, 200, {
+          'holiday_id': matching.first['id'],
+          'holiday_on': matching.first['holiday_on'],
+          'employee_id': _uuid(employeeValue),
+          'contract_id': _uuid(contractValue),
+          'contract_eligibility': matching.first['contract_eligibility_as_of'],
+          'contract_eligibility_event_id':
+              matching.first['contract_eligibility_event_id'],
+          'contract_eligibility_effective_on':
+              matching.first['contract_eligibility_effective_on'],
+          'contract_eligibility_event_version':
+              matching.first['contract_eligibility_event_version'],
+          'rules': ruleHistory is List
+              ? ruleHistory
+                  .where(
+                    (rule) =>
+                        rule is Map && rule['contract_id'] == _uuid(contractValue),
+                  )
+                  .toList()
+              : const <dynamic>[],
         });
         return true;
       }
@@ -220,11 +289,18 @@ final class AttendanceRequest {
         final body = await _body(request);
         final branchValue = body['branch_id'];
         final employeeValue = body['employee_id'];
+        final contractValue = body['contract_id'];
         final employmentTypeValue = body['employment_type_id'];
-        if ([branchValue, employeeValue, employmentTypeValue]
-                .where((value) => value != null)
-                .length !=
-            1) {
+        final employeeGroupValue = body['employee_group_id'];
+        final invalidTarget = contractValue == null
+            ? [branchValue, employeeValue, employmentTypeValue, employeeGroupValue]
+                    .where((value) => value != null)
+                    .length !=
+                1
+            : employeeValue == null ||
+                [branchValue, employmentTypeValue, employeeGroupValue]
+                    .any((value) => value != null);
+        if (invalidTarget) {
           throw const FormatException('Choose one holiday rule target');
         }
         final applicability = body['applicability'];
@@ -238,9 +314,13 @@ final class AttendanceRequest {
           holiday: _uuid(segments[1]),
           branch: branchValue == null ? null : _uuid(branchValue),
           employee: employeeValue == null ? null : _uuid(employeeValue),
+          contractId: contractValue == null ? null : _uuid(contractValue),
           employmentType: employmentTypeValue == null
               ? null
               : _uuid(employmentTypeValue),
+          employeeGroup: employeeGroupValue == null
+              ? null
+              : _uuid(employeeGroupValue),
           operation: operationId(request),
           effectiveFrom: _date(body['effective_from'], 'effective_from'),
           applicability: applicability,
@@ -402,6 +482,89 @@ final class AttendanceRequest {
           branch: branch,
         );
         jsonReply(request.response, 201, {'device': device});
+        return true;
+      }
+      if (segments.length == 3 &&
+          segments[0] == 'devices' &&
+          segments[2] == 'sync-settings' &&
+          request.method == 'GET') {
+        final settings = await deviceSyncStore.readSettings(
+          actor: actor,
+          company: company,
+          device: _uuid(segments[1]),
+        );
+        jsonReply(request.response, 200, {'settings': settings.toJson()});
+        return true;
+      }
+      if (segments.length == 3 &&
+          segments[0] == 'devices' &&
+          segments[2] == 'sync-settings' &&
+          request.method == 'POST') {
+        final body = await _body(request);
+        final automaticSync = body['automatic_sync'];
+        final intervalMinutes = body['interval_minutes'];
+        final rawRetryDelays =
+            body['retry_delays_seconds'] ?? const <Object?>[];
+        if (automaticSync is! bool ||
+            intervalMinutes is! int ||
+            intervalMinutes < 1 ||
+            intervalMinutes > 1440 ||
+            rawRetryDelays is! List ||
+            rawRetryDelays.length > 4) {
+          throw const FormatException('Invalid device sync settings');
+        }
+        final retryDelaysSeconds = <int>[];
+        for (final delay in rawRetryDelays) {
+          if (delay is! int || delay < 0 || delay > 604800) {
+            throw const FormatException('Invalid device sync settings');
+          }
+          retryDelaysSeconds.add(delay);
+        }
+        final settings = await deviceSyncStore.updateSettings(
+          actor: actor,
+          company: company,
+          device: _uuid(segments[1]),
+          operationId: operationId(request),
+          automaticSync: automaticSync,
+          intervalMinutes: intervalMinutes,
+          retryDelaysSeconds: retryDelaysSeconds,
+        );
+        jsonReply(request.response, 200, {'settings': settings.toJson()});
+        return true;
+      }
+      if (segments.length == 3 &&
+          segments[0] == 'devices' &&
+          segments[2] == 'sync-runs' &&
+          request.method == 'GET') {
+        final device = _uuid(segments[1]);
+        final limit = _integer(
+          request.uri.queryParameters['limit'],
+          'limit',
+          fallback: 100,
+          maximum: 100,
+        );
+        final runs = await deviceSyncStore.listRuns(
+          actor: actor,
+          company: company,
+          device: device,
+          limit: limit,
+        );
+        final summaries = <Map<String, dynamic>>[];
+        for (final run in runs) {
+          final attempts = await deviceSyncStore.listAttemptResults(
+            actor: actor,
+            company: company,
+            device: device,
+            runId: run.id,
+          );
+          summaries.add({
+            ...run.toJson(),
+            'attempts': attempts
+                .map((attempt) => attempt.toJson())
+                .toList(growable: false),
+          });
+        }
+        jsonReply(request.response, 200, {'runs': summaries});
         return true;
       }
       if (segments.length == 3 &&
@@ -702,8 +865,26 @@ final class AttendanceRequest {
           throw const FormatException('Invalid overtime decision');
         }
         final rawMinutes = body['approved_minutes'];
-        if (rawMinutes != null && rawMinutes is! int) {
+        if ((decision == 'approved' &&
+                (rawMinutes is! int || rawMinutes < 1 || rawMinutes > 2880)) ||
+            (decision == 'rejected' && rawMinutes != null)) {
           throw const FormatException('Invalid approved overtime minutes');
+        }
+        final rawSettlementMethod = body['settlement_method'];
+        if (decision == 'rejected' && body.containsKey('settlement_method')) {
+          throw const FormatException(
+            'Rejected overtime cannot have a settlement method',
+          );
+        }
+        final settlementMethod = decision == 'approved'
+            ? body.containsKey('settlement_method')
+                ? rawSettlementMethod
+                : 'cash'
+            : null;
+        if (decision == 'approved' &&
+            (settlementMethod is! String ||
+                !{'cash', 'compensatory_leave'}.contains(settlementMethod))) {
+          throw const FormatException('Invalid overtime settlement method');
         }
         final result = await attendance.decideOvertime(
           actor: actor,
@@ -712,6 +893,7 @@ final class AttendanceRequest {
           operation: operationId(request),
           decision: decision,
           approvedMinutes: rawMinutes as int?,
+          settlementMethod: settlementMethod as String?,
           reason: _text(body['reason'], 1000, required: true),
         );
         jsonReply(request.response, 200, {'overtime': result});

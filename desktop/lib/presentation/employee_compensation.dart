@@ -51,8 +51,12 @@ class _EmployeeCompensationDialogState
   String _responsibilityBasis = 'monthly';
   String? _error;
   int _version = 1;
+  int _historyGeneration = 0;
   bool _loading = true;
   bool _saving = false;
+
+  bool get _canManageCompensation =>
+      widget.canManage && widget.employee.canReadSensitive;
 
   @override
   void initState() {
@@ -62,6 +66,51 @@ class _EmployeeCompensationDialogState
     _effectiveFrom.text =
         '${today.year.toString().padLeft(4, '0')}-${today.month.toString().padLeft(2, '0')}-${today.day.toString().padLeft(2, '0')}';
     _load();
+  }
+
+  @override
+  void didUpdateWidget(covariant EmployeeCompensationDialog oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final identityChanged = oldWidget.company.id != widget.company.id ||
+        oldWidget.employee.id != widget.employee.id;
+    final accessChanged = oldWidget.employee.canReadSensitive !=
+        widget.employee.canReadSensitive;
+    if (identityChanged || accessChanged) {
+      _historyGeneration++;
+      _history = [];
+      _error = null;
+      _version = widget.employee.version;
+      if (identityChanged || !widget.employee.canReadSensitive) {
+        _clearSalaryInputs();
+      }
+      if (widget.employee.canReadSensitive) {
+        _load();
+      } else {
+        _loading = false;
+      }
+    }
+  }
+
+  void _clearSalaryInputs() {
+    for (final controller in [
+      _baseLbp,
+      _baseUsd,
+      _transportLbp,
+      _transportUsd,
+      _foodLbp,
+      _foodUsd,
+      _housingLbp,
+      _housingUsd,
+      _responsibilityLbp,
+      _responsibilityUsd,
+    ]) {
+      controller.clear();
+    }
+    _basis = 'monthly';
+    _transportBasis = 'monthly';
+    _foodBasis = 'monthly';
+    _housingBasis = 'monthly';
+    _responsibilityBasis = 'monthly';
   }
 
   @override
@@ -81,8 +130,18 @@ class _EmployeeCompensationDialogState
   }
 
   Future<void> _load() async {
+    final generation = ++_historyGeneration;
     final token = ref.read(sessionProvider);
-    if (token == null) return;
+    if (token == null || !widget.employee.canReadSensitive) {
+      if (mounted) {
+        setState(() {
+          _history = [];
+          _loading = false;
+          _error = null;
+        });
+      }
+      return;
+    }
     setState(() {
       _loading = true;
       _error = null;
@@ -91,10 +150,17 @@ class _EmployeeCompensationDialogState
       final rows = await ref
           .read(hostProvider)
           .compensationHistory(token, widget.company.id, widget.employee);
-      if (mounted) setState(() => _history = rows);
+      if (mounted &&
+          generation == _historyGeneration &&
+          widget.employee.canReadSensitive) {
+        setState(() => _history = rows);
+      }
     } catch (_) {
-      if (mounted) {
+      if (mounted &&
+          generation == _historyGeneration &&
+          widget.employee.canReadSensitive) {
         setState(() {
+          _history = [];
           _error = _compText(
             context,
             'تعذّر تحميل سجل الرواتب.',
@@ -104,7 +170,9 @@ class _EmployeeCompensationDialogState
         });
       }
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted && generation == _historyGeneration) {
+        setState(() => _loading = false);
+      }
     }
   }
 
@@ -148,6 +216,14 @@ class _EmployeeCompensationDialogState
         'Utilisez le format AAAA-MM-JJ.',
       );
     }
+    if (int.parse(value.substring(0, 4)) < 1) {
+      return _compText(
+        context,
+        'تاريخ غير صحيح.',
+        'Enter a valid date.',
+        'Saisissez une date valide.',
+      );
+    }
     final date = DateTime.tryParse(value);
     return date == null || date.toIso8601String().substring(0, 10) != value
         ? _compText(
@@ -160,7 +236,9 @@ class _EmployeeCompensationDialogState
   }
 
   Future<void> _save() async {
-    if (_saving || !_form.currentState!.validate()) return;
+    if (_saving || !_canManageCompensation || !_form.currentState!.validate()) {
+      return;
+    }
     final lbp = _parseAmount(_baseLbp);
     final usd = _parseAmount(_baseUsd);
     final transportLbp = _parseAmount(_transportLbp);
@@ -445,7 +523,19 @@ class _EmployeeCompensationDialogState
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (_loading)
+              if (!widget.employee.canReadSensitive)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  child: Text(
+                    _compText(
+                      context,
+                      'لا تملك صلاحية عرض سجل الرواتب.',
+                      'You do not have permission to view salary history.',
+                      'Vous ne pouvez pas consulter l’historique des salaires.',
+                    ),
+                  ),
+                )
+              else if (_loading)
                 const Padding(
                   padding: EdgeInsets.all(20),
                   child: Center(child: CircularProgressIndicator()),
@@ -499,7 +589,7 @@ class _EmployeeCompensationDialogState
                     ),
                   ),
               ],
-              if (widget.canManage) ...[
+              if (_canManageCompensation) ...[
                 const Divider(height: 28),
                 Text(
                   _compText(
@@ -794,7 +884,7 @@ class _EmployeeCompensationDialogState
           onPressed: _saving ? null : () => Navigator.pop(context),
           child: Text(_compText(context, 'إغلاق', 'Close', 'Fermer')),
         ),
-        if (widget.canManage)
+        if (_canManageCompensation)
           FilledButton(
             onPressed: _saving ? null : _save,
             child: _saving
