@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:postgres/postgres.dart';
 
 import '../application/attendance_calculator.dart';
+import '../application/compensatory_leave_policy.dart';
 import '../application/device_network.dart';
 import '../application/idempotent_operations.dart';
 import '../application/overtime_policy.dart';
@@ -30,6 +31,15 @@ String _dateKey(DateTime value) =>
 String _minuteLabel(int value) =>
     '${(value ~/ 60).toString().padLeft(2, '0')}:'
     '${(value % 60).toString().padLeft(2, '0')}';
+
+int? _optionalOvertimeFactorBasisPoints(Object? value) {
+  if (value == null) return null;
+  try {
+    return overtimeFactorBasisPoints(value);
+  } on FormatException {
+    return null;
+  }
+}
 
 int? _scheduleRequiredWorkMinutes(Map<String, dynamic> schedule) {
   final override = schedule['required_work_minutes'];
@@ -648,12 +658,19 @@ final class Attendance {
   Future<List<Map<String, dynamic>>> holidays({
     required String actor,
     required String company,
+    String? holiday,
     String? branch,
     String? employee,
+    String? contractId,
     String? employmentType,
+    String? employeeGroup,
   }) => pool.runTx((tx) async {
     await _actor(tx, actor);
+    if (contractId != null && employee == null) {
+      throw const FormatException('A contract holiday query requires an employee');
+    }
     var canReadCompanyEmploymentType = false;
+    var canReadCompanyEmployeeGroup = false;
     if (employmentType != null) {
       final access = await tx.execute(
         Sql.named(
@@ -671,6 +688,23 @@ final class Attendance {
         parameters: {'company': company, 'employment_type': employmentType},
       );
       if (activeType.single[0] != true) {
+        throw const AttendanceResourceNotFound();
+      }
+    } else if (employeeGroup != null) {
+      final access = await tx.execute(
+        Sql.named("SELECT hr.can_access(CAST(@company AS uuid),'employee.read_sensitive')"),
+        parameters: {'company': company},
+      );
+      if (access.single[0] != true) throw const OperationDenied();
+      canReadCompanyEmployeeGroup = true;
+      final activeGroup = await tx.execute(
+        Sql.named('''
+          SELECT hr.attendance_employee_group_is_active(
+            CAST(@company AS uuid),CAST(@employee_group AS uuid))
+        '''),
+        parameters: {'company': company, 'employee_group': employeeGroup},
+      );
+      if (activeGroup.single[0] != true) {
         throw const AttendanceResourceNotFound();
       }
     } else if (branch != null) {
@@ -710,6 +744,7 @@ final class Attendance {
         parameters: {'company': company},
       );
       canReadCompanyEmploymentType = companySensitiveAccess.single[0] == true;
+      canReadCompanyEmployeeGroup = companySensitiveAccess.single[0] == true;
       if (employeeBranch != null) {
         await tx.execute(
           Sql.named(
@@ -720,6 +755,26 @@ final class Attendance {
       }
     } else {
       await _requireRead(tx, company);
+    }
+    List<dynamic>? selectedContract;
+    if (contractId != null) {
+      final contractRows = await tx.execute(
+        Sql.named('''
+          SELECT starts_on::text,ends_on::text
+          FROM hr.employee_contract
+          WHERE company_id=CAST(@company AS uuid)
+            AND employee_id=CAST(@employee AS uuid)
+            AND id=CAST(@contract AS uuid)
+          FOR KEY SHARE
+        '''),
+        parameters: {
+          'company': company,
+          'employee': employee,
+          'contract': contractId,
+        },
+      );
+      if (contractRows.isEmpty) throw const AttendanceResourceNotFound();
+      selectedContract = contractRows.single.toList();
     }
     final rows = await tx.execute(
       Sql.named('''
@@ -739,10 +794,14 @@ final class Attendance {
           ORDER BY r.created_at DESC,r.id DESC LIMIT 1
         ) review ON true
         WHERE h.company_id=CAST(@company AS uuid) AND h.archived_at IS NULL
+          AND (CAST(@holiday AS uuid) IS NULL OR h.id=CAST(@holiday AS uuid))
         ORDER BY h.holiday_on DESC,h.id DESC LIMIT 500
       '''),
-      parameters: {'company': company},
+      parameters: {'company': company, 'holiday': holiday},
     );
+    if (holiday != null && rows.isEmpty) {
+      throw const AttendanceResourceNotFound();
+    }
     final result = <Map<String, dynamic>>[];
     String? firstDate;
     String? lastDate;
@@ -769,9 +828,56 @@ final class Attendance {
           ? null
           : resolvedEmployeeHolidays![row[1] as String]?[scopeKey]
                 as Map<String, dynamic>?;
+      String? contractEligibility;
+      int? contractEligibilityEventId;
+      String? contractEligibilityEffectiveOn;
+      int? contractEligibilityEventVersion;
+      if (contractId != null) {
+        final holidayDate = row[1] as String;
+        final contract = selectedContract!;
+        final contractStartsOn = contract[0] as String;
+        final contractEndsOn = contract[1] as String?;
+        if (holidayDate.compareTo(contractStartsOn) >= 0 &&
+            (contractEndsOn == null || holidayDate.compareTo(contractEndsOn) <= 0)) {
+          final eligibilityRows = await tx.execute(
+            Sql.named('''
+              SELECT id,eligibility,effective_on::text,event_version
+              FROM hr.employee_contract_eligibility_event
+              WHERE company_id=CAST(@company AS uuid)
+                AND employee_id=CAST(@employee AS uuid)
+                AND contract_id=CAST(@contract AS uuid)
+                AND effective_on<=CAST(@holiday_on AS date)
+              ORDER BY effective_on DESC,event_version DESC
+              LIMIT 1
+            '''),
+            parameters: {
+              'company': company,
+              'employee': employee,
+              'contract': contractId,
+              'holiday_on': holidayDate,
+            },
+          );
+          if (eligibilityRows.isEmpty) throw const OperationConflict();
+          contractEligibilityEventId = eligibilityRows.single[0] as int;
+          contractEligibility = eligibilityRows.single[1] as String;
+          contractEligibilityEffectiveOn = eligibilityRows.single[2] as String;
+          contractEligibilityEventVersion = eligibilityRows.single[3] as int;
+        }
+      }
       final employeeTypeAtHoliday =
           employeeHoliday?['employment_type_id_at_close'] as String?;
       final queriedEmploymentType = employmentType ?? employeeTypeAtHoliday;
+      final employeeGroupMemberships = (employeeHoliday?[
+                'employee_group_memberships_at_close'] as List?) ??
+          (employeeHoliday?['employee_group_memberships_as_of'] as List?) ??
+          const [];
+      final queriedEmployeeGroups = employeeGroup != null
+          ? [employeeGroup]
+          : [
+              for (final membership in employeeGroupMemberships)
+                if (membership is Map<String, dynamic>)
+                  membership['employee_group_id'] as String,
+            ];
       final reviewId = row[11] as String?;
       final reviewReason = reviewId == null
           ? null
@@ -781,7 +887,8 @@ final class Attendance {
               employee: 'attendance-holiday-review:$reviewId',
             );
       final rules = <Map<String, dynamic>>[];
-      if (branch != null || employee != null || employmentType != null) {
+      if (branch != null || employee != null || employmentType != null ||
+          employeeGroup != null) {
         if (publicReference && reviewId != null) {
           rules.add({
             'kind': 'company_review',
@@ -797,7 +904,8 @@ final class Attendance {
         final scopedRows = await tx.execute(
           Sql.named('''
             SELECT id::text,holiday_id::text,branch_id::text,employee_id::text,
-              employment_type_id::text,effective_from::text,applicability,
+              employment_type_id::text,employee_group_id::text,contract_id::text,
+              effective_from::text,applicability,
               reason_ciphertext,
               created_by::text,created_at::text
             FROM hr.attendance_holiday_applicability_rule
@@ -808,9 +916,16 @@ final class Attendance {
                     AND branch_id=CAST(@branch AS uuid))
                 OR (CAST(@employee AS uuid) IS NOT NULL
                     AND (employee_id=CAST(@employee AS uuid)
-                      OR employment_type_id=CAST(@employee_type AS uuid)))
+                      AND (contract_id IS NULL OR CAST(@contract AS uuid) IS NULL
+                        OR contract_id=CAST(@contract AS uuid))
+                      OR (CAST(@contract AS uuid) IS NOT NULL
+                        AND contract_id=CAST(@contract AS uuid))
+                      OR employment_type_id=CAST(@employee_type AS uuid)
+                      OR employee_group_id=ANY(CAST(@employee_groups AS uuid[]))))
                 OR (CAST(@employee_type AS uuid) IS NOT NULL
-                    AND employment_type_id=CAST(@employee_type AS uuid)))
+                    AND employment_type_id=CAST(@employee_type AS uuid))
+                OR (CARDINALITY(CAST(@employee_groups AS uuid[]))>0
+                    AND employee_group_id=ANY(CAST(@employee_groups AS uuid[]))))
             ORDER BY effective_from DESC,created_at DESC,id DESC
           '''),
           parameters: {
@@ -819,7 +934,9 @@ final class Attendance {
             'holiday_on': row[1],
             'branch': branch ?? (employee == null ? null : await _employeeBranch(tx, company, employee)),
             'employee': employee,
+            'contract': contractId,
             'employee_type': queriedEmploymentType,
+            'employee_groups': queriedEmployeeGroups,
           },
         );
         for (final scoped in scopedRows) {
@@ -828,31 +945,45 @@ final class Attendance {
           // above keeps its internal inputs intact; omit hidden type rules
           // from this response-only history projection.
           if (employee != null &&
-              !canReadCompanyEmploymentType &&
-              scoped[4] != null) {
+              ((!canReadCompanyEmploymentType && scoped[4] != null) ||
+                  (!canReadCompanyEmployeeGroup && scoped[5] != null))) {
             continue;
           }
           final reason = await cipher.decrypt(
-            scoped[7] as List<int>,
+            scoped[9] as List<int>,
             company: company,
             employee: 'attendance-holiday-rule:${scoped[0]}',
           );
           rules.add({
             'kind': scoped[2] != null
                 ? 'branch_rule'
+                : scoped[6] != null
+                ? 'contract_rule'
                 : scoped[3] != null
                 ? 'employee_rule'
-                : 'employment_type_rule',
+                : scoped[4] != null
+                ? 'employment_type_rule'
+                : 'employee_group_rule',
             'id': scoped[0],
             'holiday_id': scoped[1],
             'branch_id': scoped[2],
             'employee_id': scoped[3],
             'employment_type_id': scoped[4],
-            'effective_from': scoped[5],
-            'applicability': scoped[6],
+            'employee_group_id': scoped[5],
+            'contract_id': scoped[6],
+            if (scoped[6] != null && scoped[6] == contractId) ...{
+              'contract_eligibility_as_of': contractEligibility,
+              'contract_eligibility_event_id': contractEligibilityEventId,
+              'contract_eligibility_effective_on':
+                  contractEligibilityEffectiveOn,
+              'contract_eligibility_event_version':
+                  contractEligibilityEventVersion,
+            },
+            'effective_from': scoped[7],
+            'applicability': scoped[8],
             'reason': reason['reason'],
-            'created_by': scoped[8],
-            'created_at': scoped[9],
+            'created_by': scoped[10],
+            'created_at': scoped[11],
           });
         }
       }
@@ -862,7 +993,13 @@ final class Attendance {
       final employeeBranch = employee == null
           ? null
           : await _employeeBranch(tx, company, employee);
-      final resolved = employmentType != null
+      final resolved = employeeGroup != null
+          ? _resolveEmployeeGroupHolidayRules(
+              rules,
+              employeeGroup,
+              baseStatus,
+            )
+          : employmentType != null
           ? _resolveEmploymentTypeHolidayRules(
               rules,
               employmentType,
@@ -905,6 +1042,15 @@ final class Attendance {
             ? branch
             : employeeBranch,
         'employment_type_id': employmentType,
+        'employee_group_id': employeeGroup,
+        'contract_id': contractId,
+        'contract_eligibility_as_of': contractEligibility,
+        'contract_eligibility_event_id': contractEligibilityEventId,
+        'contract_eligibility_effective_on': contractEligibilityEffectiveOn,
+        'contract_eligibility_event_version': contractEligibilityEventVersion,
+        'employee_group_memberships': canReadCompanyEmployeeGroup
+            ? employeeGroupMemberships
+            : null,
         'employment_type_id_at_close': canReadCompanyEmploymentType
             ? employeeHoliday?['employment_type_id_at_close'] ??
                   resolved['employment_type_id_at_close']
@@ -918,6 +1064,12 @@ final class Attendance {
             ? employeeHoliday?['employment_type_effective_from_at_close'] ??
                   resolved['employment_type_effective_from_at_close']
             : null,
+        'employee_group_memberships_at_close': canReadCompanyEmployeeGroup
+            ? employeeHoliday?['employee_group_memberships_at_close'] ??
+                  employeeHoliday?['employee_group_memberships_as_of']
+            : null,
+        'applicability_rule_sources': resolved['applicability_rule_sources'] ??
+            employeeHoliday?['applicability_rule_sources'],
         'applicability_rule_history': rules,
         'applicability_review_reason': reviewReason?['reason'],
         'applicability_reviewed_by': row[14],
@@ -1344,12 +1496,22 @@ final class Attendance {
     required String reason,
     String? branch,
     String? employee,
+    String? contractId,
     String? employmentType,
+    String? employeeGroup,
   }) {
-    if ([branch, employee, employmentType]
-            .where((value) => value != null)
-            .length !=
-        1 ||
+    final effectiveDate = DateTime.tryParse(effectiveFrom);
+    final scopeCount = [
+      branch,
+      contractId,
+      if (contractId == null) employee,
+      employmentType,
+      employeeGroup,
+    ].where((value) => value != null).length;
+    if (scopeCount != 1 ||
+        (contractId != null && employee == null) ||
+        effectiveDate == null ||
+        _dateKey(effectiveDate) != effectiveFrom ||
         !{'applicable', 'not_applicable'}.contains(applicability) ||
         reason.trim().isEmpty) {
       throw const FormatException('Invalid scoped holiday applicability');
@@ -1359,7 +1521,9 @@ final class Attendance {
       holiday,
       branch,
       employee,
+      contractId,
       employmentType,
+      employeeGroup,
       effectiveFrom,
       applicability,
       cipher.fingerprint(reason),
@@ -1391,6 +1555,18 @@ final class Attendance {
             parameters: {'company': company, 'employment_type': employmentType},
           );
           if (typeRows.isEmpty) throw const AttendanceResourceNotFound();
+        }
+        if (employeeGroup != null) {
+          final groupRows = await tx.execute(
+            Sql.named('''
+              SELECT hr.attendance_employee_group_is_active(
+                CAST(@company AS uuid),CAST(@employee_group AS uuid))
+            '''),
+            parameters: {'company': company, 'employee_group': employeeGroup},
+          );
+          if (groupRows.single[0] != true) {
+            throw const AttendanceResourceNotFound();
+          }
         }
         final holidayRows = await tx.execute(
           Sql.named('''
@@ -1436,17 +1612,64 @@ final class Attendance {
                   SELECT branch_id::text FROM hr.employee
                   WHERE company_id=CAST(@company AS uuid)
                     AND id=CAST(@employee AS uuid) AND archived_at IS NULL
+                  FOR SHARE
                 '''),
                 parameters: {'company': company, 'employee': employee},
               );
           if (branchRows.isEmpty) throw const AttendanceResourceNotFound();
           targetBranch = branchRows.single[0] as String?;
         }
+        if (contractId != null) {
+          final contracts = await tx.execute(
+            Sql.named('''
+              SELECT starts_on::text,ends_on::text
+              FROM hr.employee_contract
+              WHERE company_id=CAST(@company AS uuid)
+                AND employee_id=CAST(@employee AS uuid)
+                AND id=CAST(@contract AS uuid)
+              FOR SHARE
+            '''),
+            parameters: {
+              'company': company,
+              'employee': employee,
+              'contract': contractId,
+            },
+          );
+          if (contracts.isEmpty) throw const AttendanceResourceNotFound();
+          final startsOn = contracts.single[0] as String;
+          final endsOn = contracts.single[1] as String?;
+          if (holidayDate.compareTo(startsOn) < 0 ||
+              (endsOn != null && holidayDate.compareTo(endsOn) > 0)) {
+            throw const OperationConflict();
+          }
+          final eligibilityEvents = await tx.execute(
+            Sql.named('''
+              SELECT eligibility
+              FROM hr.employee_contract_eligibility_event
+              WHERE company_id=CAST(@company AS uuid)
+                AND employee_id=CAST(@employee AS uuid)
+                AND contract_id=CAST(@contract AS uuid)
+                AND effective_on<=CAST(@holiday_date AS date)
+              ORDER BY effective_on DESC,event_version DESC
+              LIMIT 1
+            '''),
+            parameters: {
+              'company': company,
+              'employee': employee,
+              'contract': contractId,
+              'holiday_date': holidayDate,
+            },
+          );
+          if (eligibilityEvents.isEmpty ||
+              eligibilityEvents.single[0] != 'eligible') {
+            throw const OperationConflict();
+          }
+        }
         await _requireOpenPeriodForBranches(
           tx,
           company,
           holidayStart.single[0] as DateTime,
-          employmentType != null || targetBranch == null
+          employmentType != null || employeeGroup != null || targetBranch == null
               ? null
               : [targetBranch],
         );
@@ -1459,15 +1682,18 @@ final class Attendance {
         final rows = await tx.execute(
           Sql.named('''
             INSERT INTO hr.attendance_holiday_applicability_rule(
-              id,company_id,holiday_id,branch_id,employee_id,
-              employment_type_id,effective_from,
+              id,company_id,holiday_id,branch_id,employee_id,contract_id,
+              employment_type_id,employee_group_id,effective_from,
               applicability,reason_ciphertext,created_by)
             VALUES(CAST(@id AS uuid),CAST(@company AS uuid),CAST(@holiday AS uuid),
               CAST(@branch AS uuid),CAST(@employee AS uuid),
-              CAST(@employment_type AS uuid),CAST(@effective AS date),
+              CAST(@contract AS uuid),
+              CAST(@employment_type AS uuid),CAST(@employee_group AS uuid),
+              CAST(@effective AS date),
               @applicability,@reason,CAST(@actor AS uuid))
             RETURNING id::text,holiday_id::text,branch_id::text,employee_id::text,
-              employment_type_id::text,effective_from::text,applicability,
+              contract_id::text,employment_type_id::text,employee_group_id::text,
+              effective_from::text,applicability,
               created_at::text
           '''),
           parameters: {
@@ -1476,7 +1702,9 @@ final class Attendance {
             'holiday': holiday,
             'branch': branch,
             'employee': employee,
+            'contract': contractId,
             'employment_type': employmentType,
+            'employee_group': employeeGroup,
             'effective': effectiveFrom,
             'applicability': applicability,
             'reason': encryptedReason,
@@ -1490,17 +1718,19 @@ final class Attendance {
           company,
           holiday,
           'attendance.holiday.applicability_rule_created',
-          '${branch ?? employee ?? employmentType}:$effectiveFrom:$applicability',
+          '${branch ?? contractId ?? employee ?? employmentType ?? employeeGroup}:$effectiveFrom:$applicability',
         );
         return {
           'id': row[0],
           'holiday_id': row[1],
           'branch_id': row[2],
           'employee_id': row[3],
-          'employment_type_id': row[4],
-          'effective_from': row[5],
-          'applicability': row[6],
-          'created_at': row[7],
+          'contract_id': row[4],
+          'employment_type_id': row[5],
+          'employee_group_id': row[6],
+          'effective_from': row[7],
+          'applicability': row[8],
+          'created_at': row[9],
         };
       },
     );
@@ -1750,11 +1980,18 @@ final class Attendance {
     ]),
     mutate: (tx) async {
       await lockAttendanceCompany(tx, company);
+      final assignmentBranches = await _resolvePunchAssignmentScope(
+        tx,
+        company,
+        punch,
+        employee,
+      );
       final punchRows = await tx.execute(
         Sql.named('''
-          SELECT 1 FROM hr.attendance_punch
+          SELECT occurred_at FROM hr.attendance_punch
           WHERE company_id=CAST(@company AS uuid)
             AND id=CAST(@punch AS uuid) AND employee_id IS NULL
+          FOR UPDATE
         '''),
         parameters: {'company': company, 'punch': punch},
       );
@@ -1769,6 +2006,12 @@ final class Attendance {
       if (punchRows.isEmpty || employeeRows.isEmpty) {
         throw const OperationConflict();
       }
+      await _requireOpenPeriodForBranches(
+        tx,
+        company,
+        punchRows.single[0] as DateTime,
+        assignmentBranches,
+      );
       final id = _uuidV4();
       final encryptedReason = await cipher.encrypt(
         {'reason': reason.trim()},
@@ -1888,7 +2131,8 @@ final class Attendance {
       final overtimeRows = await transaction.execute(
         Sql.named('''
           SELECT r.id::text,r.work_date::text,r.potential_minutes,
-            r.requested_minutes,r.reason_ciphertext,d.decision,d.approved_minutes
+            r.requested_minutes,r.reason_ciphertext,d.decision,d.approved_minutes,
+            d.reason_ciphertext
           FROM hr.attendance_overtime_request r
           LEFT JOIN hr.attendance_overtime_decision d
             ON d.company_id=r.company_id AND d.request_id=r.id
@@ -1909,6 +2153,7 @@ final class Attendance {
         overtimeByDate.putIfAbsent(row[1] as String, () => []).add(row);
       }
       final approvedOvertime = <Map<String, dynamic>>[];
+      final compensatoryLeaveEntitlements = <Map<String, dynamic>>[];
       final nightShiftAllowanceRecords = <Map<String, dynamic>>[];
       var unresolvedOvertimeMinutes = 0;
       var invalidOvertimeSnapshot = false;
@@ -1946,24 +2191,55 @@ final class Attendance {
             continue;
           }
           approvedForDay += approvedMinutes;
+          final decisionReason = request[7] == null
+              ? <String, dynamic>{}
+              : await cipher.decrypt(
+                  request[7] as List<int>,
+                  company: company,
+                  employee: 'attendance-overtime-decision:$requestId',
+                );
+          final settlementMethod = decisionReason['settlement_method'];
+          if (settlementMethod == 'compensatoryLeave' ||
+              settlementMethod == 'compensatory_leave') {
+            final compensatoryLeaveMinutes =
+                decisionReason['compensatory_leave_minutes'];
+            if (compensatoryLeaveMinutes is! int ||
+                compensatoryLeaveMinutes != approvedMinutes) {
+              invalidOvertimeSnapshot = true;
+              continue;
+            }
+            compensatoryLeaveEntitlements.add({
+              'request_id': requestId,
+              'work_date': date,
+              'minutes': approvedMinutes,
+              'compensatory_leave_minutes': approvedMinutes,
+              'settlement_method': 'compensatory_leave',
+            });
+            continue;
+          }
+          if ((settlementMethod != null && settlementMethod != 'financial' &&
+                  settlementMethod != 'cash') ||
+              decisionReason['compensatory_leave_minutes'] != null) {
+            invalidOvertimeSnapshot = true;
+            continue;
+          }
           final reason = await cipher.decrypt(
             request[4] as List<int>,
             company: company,
             employee: 'attendance-overtime-request:$requestId',
           );
-          final factor = overtimeFactorBasisPoints(reason['overtime_factor']);
+          final factor = _optionalOvertimeFactorBasisPoints(
+            reason['overtime_factor'],
+          );
+          if (factor == null) invalidOvertimeSnapshot = true;
           approvedOvertime.add({
             'request_id': requestId,
             'work_date': date,
             'minutes': approvedMinutes,
             'factor_basis_points': factor,
-            'factor': overtimeDecimal(factor),
+            'factor': factor == null ? null : overtimeDecimal(factor),
             'category': reason['overtime_factor_category'] is String
                 ? reason['overtime_factor_category']
-                : day['holiday_scope'] == 'company'
-                ? 'company_holiday'
-                : day['holiday_public_reference_present'] == true
-                ? 'public_holiday'
                 : day['overtime_factor_category'],
             'required_work_minutes': day['required_work_minutes'],
             'scheduled_work_minutes': day['scheduled_work_minutes'],
@@ -1992,6 +2268,8 @@ final class Attendance {
         ..['daily_full_work_days'] = dailyFullWorkDays
         ..['daily_partial_work_days'] = dailyPartialWorkDays
         ..['approved_overtime'] = approvedOvertime
+        ..['compensatory_leave_entitlements'] =
+            compensatoryLeaveEntitlements
         ..['overtime_unresolved_minutes'] = unresolvedOvertimeMinutes
         ..['overtime_snapshot_invalid'] = invalidOvertimeSnapshot
         ..['night_shift_allowance_records'] = nightShiftAllowanceRecords
@@ -2354,6 +2632,7 @@ final class Attendance {
     var totalReviewable = 0;
     var totalWeightedOvertimeUnits = 0;
     var hasWeightedOvertime = false;
+    var hasUnweightedOvertime = false;
     var totalDayOffWorked = 0;
     var totalCompanyHolidayWorked = 0;
     var totalPublicReferenceHolidayWorked = 0;
@@ -2448,7 +2727,9 @@ final class Attendance {
           : 0;
       final roundingMode = scheduled?['rounding_mode'] as String? ?? 'nearest';
       final minimumOvertimeMinutes =
-          scheduled?['minimum_overtime_minutes'] as int? ?? 0;
+          scheduled?['minimum_overtime_minutes'] as int?;
+      final minimumOvertimeMinutesForCalculation =
+          minimumOvertimeMinutes ?? 0;
       final result = calculateAttendanceDay(
         dayEvents,
         schedule: startsAt == null || endsAt == null
@@ -2539,18 +2820,20 @@ final class Attendance {
                 result.reviewableOvertimeAfterMinutes;
       final overtimeReviewableMinutes = applyOvertimeMinimum(
         overtimeCandidateMinutes,
-        minimumOvertimeMinutes,
+        minimumOvertimeMinutesForCalculation,
       );
-      final overtimeCategory = holiday?['holiday_scope'] == 'company'
-          ? OvertimeDayCategory.companyHoliday
-          : scheduled != null && !isWorkday
-          ? OvertimeDayCategory.weeklyRest
-          : OvertimeDayCategory.workday;
+      final overtimeCategory = overtimeDayCategory(
+        isApplicableHoliday: holiday != null,
+        hasSchedule: scheduled != null,
+        isWorkday: isWorkday,
+      );
       final overtimeFactors = scheduled?['overtime_multipliers'] as Map?;
-      final overtimeFactor = overtimeFactorBasisPoints(
+      final overtimeFactor = _optionalOvertimeFactorBasisPoints(
         overtimeFactors?[overtimeCategory.key],
       );
-      final weightedOvertimeUnits = overtimeReviewableMinutes * overtimeFactor;
+      final weightedOvertimeUnits = overtimeFactor == null
+          ? null
+          : overtimeReviewableMinutes * overtimeFactor;
       final overtimeBelowMinimumMinutes =
           overtimeCandidateMinutes > 0 && overtimeReviewableMinutes == 0
           ? overtimeCandidateMinutes
@@ -2659,16 +2942,20 @@ final class Attendance {
             ? workedMinutes
             : 0,
         'overtime_candidate_minutes': overtimeCandidateMinutes,
-        'overtime_minimum_met':
-            overtimeReviewableMinutes > 0 ||
-            (minimumOvertimeMinutes == 0 && overtimeCandidateMinutes == 0),
+        'overtime_minimum_met': minimumOvertimeMinutes == null
+            ? null
+            : overtimeReviewableMinutes > 0 ||
+                  (minimumOvertimeMinutes == 0 &&
+                      overtimeCandidateMinutes == 0),
         'overtime_below_minimum_minutes': overtimeBelowMinimumMinutes,
         'overtime_reviewable_minutes': overtimeReviewableMinutes,
         'overtime_factor_category': overtimeCategory.key,
-        'overtime_factor': overtimeDecimal(overtimeFactor),
-        'weighted_overtime_reviewable_minutes': overtimeDecimal(
-          weightedOvertimeUnits,
-        ),
+        'overtime_factor': overtimeFactor == null
+            ? null
+            : overtimeDecimal(overtimeFactor),
+        'weighted_overtime_reviewable_minutes': weightedOvertimeUnits == null
+            ? null
+            : overtimeDecimal(weightedOvertimeUnits),
         'missing_punches': missing,
         'duplicate_count': result.duplicateEventIds.length,
         'invalid_count': result.invalidEventIds.length,
@@ -2705,10 +2992,15 @@ final class Attendance {
         hasNightWindow = true;
       }
       totalReviewable += overtimeReviewableMinutes;
-      totalWeightedOvertimeUnits += weightedOvertimeUnits;
+      if (weightedOvertimeUnits != null) {
+        totalWeightedOvertimeUnits += weightedOvertimeUnits;
+      }
       hasWeightedOvertime |=
           overtimeReviewableMinutes > 0 &&
+          overtimeFactor != null &&
           overtimeFactor != overtimeFactorScale;
+      hasUnweightedOvertime |=
+          overtimeReviewableMinutes > 0 && overtimeFactor == null;
       totalDayOffWorked += dayResult['day_off_work_minutes'] as int;
       totalCompanyHolidayWorked +=
           dayResult['company_holiday_work_minutes'] as int;
@@ -2748,9 +3040,10 @@ final class Attendance {
         'overtime_below_minimum_days': totalOvertimeBelowMinimumDays,
         'night_work_minutes': hasNightWindow ? totalNightWork : null,
         'overtime_reviewable_minutes': totalReviewable,
-        'weighted_overtime_reviewable_minutes': overtimeDecimal(
-          totalWeightedOvertimeUnits,
-        ),
+        'weighted_overtime_reviewable_minutes': hasUnweightedOvertime
+            ? null
+            : overtimeDecimal(totalWeightedOvertimeUnits),
+        'weighted_overtime_available': !hasUnweightedOvertime,
         'has_weighted_overtime': hasWeightedOvertime,
         'day_off_work_minutes': totalDayOffWorked,
         'company_holiday_work_minutes': totalCompanyHolidayWorked,
@@ -2825,9 +3118,29 @@ final class Attendance {
               company: company,
               employee: 'attendance-overtime-decision:$id',
             );
-      final factor = overtimeFactorBasisPoints(reason['overtime_factor']);
+      final factor = _optionalOvertimeFactorBasisPoints(
+        reason['overtime_factor'],
+      );
       final requestedMinutes = row[5] as int;
       final approvedMinutes = row[10] as int?;
+      final storedSettlementMethod = decisionReason?['settlement_method'];
+      final storedLeaveMinutes = decisionReason?['compensatory_leave_minutes'];
+      final isCompensatoryLeave =
+          (storedSettlementMethod == 'compensatoryLeave' ||
+              storedSettlementMethod == 'compensatory_leave') &&
+          approvedMinutes != null && approvedMinutes > 0 &&
+          storedLeaveMinutes is int && storedLeaveMinutes == approvedMinutes;
+      final isFinancialSettlement =
+          (storedSettlementMethod == null ||
+              storedSettlementMethod == 'financial' ||
+              storedSettlementMethod == 'cash') && storedLeaveMinutes == null;
+      final settlementMethod = decision == 'approved'
+          ? isCompensatoryLeave
+                ? 'compensatory_leave'
+                : isFinancialSettlement
+                ? 'cash'
+                : null
+          : null;
       result.add({
         'id': id,
         'employee_id': row[1],
@@ -2836,25 +3149,33 @@ final class Attendance {
         'work_date': row[3],
         'potential_minutes': row[4],
         'requested_minutes': requestedMinutes,
-        'overtime_factor': overtimeDecimal(factor),
+        'overtime_factor': factor == null ? null : overtimeDecimal(factor),
         'overtime_factor_category': reason['overtime_factor_category'],
-        'weighted_requested_minutes': overtimeDecimal(
-          requestedMinutes * factor,
-        ),
+        'weighted_requested_minutes': factor == null
+            ? null
+            : overtimeDecimal(requestedMinutes * factor),
         'reason': reason['reason'],
         'requested_by': requester,
         'created_at': row[8],
         'status': decision ?? 'pending',
         'approved_minutes': approvedMinutes,
-        'weighted_approved_minutes': approvedMinutes == null
+        'weighted_approved_minutes':
+            approvedMinutes == null ||
+                factor == null ||
+                !isFinancialSettlement
             ? null
             : overtimeDecimal(approvedMinutes * factor),
         'decision_reason': decisionReason?['reason'],
+        'settlement_method': settlementMethod,
+        'compensatory_leave_minutes':
+            decision == 'approved' && isCompensatoryLeave
+            ? approvedMinutes
+            : null,
         'decided_by': row[12],
         'decided_at': row[13],
         'can_decide':
             allowed.single[0] == true && decision == null && requester != actor,
-        'can_request': allowed.single[0] == true && decision == 'rejected',
+        'can_request': false,
       });
     }
     return result;
@@ -2902,6 +3223,7 @@ final class Attendance {
             'holiday',
           }.contains(day['status']) ||
           potential < 1 ||
+          requestedMinutes < 1 ||
           requestedMinutes > potential) {
         throw const OperationConflict();
       }
@@ -2917,22 +3239,25 @@ final class Attendance {
         employee,
         localStart.single[0] as DateTime,
       );
+      if (day['minimum_overtime_minutes'] is! int) {
+        throw const OperationConflict();
+      }
+      final factorUnits = requiredOvertimeFactorBasisPoints(
+        day['overtime_factor'],
+      );
       final duplicate = await tx.execute(
         Sql.named('''
           SELECT EXISTS(
             SELECT 1 FROM hr.attendance_overtime_request r
-            LEFT JOIN hr.attendance_overtime_decision d
-              ON d.company_id=r.company_id AND d.request_id=r.id
             WHERE r.company_id=CAST(@company AS uuid)
               AND r.employee_id=CAST(@employee AS uuid)
-              AND r.work_date=CAST(@day AS date)
-              AND (d.id IS NULL OR d.decision='approved'))
+              AND r.work_date=CAST(@day AS date))
         '''),
         parameters: {'company': company, 'employee': employee, 'day': workDate},
       );
       if (duplicate.single[0] == true) throw const OperationConflict();
       final id = _uuidV4();
-      final factor = day['overtime_factor'] as String;
+      final factor = overtimeDecimal(factorUnits);
       final encryptedReason = await cipher.encrypt(
         {
           'reason': reason.trim(),
@@ -2977,7 +3302,7 @@ final class Attendance {
         'requested_minutes': requestedMinutes,
         'overtime_factor': factor,
         'weighted_requested_minutes': overtimeDecimal(
-          requestedMinutes * overtimeFactorBasisPoints(factor),
+          requestedMinutes * factorUnits,
         ),
         'status': 'pending',
       };
@@ -2992,6 +3317,7 @@ final class Attendance {
     required String decision,
     required int? approvedMinutes,
     required String reason,
+    String? settlementMethod,
   }) => operations.apply(
     actor: actor,
     company: company,
@@ -3005,16 +3331,33 @@ final class Attendance {
       request,
       decision,
       approvedMinutes,
+      settlementMethod ?? 'cash',
       cipher.fingerprint(reason),
     ]),
     mutate: (tx) async {
       await lockAttendanceCompany(tx, company);
+      if (decision != 'approved' && decision != 'rejected') {
+        throw const FormatException('Invalid overtime decision.');
+      }
+      final normalizedSettlementMethod = settlementMethod ?? 'cash';
+      if (decision == 'approved' &&
+          !{'cash', 'compensatory_leave'}.contains(
+            normalizedSettlementMethod,
+          )) {
+        throw const FormatException('Invalid overtime settlement method.');
+      }
+      if (decision == 'rejected' && settlementMethod != null) {
+        throw const FormatException(
+          'Rejected overtime cannot have a settlement method.',
+        );
+      }
       final requests = await tx.execute(
         Sql.named('''
           SELECT employee_id::text,work_date::text,requested_minutes,
             requested_by::text,reason_ciphertext
           FROM hr.attendance_overtime_request
           WHERE company_id=CAST(@company AS uuid) AND id=CAST(@request AS uuid)
+          FOR UPDATE
         '''),
         parameters: {'company': company, 'request': request},
       );
@@ -3045,6 +3388,7 @@ final class Attendance {
         localStart.single[0] as DateTime,
       );
       String? weightedApprovedMinutes;
+      CompensatoryLeaveSettlement? settlement;
       if (decision == 'approved') {
         final report = await _report(
           tx,
@@ -3068,21 +3412,42 @@ final class Attendance {
             approvedMinutes > currentPotential) {
           throw const OperationConflict();
         }
+        if (day['minimum_overtime_minutes'] is! int) {
+          throw const OperationConflict();
+        }
+        settlement = const CompensatoryLeavePolicy().settle(
+          requestId: request,
+          isApproved: true,
+          approvedOvertimeMinutes: approvedMinutes,
+          choice: normalizedSettlementMethod == 'compensatory_leave'
+              ? OvertimeSettlementChoice.compensatoryLeave
+              : OvertimeSettlementChoice.financial,
+        );
+        requiredOvertimeFactorBasisPoints(day['overtime_factor']);
         final requestDetails = await cipher.decrypt(
           requests.single[4] as List<int>,
           company: company,
           employee: 'attendance-overtime-request:$request',
         );
-        final factor = overtimeFactorBasisPoints(
+        final factor = requiredOvertimeFactorBasisPoints(
           requestDetails['overtime_factor'],
         );
-        weightedApprovedMinutes = overtimeDecimal(approvedMinutes * factor);
+        if (!settlement.isCompensatoryLeave) {
+          weightedApprovedMinutes = overtimeDecimal(approvedMinutes * factor);
+        }
       } else if (approvedMinutes != null) {
         throw const FormatException('Rejected overtime cannot have minutes.');
       }
       final id = _uuidV4();
       final encryptedReason = await cipher.encrypt(
-        {'reason': reason.trim()},
+        {
+          'reason': reason.trim(),
+          if (decision == 'approved')
+            'settlement_method': settlement!.choice.apiValue,
+          if (decision == 'approved' && settlement!.isCompensatoryLeave)
+            'compensatory_leave_minutes':
+                settlement!.compensatoryLeaveMinutes,
+        },
         company: company,
         employee: 'attendance-overtime-decision:$request',
       );
@@ -3117,6 +3482,11 @@ final class Attendance {
         'status': decision,
         'approved_minutes': approvedMinutes,
         'weighted_approved_minutes': weightedApprovedMinutes,
+        if (decision == 'approved')
+          'settlement_method': normalizedSettlementMethod,
+        if (decision == 'approved' &&
+            normalizedSettlementMethod == 'compensatory_leave')
+          'compensatory_leave_minutes': approvedMinutes,
       };
     },
   );
@@ -3565,7 +3935,9 @@ final class Attendance {
     actor: actor,
     company: company,
     operation: operation,
-    permission: 'employee.manage',
+    permission: event == 'reopened'
+        ? 'attendance.period.reopen'
+        : 'employee.manage',
     canonicalInput: jsonEncode([
       'attendance.period.event',
       period,
@@ -3575,6 +3947,9 @@ final class Attendance {
     mutate: (tx) async {
       await _requireRead(tx, company);
       await lockAttendanceCompany(tx, company);
+      if (event == 'reopened' && reason.trim().isEmpty) {
+        throw const OperationConflict();
+      }
       final locked = await tx.execute(
         Sql.named('''
           SELECT starts_on::text,ends_on::text FROM hr.attendance_period
@@ -3656,6 +4031,7 @@ final class Attendance {
             SELECT id::text,branch_id::text FROM hr.employee
             WHERE company_id=CAST(@company AS uuid)
             ORDER BY id
+            FOR UPDATE
           '''),
           parameters: {'company': company},
         );
@@ -3787,11 +4163,15 @@ final class Attendance {
                   Sql.named('''
                     INSERT INTO hr.attendance_period_holiday_snapshot_rule_source(
                       company_id,close_event_id,employee_id,holiday_id,rule_id,
-                      source_kind,effective_from,applicability,created_by)
+                      source_kind,effective_from,applicability,
+                      employee_group_id,employee_group_assignment_id,
+                      membership_effective_from,created_by)
                     VALUES(CAST(@company AS uuid),CAST(@close_event AS uuid),
                       CAST(@employee AS uuid),CAST(@holiday AS uuid),
                       CAST(@rule AS uuid),@source_kind,CAST(@effective AS date),
-                      @applicability,CAST(@actor AS uuid))
+                      @applicability,CAST(@employee_group AS uuid),
+                      CAST(@employee_group_assignment AS uuid),
+                      CAST(@membership_effective AS date),CAST(@actor AS uuid))
                   '''),
                   parameters: {
                     'company': company,
@@ -3802,6 +4182,11 @@ final class Attendance {
                     'source_kind': source['source_kind'],
                     'effective': source['effective_from'],
                     'applicability': source['applicability'],
+                    'employee_group': source['employee_group_id'],
+                    'employee_group_assignment':
+                        source['employee_group_assignment_id'],
+                    'membership_effective':
+                        source['membership_effective_from'],
                     'actor': actor,
                   },
                 );
@@ -4688,12 +5073,12 @@ final class Attendance {
     String branch,
     String baseStatus,
   ) {
-    final rule = rules
-        .where(
-          (item) =>
-              item['kind'] == 'branch_rule' && item['branch_id'] == branch,
-        )
-        .firstOrNull;
+    final rule = _latestUnambiguousHolidayRule(
+      rules.where(
+        (item) =>
+            item['kind'] == 'branch_rule' && item['branch_id'] == branch,
+      ),
+    );
     return {
       'applicability_status':
           baseStatus == 'review_required'
@@ -4710,13 +5095,13 @@ final class Attendance {
     String employmentType,
     String baseStatus,
   ) {
-    final rule = rules
-        .where(
-          (item) =>
-              item['kind'] == 'employment_type_rule' &&
-              item['employment_type_id'] == employmentType,
-        )
-        .firstOrNull;
+    final rule = _latestUnambiguousHolidayRule(
+      rules.where(
+        (item) =>
+            item['kind'] == 'employment_type_rule' &&
+            item['employment_type_id'] == employmentType,
+      ),
+    );
     final applies = rule != null && baseStatus != 'review_required';
     return {
       'applicability_status': applies
@@ -4730,6 +5115,60 @@ final class Attendance {
       'employment_type_assignment_id_at_close': null,
       'employment_type_effective_from_at_close': null,
     };
+  }
+
+  Map<String, dynamic> _resolveEmployeeGroupHolidayRules(
+    List<Map<String, dynamic>> rules,
+    String employeeGroup,
+    String baseStatus,
+  ) {
+    final rule = _latestUnambiguousHolidayRule(
+      rules.where(
+        (item) =>
+            item['kind'] == 'employee_group_rule' &&
+            item['employee_group_id'] == employeeGroup,
+      ),
+    );
+    final applies = rule != null && baseStatus != 'review_required';
+    return {
+      'applicability_status': applies ? rule['applicability'] : baseStatus,
+      'applicability_source': applies ? 'employee_group' : 'company',
+      'applicability_rule_id': applies ? rule['id'] : null,
+      'applicability_effective_from': applies ? rule['effective_from'] : null,
+      'employee_group_id_at_close': null,
+      'employee_group_assignment_id_at_close': null,
+      'employee_group_effective_from_at_close': null,
+      'applicability_rule_sources': [
+        if (applies)
+          {
+            'rule_id': rule['id'],
+            'source_kind': 'employee_group',
+            'employee_group_id': rule['employee_group_id'],
+            'effective_from': rule['effective_from'],
+            'applicability': rule['applicability'],
+          },
+      ],
+    };
+  }
+
+  Map<String, dynamic>? _latestUnambiguousHolidayRule(
+    Iterable<Map<String, dynamic>> rules,
+  ) {
+    final matching = rules.toList(growable: false);
+    if (matching.isEmpty) return null;
+    String? latestDate;
+    for (final rule in matching) {
+      final effectiveFrom = rule['effective_from'];
+      if (effectiveFrom is! String) throw const OperationConflict();
+      if (latestDate == null || effectiveFrom.compareTo(latestDate) > 0) {
+        latestDate = effectiveFrom;
+      }
+    }
+    final latest = matching
+        .where((rule) => rule['effective_from'] == latestDate)
+        .toList(growable: false);
+    if (latest.length != 1) throw const OperationConflict();
+    return latest.single;
   }
 
   Map<String, dynamic> _resolvedHolidayFields(

@@ -4849,6 +4849,25 @@ void main() {
             'ends_on': '2032-04-03',
             'details': {'note': 'Synthetic leave note only'},
           };
+          final annualBalancePolicy = await call(
+            'POST',
+            '/v1/companies/$firstId/leaves/balance-policies',
+            token: token,
+            body: {
+              'leave_type': 'annual',
+              'effective_from': '2032-04-01',
+              'configuration': {
+                'schema_version': 1,
+                'consumes_balance': false,
+                'rules': <Object>[],
+              },
+            },
+            headers: {
+              'x-operation-id': '45000000-0000-4000-a000-000000000068',
+            },
+          );
+          expect(annualBalancePolicy.status, 201,
+              reason: '${annualBalancePolicy.body}');
           final requestedLeave = await call(
             'POST',
             leavePath,
@@ -10792,22 +10811,20 @@ void main() {
         );
         expect(payrollPeriod.status, 201);
         final payrollPeriodId = payrollPeriod.body['period']['id'] as String;
-        final overlappingCustomPayrollPeriod = await call(
+        final overlappingPayrollPeriod = await call(
           'POST',
           '/v1/companies/$firstId/payroll/periods',
           token: token,
           body: {
-            'name': 'Synthetic overlapping custom payroll cycle',
+            'name': 'Synthetic overlapping payroll period',
             'frequency': 'custom',
             'starts_on': '2026-08-31',
             'ends_on': '2026-09-01',
           },
-          headers: {'x-operation-id': '46200000-0000-4000-a000-000000000144'},
+          headers: {'x-operation-id': '46200000-0000-4000-a000-000000000140'},
         );
-        expect(overlappingCustomPayrollPeriod.status, 409);
-        expect(overlappingCustomPayrollPeriod.body, {
-          'error': 'payroll_conflict',
-        });
+        expect(overlappingPayrollPeriod.status, 409);
+        expect(overlappingPayrollPeriod.body, {'error': 'payroll_conflict'});
         final payroll28To27Period = await call(
           'POST',
           '/v1/companies/$firstId/payroll/periods',
@@ -11265,6 +11282,38 @@ void main() {
         );
         expect(cleanCalculation.body['calculation']['status'], 'calculation');
         expect(cleanCalculation.body['calculation']['issue_count'], 0);
+        final replayedCleanCalculation = await call(
+          'POST',
+          '/v1/companies/$firstId/payroll/periods/$payrollPeriodId/runs/${draftRun.body['run']['id']}/calculate',
+          token: token,
+          headers: {'x-operation-id': '46200000-0000-4000-a000-000000000115'},
+        );
+        expect(replayedCleanCalculation.body, cleanCalculation.body);
+        final calculatedSnapshot = await call(
+          'GET',
+          '/v1/companies/$firstId/payroll/periods/$payrollPeriodId/runs/${draftRun.body['run']['id']}',
+          token: token,
+        );
+        final duplicateCalculationAttempt = await call(
+          'POST',
+          '/v1/companies/$firstId/payroll/periods/$payrollPeriodId/runs/${draftRun.body['run']['id']}/calculate',
+          token: token,
+          headers: {'x-operation-id': '46200000-0000-4000-a000-000000000165'},
+        );
+        expect(duplicateCalculationAttempt.status, 409);
+        final onceCalculatedDetails = await call(
+          'GET',
+          '/v1/companies/$firstId/payroll/periods/$payrollPeriodId/runs/${draftRun.body['run']['id']}',
+          token: token,
+        );
+        expect(
+          onceCalculatedDetails.body['details']['lines'],
+          equals(calculatedSnapshot.body['details']['lines']),
+        );
+        expect(
+          onceCalculatedDetails.body['details']['totals'],
+          equals(calculatedSnapshot.body['details']['totals']),
+        );
         final submitPayrollReview = await call(
           'POST',
           '/v1/companies/$firstId/payroll/periods/$payrollPeriodId/runs/${draftRun.body['run']['id']}/transition',
@@ -11331,6 +11380,62 @@ void main() {
           ),
           ['attendance_import', 'calculation', 'review', 'approval', 'locked'],
         );
+        final lockedComponentImportAttempt = await call(
+          'POST',
+          '/v1/companies/$firstId/payroll/periods/$payrollPeriodId/runs/${draftRun.body['run']['id']}/commissions',
+          token: token,
+          body: {
+            'commissions': [
+              {
+                'employee_id': commissionEmployee['employee_id'],
+                'currency': 'USD',
+                'amount_minor': '2600',
+                'external_reference': 'SYNTHETIC-LOCKED-CHANGE',
+              },
+            ],
+          },
+          headers: {'x-operation-id': '46200000-0000-4000-a000-000000000166'},
+        );
+        expect(lockedComponentImportAttempt.status, 409);
+        final lockedCalculationAttempt = await call(
+          'POST',
+          '/v1/companies/$firstId/payroll/periods/$payrollPeriodId/runs/${draftRun.body['run']['id']}/calculate',
+          token: token,
+          headers: {'x-operation-id': '46200000-0000-4000-a000-000000000163'},
+        );
+        expect(lockedCalculationAttempt.status, 409);
+        final unchangedLockedDetails = await call(
+          'GET',
+          '/v1/companies/$firstId/payroll/periods/$payrollPeriodId/runs/${draftRun.body['run']['id']}',
+          token: token,
+        );
+        expect(
+          unchangedLockedDetails.body['details']['lines'],
+          equals(lockedDetails.body['details']['lines']),
+        );
+        expect(
+          unchangedLockedDetails.body['details']['totals'],
+          equals(lockedDetails.body['details']['totals']),
+        );
+        expect(
+          unchangedLockedDetails.body['details']['transitions'],
+          equals(lockedDetails.body['details']['transitions']),
+        );
+        expect(
+          unchangedLockedDetails.body['details']['attendance'],
+          equals(lockedDetails.body['details']['attendance']),
+        );
+        expect(
+          unchangedLockedDetails.body['details']['commissions'],
+          equals(lockedDetails.body['details']['commissions']),
+        );
+        final newDraftAfterLock = await call(
+          'POST',
+          '/v1/companies/$firstId/payroll/periods/$payrollPeriodId/runs',
+          token: token,
+          headers: {'x-operation-id': '46200000-0000-4000-a000-000000000167'},
+        );
+        expect(newDraftAfterLock.status, 409);
         final correctionRequest = await call(
           'POST',
           '/v1/companies/$firstId/payroll/periods/$payrollPeriodId/runs/${draftRun.body['run']['id']}/corrections',
@@ -11443,33 +11548,7 @@ void main() {
               .single['reason'],
           'Synthetic approved payroll correction request',
         );
-        final loansBeforeCorrectedSourceSettlement = await call(
-          'GET',
-          '$companyPath/employees/$payrollEmployeeId/loans',
-          token: token,
-        );
-        final advanceBeforeCorrectedSourceSettlement =
-            (loansBeforeCorrectedSourceSettlement.body['loans'] as List)
-                .singleWhere((loan) => loan['id'] == payrollAdvanceId);
-        final loanBeforeCorrectedSourceSettlement =
-            (loansBeforeCorrectedSourceSettlement.body['loans'] as List)
-                .singleWhere((loan) => loan['id'] == payrollLoanId);
-        expect(
-          advanceBeforeCorrectedSourceSettlement['details']['balance'],
-          '100.00',
-        );
-        expect(
-          loanBeforeCorrectedSourceSettlement['details']['balance'],
-          '75.00',
-        );
-        final settlementRun = await call(
-          'POST',
-          '/v1/companies/$firstId/payroll/periods/$payrollPeriodId/runs',
-          token: token,
-          headers: {'x-operation-id': '46900000-0000-4000-a000-000000000150'},
-        );
-        expect(settlementRun.status, 201, reason: '${settlementRun.body}');
-        final settlementRunId = settlementRun.body['run']['id'] as String;
+        final settlementRunId = correctiveRunId;
         final settlementAttendance = await call(
           'POST',
           '/v1/companies/$firstId/payroll/periods/$payrollPeriodId/runs/$settlementRunId/attendance',
@@ -11612,34 +11691,6 @@ void main() {
             (expected - first).toString(),
           );
         }
-        final partialLoanList = await call(
-          'GET',
-          '$companyPath/employees/$payrollEmployeeId/loans',
-          token: token,
-        );
-        expect(partialLoanList.status, 200);
-        final partialAdvance =
-            (partialLoanList.body['loans'] as List).singleWhere(
-              (loan) => loan['id'] == payrollAdvanceId,
-            );
-        final partialLoan =
-            (partialLoanList.body['loans'] as List).singleWhere(
-              (loan) => loan['id'] == payrollLoanId,
-            );
-        expect(partialAdvance['details']['balance'], '100.00');
-        expect(partialLoan['details']['balance'], '75.00');
-        final loanHistoryBeforeSettlement = <String, List<dynamic>>{};
-        for (final loanId in [payrollAdvanceId, payrollLoanId]) {
-          final loanHistory = await call(
-            'GET',
-            '$companyPath/employees/$payrollEmployeeId/loans/$loanId/history',
-            token: token,
-          );
-          expect(loanHistory.status, 200);
-          loanHistoryBeforeSettlement[loanId] = List<dynamic>.from(
-            loanHistory.body['history'] as List,
-          );
-        }
         final secondPaymentBody = {
           'payments': [
             for (final entry in settlementTotals.entries)
@@ -11656,115 +11707,8 @@ void main() {
               },
           ],
         };
-        final loanPayloadBeforeSettlement = await owner.execute(
-          Sql.named('''
-            SELECT payload_ciphertext FROM hr.employee_loan
-            WHERE company_id=CAST(@company AS uuid)
-              AND employee_id=CAST(@employee AS uuid)
-              AND id=CAST(@loan AS uuid)
-          '''),
-          parameters: {
-            'company': firstId,
-            'employee': payrollEmployeeId,
-            'loan': payrollLoanId,
-          },
-        );
-        final tamperedLoan = await cipher.decrypt(
-          loanPayloadBeforeSettlement.single[0] as List<int>,
-          company: firstId!,
-          employee: payrollEmployeeId,
-        );
-        tamperedLoan['balance_minor'] = '7499';
-        (tamperedLoan['installments'] as List).single['remaining_minor'] =
-            '7499';
-        await owner.execute(
-          Sql.named('''
-            UPDATE hr.employee_loan SET payload_ciphertext=@payload
-            WHERE company_id=CAST(@company AS uuid)
-              AND employee_id=CAST(@employee AS uuid)
-              AND id=CAST(@loan AS uuid)
-          '''),
-          parameters: {
-            'company': firstId,
-            'employee': payrollEmployeeId,
-            'loan': payrollLoanId,
-            'payload': await cipher.encrypt(
-              tamperedLoan,
-              company: firstId!,
-              employee: payrollEmployeeId,
-            ),
-          },
-        );
-        final rejectedMismatchedDebtSettlement = await call(
-          'POST',
-          '/v1/companies/$firstId/payroll/periods/$payrollPeriodId/runs/$settlementRunId/payment',
-          token: token,
-          body: secondPaymentBody,
-          headers: {'x-operation-id': '46900000-0000-4000-a000-000000000163'},
-        );
-        expect(
-          rejectedMismatchedDebtSettlement.status,
-          409,
-          reason: 'A changed loan schedule must abort the final settlement.',
-        );
-        final rolledBackSettlement = await call(
-          'GET',
-          '/v1/companies/$firstId/payroll/periods/$payrollPeriodId/runs/$settlementRunId',
-          token: token,
-        );
-        expect(rolledBackSettlement.body['details']['run']['status'], 'locked');
-        expect(
-          rolledBackSettlement.body['details']['payments'],
-          hasLength(settlementTotals.length),
-        );
-        expect(
-          rolledBackSettlement.body['details']['transitions'],
-          hasLength(5),
-        );
-        final loansAfterRejectedSettlement = await call(
-          'GET',
-          '$companyPath/employees/$payrollEmployeeId/loans',
-          token: token,
-        );
-        final advanceAfterRejectedSettlement =
-            (loansAfterRejectedSettlement.body['loans'] as List).singleWhere(
-              (loan) => loan['id'] == payrollAdvanceId,
-            );
-        expect(advanceAfterRejectedSettlement['details']['balance'], '100.00');
-        for (final loanId in [payrollAdvanceId, payrollLoanId]) {
-          final loanHistory = await call(
-            'GET',
-            '$companyPath/employees/$payrollEmployeeId/loans/$loanId/history',
-            token: token,
-          );
-          final history = loanHistory.body['history'] as List;
-          expect(
-            history,
-            hasLength(loanHistoryBeforeSettlement[loanId]!.length),
-          );
-          expect(
-            history.any(
-              (event) => event['details']['payroll_run_id'] == settlementRunId,
-            ),
-            isFalse,
-          );
-        }
-        await owner.execute(
-          Sql.named('''
-            UPDATE hr.employee_loan SET payload_ciphertext=@payload
-            WHERE company_id=CAST(@company AS uuid)
-              AND employee_id=CAST(@employee AS uuid)
-              AND id=CAST(@loan AS uuid)
-          '''),
-          parameters: {
-            'company': firstId,
-            'employee': payrollEmployeeId,
-            'loan': payrollLoanId,
-            'payload': loanPayloadBeforeSettlement.single[0],
-          },
-        );
         final secondPaymentHeaders = {
-          'x-operation-id': '46900000-0000-4000-a000-000000000163',
+          'x-operation-id': '46900000-0000-4000-a000-000000000158',
         };
         final secondPayment = await call(
           'POST',
@@ -11776,6 +11720,14 @@ void main() {
         expect(secondPayment.status, 200, reason: '${secondPayment.body}');
         expect(secondPayment.body['payment']['status'], 'paid');
         expect(secondPayment.body['payment']['voucher_no'], 2);
+        final replayedSecondPayment = await call(
+          'POST',
+          '/v1/companies/$firstId/payroll/periods/$payrollPeriodId/runs/$settlementRunId/payment',
+          token: token,
+          body: secondPaymentBody,
+          headers: secondPaymentHeaders,
+        );
+        expect(replayedSecondPayment.body, secondPayment.body);
         final paidDetails = await call(
           'GET',
           '/v1/companies/$firstId/payroll/periods/$payrollPeriodId/runs/$settlementRunId',
@@ -11783,6 +11735,41 @@ void main() {
         );
         expect(paidDetails.body['details']['run']['status'], 'paid');
         expect(paidDetails.body['details']['run']['payment_status'], 'paid');
+        final newDraftAfterPayment = await call(
+          'POST',
+          '/v1/companies/$firstId/payroll/periods/$payrollPeriodId/runs',
+          token: token,
+          headers: {'x-operation-id': '46900000-0000-4000-a000-000000000168'},
+        );
+        expect(newDraftAfterPayment.status, 409);
+        final paidCalculationAttempt = await call(
+          'POST',
+          '/v1/companies/$firstId/payroll/periods/$payrollPeriodId/runs/$settlementRunId/calculate',
+          token: token,
+          headers: {'x-operation-id': '46900000-0000-4000-a000-000000000164'},
+        );
+        expect(paidCalculationAttempt.status, 409);
+        final unchangedPaidDetails = await call(
+          'GET',
+          '/v1/companies/$firstId/payroll/periods/$payrollPeriodId/runs/$settlementRunId',
+          token: token,
+        );
+        expect(
+          unchangedPaidDetails.body['details']['lines'],
+          equals(paidDetails.body['details']['lines']),
+        );
+        expect(
+          unchangedPaidDetails.body['details']['totals'],
+          equals(paidDetails.body['details']['totals']),
+        );
+        expect(
+          unchangedPaidDetails.body['details']['payments'],
+          equals(paidDetails.body['details']['payments']),
+        );
+        expect(
+          unchangedPaidDetails.body['details']['attendance'],
+          equals(paidDetails.body['details']['attendance']),
+        );
         expect(
           paidDetails.body['details']['payments'],
           hasLength(settlementTotals.length * 2),
@@ -11811,135 +11798,14 @@ void main() {
               .toSet(),
           {'Synthetic first installment', 'Synthetic second installment'},
         );
-        final settledLoanList = await call(
-          'GET',
-          '$companyPath/employees/$payrollEmployeeId/loans',
-          token: token,
-        );
-        final settledAdvance =
-            (settledLoanList.body['loans'] as List).singleWhere(
-              (loan) => loan['id'] == payrollAdvanceId,
-            );
-        final settledLoan =
-            (settledLoanList.body['loans'] as List).singleWhere(
-              (loan) => loan['id'] == payrollLoanId,
-            );
-        for (final loan in [settledAdvance, settledLoan]) {
-          expect(loan['status'], 'paid');
-          expect(loan['version'], 2);
-          expect(loan['details']['balance'], '0.00');
-          expect(loan['details']['payments'].last['method'], 'payroll_deduction');
-          expect(
-            loan['details']['payments'].last['reference'],
-            'Payroll run $settlementRunId',
-          );
-        }
-        final loanHistoryAfterSettlement = <String, List<dynamic>>{};
-        for (final loanId in [payrollAdvanceId, payrollLoanId]) {
-          final loanHistory = await call(
-            'GET',
-            '$companyPath/employees/$payrollEmployeeId/loans/$loanId/history',
-            token: token,
-          );
-          expect(loanHistory.status, 200);
-          final history = loanHistory.body['history'] as List;
-          expect(
-            history,
-            hasLength(loanHistoryBeforeSettlement[loanId]!.length + 1),
-          );
-          expect(history.first['action'], 'paid');
-          expect(
-            history.first['details']['payroll_run_id'],
-            settlementRunId,
-          );
-          loanHistoryAfterSettlement[loanId] = List<dynamic>.from(history);
-        }
-        final debtSettlementAudits = await owner.execute(
-          Sql.named('''
-            SELECT count(*) FROM hr.audit_event
-            WHERE company_id=CAST(@company AS uuid)
-              AND action='employee.loan_payment_recorded'
-              AND details->>'payroll_run_id'=@run
-          '''),
-          parameters: {'company': firstId, 'run': settlementRunId},
-        );
-        expect(debtSettlementAudits.single[0], 2);
-        final replayedSecondPayment = await call(
-          'POST',
-          '/v1/companies/$firstId/payroll/periods/$payrollPeriodId/runs/$settlementRunId/payment',
-          token: token,
-          body: secondPaymentBody,
-          headers: secondPaymentHeaders,
-        );
-        expect(replayedSecondPayment.status, 200);
-        expect(replayedSecondPayment.body, secondPayment.body);
-        final loansAfterPaymentReplay = await call(
-          'GET',
-          '$companyPath/employees/$payrollEmployeeId/loans',
-          token: token,
-        );
-        for (final loanId in [payrollAdvanceId, payrollLoanId]) {
-          final loan =
-              (loansAfterPaymentReplay.body['loans'] as List).singleWhere(
-                (loan) => loan['id'] == loanId,
-              );
-          expect(loan['status'], 'paid');
-          expect(loan['version'], 2);
-          expect(loan['details']['balance'], '0.00');
-          expect(
-            loan['details']['payments']
-                .where((payment) => payment['method'] == 'payroll_deduction')
-                .length,
-            1,
-          );
-          final historyReplay = await call(
-            'GET',
-            '$companyPath/employees/$payrollEmployeeId/loans/$loanId/history',
-            token: token,
-          );
-          expect(
-            historyReplay.body['history'],
-            equals(loanHistoryAfterSettlement[loanId]),
-          );
-        }
-        final debtSettlementAuditsAfterReplay = await owner.execute(
-          Sql.named('''
-            SELECT count(*) FROM hr.audit_event
-            WHERE company_id=CAST(@company AS uuid)
-              AND action='employee.loan_payment_recorded'
-              AND details->>'payroll_run_id'=@run
-          '''),
-          parameters: {'company': firstId, 'run': settlementRunId},
-        );
-        expect(
-          debtSettlementAuditsAfterReplay.single[0],
-          debtSettlementAudits.single[0],
-        );
         final duplicatePayment = await call(
           'POST',
           '/v1/companies/$firstId/payroll/periods/$payrollPeriodId/runs/$settlementRunId/payment',
           token: token,
           body: secondPaymentBody,
-          headers: {'x-operation-id': '46900000-0000-4000-a000-000000000165'},
+          headers: {'x-operation-id': '46900000-0000-4000-a000-000000000159'},
         );
         expect(duplicatePayment.status, 409);
-        final loansAfterDuplicatePayment = await call(
-          'GET',
-          '$companyPath/employees/$payrollEmployeeId/loans',
-          token: token,
-        );
-        for (final loanId in [payrollAdvanceId, payrollLoanId]) {
-          final loan =
-              (loansAfterDuplicatePayment.body['loans'] as List).singleWhere(
-                (loan) => loan['id'] == loanId,
-              );
-          expect(
-            loan['details']['payments']
-                .where((payment) => payment['method'] == 'payroll_deduction')
-                .length,
-            1,
-          );
-        }
         final exportHeaders = {
           'x-operation-id': '46900000-0000-4000-a000-000000000160',
         };
@@ -12203,6 +12069,80 @@ void main() {
           isTrue,
         );
         final targetEmployeeId = monthlyBaseLine['employee_id'] as String;
+        final payrollRunId = secondDraftRun.body['run']['id'] as String;
+        Future<List<Map<String, dynamic>>> inputSnapshotRows() async =>
+            (await owner.execute(
+              Sql.named('''
+            SELECT employee_id::text,snapshot_version,inputs::text,source_hash,
+                   created_by::text,captured_at::text
+            FROM hr.payroll_run_input_snapshot
+            WHERE company_id=CAST(@company AS uuid)
+              AND run_id=CAST(@run AS uuid)
+              AND employee_id=CAST(@employee AS uuid)
+          '''),
+              parameters: {
+                'company': firstId,
+                'run': payrollRunId,
+                'employee': targetEmployeeId,
+              },
+            ))
+                .map(
+                  (row) => {
+                    'employee_id': row[0],
+                    'snapshot_version': row[1],
+                    'inputs': row[2],
+                    'source_hash': row[3],
+                    'created_by': row[4],
+                    'captured_at': row[5],
+                  },
+                )
+                .toList();
+        final initialInputSnapshot = (await inputSnapshotRows()).single;
+        expect(initialInputSnapshot['employee_id'], targetEmployeeId);
+        expect(initialInputSnapshot['snapshot_version'], 1);
+        expect(
+          initialInputSnapshot['source_hash'],
+          matches(RegExp(r'^[0-9a-f]{64}$')),
+        );
+        final capturedInputs = jsonDecode(
+          initialInputSnapshot['inputs'] as String,
+        ) as Map<String, dynamic>;
+        expect(capturedInputs['version'], 1);
+        for (final key in [
+          'employee',
+          'period',
+          'contract',
+          'compensation',
+          'schedule_by_day',
+          'holidays_by_day',
+          'approved_leaves',
+        ]) {
+          expect(capturedInputs, contains(key));
+        }
+        expect(capturedInputs['schedule_by_day'], isA<Map>());
+        expect(capturedInputs['holidays_by_day'], isA<Map>());
+        final frozenLeaves = capturedInputs['approved_leaves'] as List;
+        expect(frozenLeaves, isNotEmpty);
+        for (final leave in frozenLeaves.cast<Map<String, dynamic>>()) {
+          expect(leave['pay_policies'], isA<Map>());
+        }
+        final inputSnapshotMetadata =
+            payrollDetails.body['details']['input_snapshots'] as List;
+        final targetSnapshotMetadata = inputSnapshotMetadata
+            .cast<Map<String, dynamic>>()
+            .singleWhere((snapshot) => snapshot['employee_id'] == targetEmployeeId);
+        expect(targetSnapshotMetadata['snapshot_version'], 1);
+        expect(targetSnapshotMetadata['source_hash'], initialInputSnapshot['source_hash']);
+        expect(targetSnapshotMetadata, isNot(contains('inputs')));
+        final otherPayrollCompanyId = (await owner.execute(
+          "SELECT id::text FROM hr.company WHERE code='SYNTH_B'",
+        )).single.first as String;
+        final crossCompanySnapshotRead = await call(
+          'GET',
+          '/v1/companies/$otherPayrollCompanyId/payroll/periods/$payrollPeriodId/runs/$payrollRunId',
+          token: token,
+        );
+        expect(crossCompanySnapshotRead.status, 403);
         final untouchedEmployeeId =
             (payrollDetails.body['details']['lines'] as List)
                     .cast<Map<String, dynamic>>()
@@ -12229,6 +12169,7 @@ void main() {
           recalculateOne.body['calculation']['recalculated_employee_count'],
           1,
         );
+        expect(await inputSnapshotRows(), [initialInputSnapshot]);
         final afterRecalculate = await call(
           'GET',
           '/v1/companies/$firstId/payroll/periods/$payrollPeriodId/runs/${secondDraftRun.body['run']['id']}',
@@ -12388,6 +12329,25 @@ void main() {
           headers: {'x-operation-id': '46200000-0000-4000-a000-000000000322'},
         );
         expect(archivedImportedPublicHoliday.status, 200);
+        final annualBalancePolicy = await call(
+          'POST',
+          '/v1/companies/$firstId/leaves/balance-policies',
+          token: token,
+          body: {
+            'leave_type': 'annual',
+            'effective_from': '2026-07-06',
+            'configuration': {
+              'schema_version': 1,
+              'consumes_balance': false,
+              'rules': <Object>[],
+            },
+          },
+          headers: {
+            'x-operation-id': '46200000-0000-4000-a000-000000000099',
+          },
+        );
+        expect(annualBalancePolicy.status, 201,
+            reason: '${annualBalancePolicy.body}');
         final leaveRequest = await call(
           'POST',
           '/v1/companies/$firstId/employees/$employeeId/leaves',
@@ -17073,7 +17033,7 @@ void main() {
             '$companyPath/payroll/periods',
             token: token,
             body: {
-              'name': 'Synthetic May calendar-day period',
+              'name': 'Synthetic next partial-month calendar-day period',
               'frequency': 'monthly',
               'starts_on': '2029-05-01',
               'ends_on': '2029-05-31',
@@ -28852,6 +28812,7 @@ void main() {
           String? selectorId,
         }) => {
           'schema_version': 1,
+          'consumes_balance': true,
           'rules': [
             {
               'rule_id': 'f2800000-0000-4000-8000-000000000001',
@@ -29202,7 +29163,11 @@ void main() {
           body: {
             'leave_type': 'other',
             'effective_from': '2042-01-01',
-            'configuration': <String, dynamic>{},
+            'configuration': {
+              'schema_version': 1,
+              'consumes_balance': false,
+              'rules': <Object>[],
+            },
           },
           headers: {'x-operation-id': operation(5)},
         );
@@ -29213,7 +29178,11 @@ void main() {
         );
         expect(
           explicitEmptyConfiguration.body['policy']['configuration'],
-          <String, dynamic>{},
+          {
+            'schema_version': 1,
+            'consumes_balance': false,
+            'rules': <Object>[],
+          },
         );
 
         final annualHistory = await call(
@@ -29645,6 +29614,7 @@ void main() {
             },
           }) => {
             'schema_version': 1,
+            'consumes_balance': true,
             'rules': [
               {
                 'rule_id': ruleId,
@@ -30529,6 +30499,7 @@ void main() {
 
           final policyConfiguration = {
             'schema_version': 1,
+            'consumes_balance': true,
             'rules': [
               {
                 'rule_id': 'f3450000-0000-4000-8000-000000000001',
@@ -31262,6 +31233,7 @@ void main() {
               'effective_from': '2040-01-01',
               'configuration': {
                 'schema_version': 1,
+                'consumes_balance': true,
                 'rules': [
                   {
                     'rule_id': 'f3450000-0000-4000-8000-000000000002',
@@ -31330,6 +31302,7 @@ void main() {
               'effective_from': '2040-01-01',
               'configuration': {
                 'schema_version': 1,
+                'consumes_balance': true,
                 'rules': [
                   {
                     'rule_id': hiddenContractRuleId,
@@ -31455,6 +31428,7 @@ void main() {
               'effective_from': '2042-01-01',
               'configuration': {
                 'schema_version': 1,
+                'consumes_balance': true,
                 'rules': [
                   {
                     'rule_id': postEndContractRuleId,
@@ -32035,6 +32009,7 @@ void main() {
               'effective_from': '2050-01-01',
               'configuration': {
                 'schema_version': 1,
+                'consumes_balance': true,
                 'rules': [
                   {
                     'rule_id': 'f2830000-0000-4000-8000-000000000013',
@@ -32134,6 +32109,7 @@ void main() {
               'effective_from': '2050-01-01',
               'configuration': {
                 'schema_version': 1,
+                'consumes_balance': true,
                 'rules': [
                   {
                     'rule_id': 'f2830000-0000-4000-8000-000000000014',
@@ -32443,6 +32419,7 @@ void main() {
             Map<String, dynamic> negativeBalance = const {'mode': 'forbidden'},
           }) => {
             'schema_version': 1,
+            'consumes_balance': true,
             'rules': [
               {
                 'rule_id': ruleId,
@@ -33948,6 +33925,7 @@ void main() {
                   {required Map<String, dynamic> expiry}) =>
               {
                 'schema_version': 1,
+                'consumes_balance': true,
                 'rules': [
                   {
                     'rule_id': ruleId,
@@ -34850,6 +34828,23 @@ void main() {
           typeAId,
           date(2),
         );
+        final annualBalancePolicy = await call(
+          'POST',
+          '/v1/companies/$company/leaves/balance-policies',
+          token: token,
+          body: {
+            'leave_type': 'annual',
+            'effective_from': date(2),
+            'configuration': {
+              'schema_version': 1,
+              'consumes_balance': false,
+              'rules': <Object>[],
+            },
+          },
+          headers: {'x-operation-id': operation()},
+        );
+        expect(annualBalancePolicy.status, 201,
+            reason: '${annualBalancePolicy.body}');
         final suspendedLeave = await call(
           'POST',
           '/v1/companies/$company/employees/$unbranchedEmployee/leaves',

@@ -64,7 +64,7 @@ void main() {
       expect(migration,contains('CREATE OR REPLACE FUNCTION hr.guard_recruitment_budget_allocation_range()'));
       expect(migration,contains('occupied seat identity requires one audited actual start'));
       expect(data,isNot(contains('unnest(r.occupied_seat_ordinals)')));
-      expect(data,contains('hr.recruitment_occupied_seat_count('));
+      expect(data,isNot(contains('hr.recruitment_occupied_seat_count(')));
       expect(migration,contains('CREATE FUNCTION hr.recruitment_occupied_seat_count('));
       expect(migration,contains("'recruitment.request.manage'"));
       expect(migration,contains('employee IDs'));

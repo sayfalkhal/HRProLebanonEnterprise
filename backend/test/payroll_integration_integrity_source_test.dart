@@ -2,8 +2,8 @@ import 'dart:io';
 
 import 'package:test/test.dart';
 
-// T064 input snapshots and T074 correction changes are unavailable on this
-// base, so this suite asserts only the integration paths present here.
+// Source-level safeguards for the current payroll integration. These
+// assertions are written only; the repository test gate remains closed.
 
 String _section(String source, String start, String end) {
   final startAt = source.indexOf(start);
@@ -21,23 +21,21 @@ void main() {
   final payrollRuns = File('lib/src/data/payroll_runs.dart').readAsStringSync();
 
   group('T076 payroll formula and integration source invariants (NOT RUN)', () {
-    test('formula facade delegates with explicit, reviewed policy inputs', () {
-      expect(engine, contains("import 'payroll_calculator.dart' as formulas;"));
-      expect(engine, contains('formulas.calculatePayroll(lines)'));
-      expect(engine, contains('formulas.nssfPayrollEligibility('));
-      expect(engine, contains('formulas.nssfEmployeeContributionMinor('));
-      expect(engine, contains('formulas.payrollTaxCurrencyToLbpMinor('));
-      expect(engine, contains('formulas.lebanonPayrollTaxWithholding('));
-      expect(engine, contains('required int employeeRateBasisPoints'));
-      expect(engine, contains('required List<formulas.LebanonPayrollTaxBracket> brackets'));
-      expect(engine, isNot(contains('double')));
-      expect(engine, isNot(contains('0.')));
+    test('retains the bounded T058 expression engine and exact arithmetic', () {
+      expect(engine, contains('final class PayrollFormulaSnapshot'));
+      expect(engine, contains('final class PayrollCompiledFormula'));
+      expect(engine, contains('BigInt evaluate(Map<String, BigInt> values)'));
+      expect(engine, contains('const int _maxMagnitudeBits'));
+      expect(engine, contains('Division is'));
+      expect(engine, isNot(contains('dart:mirrors')));
+      expect(engine, isNot(contains('eval(')));
 
-      expect(calculator, contains('BigInt.from(eligibleWagesMinor)'));
-      expect(calculator, contains('BigInt.from(employeeRateBasisPoints)'));
-      expect(calculator, contains('if (!validLebanonPayrollTaxBrackets(brackets))'));
-      expect(calculator, contains('priorWithheldTaxMinor'));
-      expect(calculator, contains('creditToDateMinor'));
+      expect(calculator, contains('PayrollFormulaSnapshot snapshot'));
+      expect(calculator, contains('compiled.evaluate(variables)'));
+      expect(calculator, contains('final earnings = <String, BigInt>{}'));
+      expect(calculator, contains('final deductions = <String, BigInt>{}'));
+      expect(calculator, contains('Payroll currency total exceeds'));
+      expect(calculator, contains('Payroll currency net exceeds'));
     });
 
     test('run calculation is transaction scoped and status gated', () {
@@ -54,6 +52,8 @@ void main() {
       expect(calculate, contains("{'calculation', 'validation'}"));
       expect(calculate, contains('supportsPayrollPeriod('));
       expect(calculate, contains('delete_payroll_employee_calculation'));
+      expect(calculate, contains('capturePayrollInputSnapshot('));
+      expect(calculate, contains('loadPayrollInputSnapshots('));
     });
 
     test('period dates are validated and overlapping periods are serialized', () {
@@ -126,6 +126,17 @@ void main() {
       expect(nssf, contains("_addTotal(totals, currency, 'deduction'"));
     });
 
+    test('requires explicit policy and preserves paid-leave calculation', () {
+      expect(payrollRuns, contains('calculateApprovedLeaveEarning('));
+      expect(payrollRuns, contains("'nssf_employer_rate_required'"));
+      expect(payrollRuns, contains("'income_tax_policy_required'"));
+      expect(payrollRuns, contains("'income_tax_fx_rate_required'"));
+      expect(payrollRuns, contains('hr.payroll_run_input_snapshot'));
+      expect(payrollRuns, contains('source_hash'));
+      expect(payrollRuns, contains('hr.company_leave_pay_policy'));
+      expect(payrollRuns, contains("'missing_leave_pay_policy'"));
+    });
+
     test('currency totals stay separated and exact minor-unit guards remain', () {
       final summary = _section(
         calculator,
@@ -151,7 +162,7 @@ void main() {
       final repayments = _section(
         payrollRuns,
         'Future<({int lines, int issues})> _addScheduledDebtDeductions({',
-        'Future<({int lines, int issues})> _addApprovedLeaveDeductions({',
+        '> _addApprovedLeavePayroll({',
       );
       expect(repayments, contains("loan_type=@loan_type AND status='approved'"));
       expect(repayments, contains("details['installments']"));
