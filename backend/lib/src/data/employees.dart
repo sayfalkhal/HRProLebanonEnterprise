@@ -1503,6 +1503,8 @@ final class Employees {
 
   (String, String)? _classifyBulkFailure(ServerException error) {
     return switch (error.code) {
+      // The client exposes a SQLSTATE here, not a trustworthy constraint-level
+      // duplicate diagnosis. Keep uniqueness and version conflicts indistinct.
       '23505' || 'P0409' => ('conflict', 'employee_conflict'),
       '23514' || '22023' || '22P02' || '22007' =>
         ('invalid', 'invalid_employee'),
@@ -1519,6 +1521,7 @@ final class Employees {
     required String? expectedSourceBranch,
     required String? branch,
     required String? organizationUnit,
+    String? effectiveFrom,
   }) => operations.apply(
     actor: actor,
     company: company,
@@ -1531,6 +1534,7 @@ final class Employees {
       expectedSourceBranch,
       branch,
       organizationUnit,
+      effectiveFrom,
     ]),
     scopeBranches: expectedSourceBranch == null || branch == null
         ? null
@@ -1554,6 +1558,19 @@ final class Employees {
               previous['organization_unit_id'] == organizationUnit)) {
         throw const OperationConflict();
       }
+      final effectiveDateRows = await tx.execute(
+        Sql.named('''
+          SELECT effective_on::text,effective_on>CURRENT_DATE
+          FROM (SELECT COALESCE(CAST(@effective AS date),CURRENT_DATE) AS effective_on) date_value
+        '''),
+        parameters: {'effective': effectiveFrom},
+      );
+      final effectiveDate = effectiveDateRows.single[0] as String;
+      if (effectiveDateRows.single[1] == true) {
+        throw const FormatException(
+          'Future employee transfers are not supported.',
+        );
+      }
       final changed = <String>[];
       if (previous['branch_id'] != branch) changed.add('branch_id');
       if (previous['organization_unit_id'] != organizationUnit) {
@@ -1576,6 +1593,7 @@ final class Employees {
       );
       final record = updated.single.toColumnMap();
       final nextVersion = record['version'] as int;
+      record['effective_from'] = effectiveDate;
       await _history(
         tx,
         actor,
@@ -1592,6 +1610,18 @@ final class Employees {
         employee,
         'employee.transferred',
         changed,
+        extraDetails: {
+          'version': nextVersion,
+          'effective_from': effectiveDate,
+          'from': {
+            'branch_id': previous['branch_id'],
+            'organization_unit_id': previous['organization_unit_id'],
+          },
+          'to': {
+            'branch_id': record['branch_id'],
+            'organization_unit_id': record['organization_unit_id'],
+          },
+        },
       );
       return record;
     },
@@ -1621,7 +1651,20 @@ final class Employees {
       status,
       rehireDate,
     ]),
-    scopeBranches: expectedSourceBranch == null ? null : [expectedSourceBranch],
+    scopePermissions: const ['employee.manage'],
+    resolveScopeBranches: (tx) async {
+      final scoped = await tx.execute(
+        Sql.named('''
+          SELECT branch_id::text FROM hr.lock_authorized_employee(
+            CAST(@company AS uuid),CAST(@employee AS uuid),
+            ARRAY['employee.manage']::text[])
+        '''),
+        parameters: {'company': company, 'employee': employee},
+      );
+      if (scoped.isEmpty) throw const OperationDenied();
+      final branch = scoped.single[0] as String?;
+      return branch == null ? null : [branch];
+    },
     mutate: (tx) async {
       final current = await tx.execute(
         Sql.named('''
@@ -1704,7 +1747,20 @@ final class Employees {
         expectedSourceBranch,
         expectedSourceBranchProvided,
       ]),
-      scopeBranches: expectedSourceBranch == null ? null : [expectedSourceBranch],
+      scopePermissions: const ['employee.manage'],
+      resolveScopeBranches: (tx) async {
+        final scoped = await tx.execute(
+          Sql.named('''
+            SELECT branch_id::text FROM hr.lock_authorized_employee(
+              CAST(@company AS uuid),CAST(@employee AS uuid),
+              ARRAY['employee.manage']::text[])
+          '''),
+          parameters: {'company': company, 'employee': employee},
+        );
+        if (scoped.isEmpty) throw const OperationDenied();
+        final branch = scoped.single[0] as String?;
+        return branch == null ? null : [branch];
+      },
       mutate: (tx) async {
         final prior = await tx.execute(
           Sql.named('''
@@ -1747,6 +1803,26 @@ final class Employees {
     String employee,
   ) => pool.runTx((tx) async {
     await _actor(tx, actor);
+    final access = await tx.execute(
+      Sql.named('''
+        SELECT scoped.branch_id::text,
+          CASE WHEN scoped.branch_id IS NULL THEN
+            hr.can_access(CAST(@company AS uuid),'employee.read')
+              OR hr.can_access(CAST(@company AS uuid),'employee.manage')
+          ELSE
+            hr.can_access_branch(CAST(@company AS uuid),scoped.branch_id,'employee.read')
+              OR hr.can_access_branch(CAST(@company AS uuid),scoped.branch_id,'employee.manage')
+          END AS can_read_history
+        FROM hr.lock_authorized_employee(
+          CAST(@company AS uuid),CAST(@employee AS uuid),
+          ARRAY['employee.read_sensitive']::text[]
+        ) AS scoped(branch_id)
+      '''),
+      parameters: {'company': company, 'employee': employee},
+    );
+    if (access.isEmpty || access.single[1] != true) {
+      throw const OperationDenied();
+    }
     final rows = await tx.execute(
       Sql.named('''
             SELECT id,employee_id::text,action,version,changed_fields,occurred_at::text
@@ -2015,8 +2091,13 @@ final class Employees {
     String company,
     String employee,
     String action,
-    List<String> fields,
-  ) async {
+    List<String> fields, {
+    Map<String, dynamic>? extraDetails,
+  }) async {
+    final details = <String, dynamic>{
+      'changed_fields': fields,
+      if (extraDetails != null) ...extraDetails,
+    };
     await tx.execute(
       Sql.named('''
         INSERT INTO hr.audit_event(company_id,user_id,action,resource_id,details)
@@ -2028,7 +2109,7 @@ final class Employees {
         'actor': actor,
         'action': action,
         'employee': employee,
-        'details': jsonEncode({'changed_fields': fields}),
+        'details': jsonEncode(details),
       },
     );
   }
@@ -2044,3 +2125,6 @@ final class Employees {
         '${hex.substring(16, 20)}-${hex.substring(20)}';
   }
 }
+
+
+

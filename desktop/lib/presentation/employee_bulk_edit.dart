@@ -162,19 +162,38 @@ class _EmployeeBulkEditDialogState
             rows: rows,
           );
       if (!mounted) return;
-      setState(() {
-        for (final result in results) {
-          final employee = widget.employees[result.rowIndex];
-          final outcome = result.effectiveStatus;
-          _results[employee.id] = outcome;
-          if (outcome == 'updated' || outcome == 'replayed') {
-            _succeeded++;
-          } else if (outcome == 'conflict') {
-            _conflicts++;
-          } else {
-            _failed++;
-          }
+      final resultByEmployee = <String, String>{};
+      var succeeded = 0;
+      var conflicts = 0;
+      var failed = 0;
+      final seenRows = <int>{};
+      for (final result in results) {
+        final rowIndex = result.rowIndex;
+        if (rowIndex < 0 ||
+            rowIndex >= widget.employees.length ||
+            !seenRows.add(rowIndex)) {
+          throw const FormatException('Invalid bulk result rows');
         }
+        final outcome = result.effectiveStatus;
+        resultByEmployee[widget.employees[rowIndex].id] = outcome;
+        if (outcome == 'updated' || outcome == 'replayed') {
+          succeeded++;
+        } else if (outcome == 'conflict') {
+          conflicts++;
+        } else {
+          failed++;
+        }
+      }
+      if (seenRows.length != widget.employees.length) {
+        throw const FormatException('Incomplete bulk result rows');
+      }
+      setState(() {
+        _results
+          ..clear()
+          ..addAll(resultByEmployee);
+        _succeeded = succeeded;
+        _conflicts = conflicts;
+        _failed = failed;
         _applying = false;
         _complete = true;
       });
@@ -196,6 +215,10 @@ class _EmployeeBulkEditDialogState
               );
         _applying = false;
         _complete = false;
+        _succeeded = 0;
+        _conflicts = 0;
+        _failed = 0;
+        _results.clear();
       });
     }
   }
@@ -466,14 +489,23 @@ class _EmployeeBulkEditDialogState
             ),
             key: const ValueKey('bulk-edit-results-summary'),
           ),
-          for (final employee in widget.employees)
+          for (var index = 0; index < widget.employees.length; index++)
             ListTile(
               dense: true,
-              title: Text(employee.employeeNo),
-              subtitle: Text(_resultLabel(_results[employee.id] ?? 'failed')),
+              title: Text(
+                _bulkText(
+                  context,
+                  'الموظف ${index + 1}',
+                  'Employee ${index + 1}',
+                  'Salarié ${index + 1}',
+                ),
+              ),
+              subtitle: Text(
+                _resultLabel(_results[widget.employees[index].id] ?? 'failed'),
+              ),
               leading: Icon(
-                _results[employee.id] == 'updated' ||
-                        _results[employee.id] == 'replayed'
+                _results[widget.employees[index].id] == 'updated' ||
+                        _results[widget.employees[index].id] == 'replayed'
                     ? Icons.check_circle_outline
                     : Icons.info_outline,
               ),

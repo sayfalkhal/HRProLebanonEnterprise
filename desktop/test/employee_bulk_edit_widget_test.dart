@@ -198,6 +198,8 @@ void main() {
           expect(personal['job_title'], 'Senior Clerk');
           expect(personal['name_en'], startsWith('Synthetic Employee'));
           expect(personal['work_location'], isNotEmpty);
+          expect(personal['employment_type'], anyOf('full_time', 'part_time'));
+          expect(personal['attendance_method'], anyOf('device', 'manual'));
           expect(personal['education'], isEmpty);
           expect(row['hire_date'], isNotEmpty);
         }
@@ -402,5 +404,137 @@ void main() {
     );
     expect(find.byKey(const ValueKey('bulk-edit-results-summary')), findsNothing);
     expect(requests, 0);
+  });
+
+  testWidgets('bulk edit requires a selected field before review', (
+    tester,
+  ) async {
+    final employee = EmployeeRecord.fromJson({
+      'id': idA,
+      'employee_no': 'SAFE-NO-FIELD',
+      'status': 'active',
+      'hire_date': '2026-01-01',
+      'version': 1,
+      'branch_id': null,
+      'organization_unit_id': null,
+      'personal': {'name_ar': 'Synthetic employee'},
+    });
+    var requests = 0;
+    final client = MockClient((request) async {
+      requests++;
+      return _json({}, 200);
+    });
+    addTearDown(client.close);
+    await tester.binding.setSurfaceSize(const Size(1024, 768));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sessionProvider.overrideWith(_SignedIn.new),
+          hostProvider.overrideWithValue(
+            HostClient(
+              Uri.parse('https://server200:8788'),
+              client,
+              allowLoopbackHttp: false,
+            ),
+          ),
+        ],
+        child: MaterialApp(
+          locale: const Locale('en'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: Scaffold(
+            body: EmployeeBulkEditDialog(
+              company: company,
+              employees: [employee],
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Review changes'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Choose at least one field to change.'), findsOneWidget);
+    expect(find.text('Apply to employees'), findsNothing);
+    expect(requests, 0);
+  });
+
+  testWidgets('bulk edit accepts exactly 500 employees', (tester) async {
+    final employees = List.generate(
+      500,
+      (index) => EmployeeRecord.fromJson({
+        'id': 'f4000000-0000-4000-a000-${index.toString().padLeft(12, '0')}',
+        'employee_no': 'LIMIT-${index.toString().padLeft(3, '0')}',
+        'status': 'active',
+        'hire_date': '2026-01-01',
+        'version': 1,
+        'branch_id': null,
+        'organization_unit_id': null,
+        'personal': {'name_ar': 'Synthetic limit employee $index'},
+      }),
+    );
+    var requests = 0;
+    final client = MockClient((request) async {
+      requests++;
+      final body = jsonDecode(request.body) as Map<String, dynamic>;
+      expect((body['rows'] as List), hasLength(500));
+      return _json({
+        'results': [
+          for (var index = 0; index < 500; index++)
+            {
+              'row_index': index,
+              'status': 'updated',
+              'employee_id': employees[index].id,
+            },
+        ],
+      }, 200);
+    });
+    addTearDown(client.close);
+    await tester.binding.setSurfaceSize(const Size(1024, 768));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sessionProvider.overrideWith(_SignedIn.new),
+          hostProvider.overrideWithValue(
+            HostClient(
+              Uri.parse('https://server200:8788'),
+              client,
+              allowLoopbackHttp: false,
+            ),
+          ),
+        ],
+        child: MaterialApp(
+          locale: const Locale('en'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: Scaffold(
+            body: EmployeeBulkEditDialog(
+              company: company,
+              employees: employees,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.byKey(const ValueKey('bulk-job-title-checkbox')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('bulk-job-title')),
+      'Synthetic title',
+    );
+    await tester.tap(find.text('Review changes'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Apply to employees'));
+    await tester.pumpAndSettle();
+
+    expect(requests, 1);
+    expect(
+      find.textContaining('Updated 500 · conflicts 0 · invalid 0'),
+      findsOneWidget,
+    );
   });
 }

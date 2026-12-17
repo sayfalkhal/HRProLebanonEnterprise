@@ -35,6 +35,9 @@ void main() {
       .readAsStringSync();
   final lotMigration = File('../db/migrations/113_employee_leave_balance_lots.sql')
       .readAsStringSync();
+  final hostGrants = File('../deploy/host/grant-runtime-role.sql')
+      .readAsStringSync();
+  final devGrants = File('../tools/start-dev-db.ps1').readAsStringSync();
   final triggerGuard = section(
     migration,
     'CREATE FUNCTION hr.guard_employee_leave_lifecycle()',
@@ -130,6 +133,11 @@ void main() {
         'Future<Map<String, dynamic>> cancel({',
       );
       expect(approval, contains("!{'approved', 'rejected'}.contains(status)"));
+      expect(approval, contains("final policyFlag = consumptionPreview['consumes_balance']"));
+      expect(approval, contains('if (!policyFlag)'));
+      expect(approval, contains('approvalBalanceConsumption: consumesBalance == null'));
+      expect(approval, contains('consumesBalance &&'));
+      expect(approval, contains('await _linkApprovalDebit('));
       expectInOrder(approval, [
         'approvalBalanceConsumption:',
         'balanceAdjustment = await EmployeeLeaveBalanceEngine(',
@@ -150,6 +158,20 @@ void main() {
       ));
       expect(migration, contains("receipt.response->>'balance_ledger_version'"));
       expect(migration, contains('leave_matches=1 AND consumption_matches=1 AND debit_matches=1'));
+    });
+
+    test('fresh bootstrap grants only the T051 append and proof operations', () {
+      for (final grants in [hostGrants, devGrants]) {
+        expect(grants, contains('employee_leave_consumption_ledger'));
+        expect(grants, contains('employee_leave_balance_debit_link'));
+        expect(grants, contains('employee_leave_balance_lot_allocation_reversal'));
+        expect(grants, contains('employee_leave_balance_lot_allocation_net'));
+        expect(grants, contains('leave_approval_is_non_consuming'));
+        expect(grants, contains('REVOKE UPDATE, DELETE'));
+      }
+      expect(migration, contains('REVOKE UPDATE,DELETE ON hr.employee_leave_history'));
+      expect(migration, isNot(contains('GRANT ALL')));
+      expect(migration, isNot(contains('TO PUBLIC')));
     });
 
     test('unproven legacy data cannot create a historical credit', () {

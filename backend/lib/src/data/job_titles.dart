@@ -136,10 +136,12 @@ final class JobTitles {
     await _actor(tx, actor);
     final permitted = await tx.execute(
       Sql.named('''
-        SELECT hr.can_access(CAST(@company AS uuid),'employee.read')
-          OR hr.can_access(CAST(@company AS uuid),'employee.manage')
+        SELECT hr.employee_has_access(
+            CAST(@company AS uuid),CAST(@employee AS uuid),'employee.read')
+          OR hr.employee_has_access(
+            CAST(@company AS uuid),CAST(@employee AS uuid),'employee.manage')
       '''),
-      parameters: {'company': company},
+      parameters: {'company': company, 'employee': employee},
     );
     if (permitted.single[0] != true) throw const OperationDenied();
     final rows = await tx.execute(
@@ -167,6 +169,8 @@ final class JobTitles {
     company: company,
     operation: operation,
     permission: 'employee.manage',
+    scopeEmployee: employee,
+    scopePermissions: ['employee.manage'],
     canonicalInput: jsonEncode([
       'employee.job_title.assign',
       employee,

@@ -389,7 +389,7 @@ class _EmployeeShiftRequestsPageState
               ),
             ),
           const SizedBox(height: 12),
-          Text(_shiftRequestText(context, 'يمكنك سحب طلبك المعلّق فقط. قبول الزميل لا يغيّر الجدول؛ يجري بعدها تسلسل الموافقات للنطاقات المتأثرة، ولا يطبق التغيير قبل اكتماله.', 'You may withdraw only your pending request. Peer acceptance does not change the schedule; the affected scopes then follow their approval chains, and the change is applied only after all stages pass.', 'Vous ne pouvez retirer que votre demande en attente. L’acceptation du collègue ne modifie pas le planning ; les périmètres concernés suivent ensuite leurs chaînes d’approbation, et le changement ne s’applique qu’après toutes les étapes.'), style: Theme.of(context).textTheme.bodySmall),
+          Text(_shiftRequestText(context, 'يمكنك سحب طلبك المعلّق فقط. قبول الزميل لا يغيّر الجدول؛ يجري بعدها تسلسل الموافقات للنطاقات المتأثرة، ولا يطبق التغيير قبل اكتماله. يظهر الرفض مع سببه ضمن طلباتك.', 'You may withdraw only your pending request. Peer acceptance does not change the schedule; the affected scopes then follow their approval chains, and the change is applied only after all stages pass. A peer rejection and its reason appear in your requests.', 'Vous ne pouvez retirer que votre demande en attente. L’acceptation du collègue ne modifie pas le planning ; les périmètres concernés suivent ensuite leurs chaînes d’approbation, et le changement ne s’applique qu’après toutes les étapes. Un refus du collègue et son motif figurent dans vos demandes.'), style: Theme.of(context).textTheme.bodySmall),
         ],
       ],
     ),

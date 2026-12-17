@@ -489,7 +489,10 @@ class _StaffingPlanPageState extends ConsumerState<StaffingPlanPage> {
                         keyboardType: TextInputType.number,
                         decoration: InputDecoration(
                           labelText: _staffingText(
-                            context, 'العدد المخطط', 'Planned headcount', 'Effectif prévu',
+                            context,
+                            'المقاعد الإضافية المخططة',
+                            'Additional planned seats',
+                            'Places supplémentaires prévues',
                           ),
                         ),
                         validator: (value) {
@@ -844,11 +847,14 @@ class _StaffingPlanPageState extends ConsumerState<StaffingPlanPage> {
               Text(_staffingText(
                 context,
                 'أسطر التخطيط: ' + plan.lineCount.toString() +
-                    ' · العدد المخطط: ' + plan.plannedHeadcount.toString(),
+                    ' · المقاعد الإضافية المخططة: ' +
+                    plan.plannedHeadcount.toString(),
                 'Planning lines: ' + plan.lineCount.toString() +
-                    ' · Planned headcount: ' + plan.plannedHeadcount.toString(),
+                    ' · Additional planned seats: ' +
+                    plan.plannedHeadcount.toString(),
                 'Lignes de planification : ' + plan.lineCount.toString() +
-                    ' · Effectif prévu : ' + plan.plannedHeadcount.toString(),
+                    ' · Places supplémentaires prévues : ' +
+                    plan.plannedHeadcount.toString(),
               )),
               const SizedBox(height: 4),
               _budgetTotals(plan.budgetsByCurrency),
@@ -900,9 +906,9 @@ class _StaffingPlanPageState extends ConsumerState<StaffingPlanPage> {
             const SizedBox(height: 6),
             Text(_staffingText(
               context,
-              'العدد المخطط: ' + line.plannedHeadcount.toString(),
-              'Planned headcount: ' + line.plannedHeadcount.toString(),
-              'Effectif prévu : ' + line.plannedHeadcount.toString(),
+              'المقاعد الإضافية المخططة: ' + line.plannedHeadcount.toString(),
+              'Additional planned seats: ' + line.plannedHeadcount.toString(),
+              'Places supplémentaires prévues : ' + line.plannedHeadcount.toString(),
             )),
             Text(line.budgetAmount + ' ' + line.budgetCurrency),
             if (line.needNote?.isNotEmpty == true) Text(line.needNote!),
@@ -1023,9 +1029,9 @@ class _StaffingPlanPageState extends ConsumerState<StaffingPlanPage> {
             Text(plan.periodStart + ' – ' + plan.periodEnd),
             Text(_staffingText(
               context,
-              'العدد المخطط: ' + plan.plannedHeadcount.toString(),
-              'Planned headcount: ' + plan.plannedHeadcount.toString(),
-              'Effectif prévu : ' + plan.plannedHeadcount.toString(),
+              'المقاعد الإضافية المخططة: ' + plan.plannedHeadcount.toString(),
+              'Additional planned seats: ' + plan.plannedHeadcount.toString(),
+              'Places supplémentaires prévues : ' + plan.plannedHeadcount.toString(),
             )),
             _budgetTotals(plan.budgetsByCurrency),
             const Divider(height: 24),

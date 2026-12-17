@@ -16,7 +16,8 @@ final class RecruitmentOfferWorkflowRequest {
 
   static final _route=RegExp(
     '^/v1/companies/($directoryUuid)/recruitment/requests'
-    '/($directoryUuid)/offers(?:/($directoryUuid)(?:/(submit|approve))?)?$',
+    '/($directoryUuid)/offers(?:/($directoryUuid)(?:/'
+    '(submit|approve|send|accept|reject|expire))?)?$',
     caseSensitive:false,
   );
 
@@ -73,12 +74,50 @@ final class RecruitmentOfferWorkflowRequest {
         await _emptyBody(request);
         final version=expectedVersion(request);
         final operation=operationId(request);
-        final result=action=='submit'
-          ? await workflow.submit(actor:actor,company:company,
-              request:requestId,offer:offer,version:version,operation:operation)
-          : await workflow.approve(actor:actor,company:company,
-              request:requestId,offer:offer,version:version,operation:operation);
-        jsonReply(request.response,200,result);
+        if({'send','accept','reject','expire'}.contains(action) &&
+            !await workflow.lifecycleEnabled()) {
+          jsonReply(request.response,409,{
+            'error':'offer_lifecycle_disabled',
+          });
+          return true;
+        }
+        switch(action) {
+          case 'submit':
+            jsonReply(request.response,200,await workflow.submit(
+              actor:actor,company:company,request:requestId,offer:offer,
+              version:version,operation:operation,
+            ));
+            break;
+          case 'approve':
+            jsonReply(request.response,200,await workflow.approve(
+              actor:actor,company:company,request:requestId,offer:offer,
+              version:version,operation:operation,
+            ));
+            break;
+          case 'send':
+            jsonReply(request.response,200,await workflow.sendOffer(
+              actor:actor,company:company,request:requestId,offer:offer,
+              version:version,operation:operation,
+            ));
+            break;
+          case 'expire':
+            jsonReply(request.response,200,await workflow.expireOffer(
+              actor:actor,company:company,request:requestId,offer:offer,
+              version:version,operation:operation,
+            ));
+            break;
+          case 'accept' || 'reject':
+            // A staff session is not proof that the candidate is the offer
+            // recipient. Keep candidate responses disabled until that
+            // identity contract and the legal gate are approved.
+            jsonReply(request.response,409,{
+              'error':'offer_lifecycle_disabled',
+            });
+            break;
+          default:
+            jsonReply(request.response,405,{'error':'method_not_allowed'});
+            break;
+        }
         return true;
       }
       jsonReply(request.response,405,{'error':'method_not_allowed'});
@@ -89,15 +128,20 @@ final class RecruitmentOfferWorkflowRequest {
     } on FormatException {
       jsonReply(request.response,400,{'error':'invalid_recruitment_offer'});
     } on ServerException catch(error) {
-      switch(error.code) {
-        case '42501':
-          jsonReply(request.response,403,{'error':'forbidden'});
-        case 'P0409' || '23505':
-          jsonReply(request.response,409,{'error':'recruitment_offer_conflict'});
-        case '23503' || '23514' || '22P02' || '22007' || '22023' || '22003':
-          jsonReply(request.response,400,{'error':'invalid_recruitment_offer'});
-        default:
-          rethrow;
+      if(error.code=='P0409' &&
+          error.message.contains('offer_lifecycle_disabled')) {
+        jsonReply(request.response,409,{'error':'offer_lifecycle_disabled'});
+      } else {
+        switch(error.code) {
+          case '42501':
+            jsonReply(request.response,403,{'error':'forbidden'});
+          case 'P0409' || '23505':
+            jsonReply(request.response,409,{'error':'recruitment_offer_conflict'});
+          case '23503' || '23514' || '22P02' || '22007' || '22023' || '22003':
+            jsonReply(request.response,400,{'error':'invalid_recruitment_offer'});
+          default:
+            rethrow;
+        }
       }
     }
     return true;

@@ -766,7 +766,12 @@ class _EmployeeDocumentDialogState
   }
 
   Future<void> _save() async {
-    if (_saving || !_form.currentState!.validate()) return;
+    if (_saving ||
+        !widget.employee.canManage ||
+        !widget.employee.canReadSensitive ||
+        !_form.currentState!.validate()) {
+      return;
+    }
     final file = _file;
     if (file == null) {
       setState(

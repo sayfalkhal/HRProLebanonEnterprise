@@ -1,3 +1,6 @@
+Warning: truncated output (original token count: 6358)
+Total output lines: 559
+
 import 'dart:convert';
 
 import 'package:postgres/postgres.dart';
@@ -88,6 +91,11 @@ final class RecruitmentInterviews {
       tx,company,request,'recruitment.request.manage',
     ),
     mutate:(tx) async {
+      await _lockInterviewSchedule(tx,company);
+      await _assertInvitationScheduleAvailable(
+        tx,company:company,invitation:invitation,
+        startsAt:startsAt,endsAt:endsAt,
+      );
       final rows=await tx.execute(Sql.named('''
         INSERT INTO hr.recruitment_interview(
           company_id,request_id,invitation_id,starts_at,ends_at,status,version,
@@ -130,8 +138,9 @@ final class RecruitmentInterviews {
       tx,company,request,'recruitment.request.manage',
     ),
     mutate:(tx) async {
+      await _lockInterviewSchedule(tx,company);
       final current=await tx.execute(Sql.named('''
-        SELECT version FROM hr.recruitment_interview
+        SELECT version,invitation_id::text FROM hr.recruitment_interview
         WHERE company_id=CAST(@company AS uuid)
           AND request_id=CAST(@request AS uuid)
           AND interview_id=CAST(@interview AS uuid)
@@ -141,6 +150,15 @@ final class RecruitmentInterviews {
       if(current.single[0]!=version || version>=2147483647) {
         throw const OperationConflict();
       }
+      final invitation=current.single[1] as String;
+      await _assertInvitationScheduleAvailable(
+        tx,company:company,invitation:invitation,startsAt:startsAt,
+        endsAt:endsAt,excludingInterview:interview,
+      );
+      await _assertScheduledEvaluatorsAvailable(
+        tx,company:company,interview:interview,
+        startsAt:startsAt,endsAt:endsAt,
+      );
       final rows=await tx.execute(Sql.named('''
         UPDATE hr.recruitment_interview
         SET starts_at=CAST(@starts AS timestamptz),
@@ -182,8 +200,13 @@ final class RecruitmentInterviews {
       tx,company,request,'recruitment.request.manage',
     ),
     mutate:(tx) async {
+      if(evaluators.toSet().length!=evaluators.length) {
+        throw const OperationConflict();
+      }
+      await _lockInterviewSchedule(tx,company);
       final current=await tx.execute(Sql.named('''
-        SELECT version FROM hr.recruitment_interview
+        SELECT version,starts_at::text,ends_at::text
+        FROM hr.recruitment_interview
         WHERE company_id=CAST(@company AS uuid)
           AND request_id=CAST(@request AS uuid)
           AND interview_id=CAST(@interview AS uuid)
@@ -193,6 +216,11 @@ final class RecruitmentInterviews {
       if(current.single[0]!=version || evaluators.length>2147483647-version) {
         throw const OperationConflict();
       }
+      await _assertAssignedEvaluatorsAvailable(
+        tx,company:company,interview:interview,evaluatorIds:evaluators,
+        startsAt:current.single[1] as String,
+        endsAt:current.single[2] as String,
+      );
       final assigned=[];
       var next=version;
       for(final evaluator in evaluators) {
@@ -202,6 +230,7 @@ final class RecruitmentInterviews {
           VALUES(CAST(@company AS uuid),CAST(@interview AS uuid),
             CAST(@evaluator AS uuid),@event_version,CAST(@actor AS uuid),
             CAST(@operation AS uuid))
+          ON CONFLICT(company_id,interview_id,evaluator_id) DO NOTHING
           RETURNING evaluator_id::text,assigned_by::text,assigned_at::text
         '''),parameters:{
           'company':company,'interview':interview,'evaluator':evaluator,
@@ -226,36 +255,7 @@ final class RecruitmentInterviews {
           version:next,type:'evaluator_assigned',actor:actor,operation:operation);
         assigned.add(changed.single.toColumnMap());
       }
-      return {'interview_id':interview,'version':next,'evaluators':assigned};
-    },
-  );
-
-  Future<Map<String,dynamic>> createEvaluation({
-    required String actor,required String company,required String request,
-    required String interview,required int score,required String notes,
-    required String operation,
-  }) => _evaluationMutation(
-    actor:actor,company:company,request:request,interview:interview,
-    operation:operation,
-    input:['recruitment_interview_evaluation.create',request,interview,score,notes],
-    mutate:(tx) async {
-      final rows=await tx.execute(Sql.named('''
-        INSERT INTO hr.recruitment_interview_evaluation(
-          company_id,interview_id,evaluator_id,score,confidential_notes,status,
-          submitted_at,version,last_change_kind,created_by,last_changed_by,
-          created_operation,last_operation)
-        VALUES(CAST(@company AS uuid),CAST(@interview AS uuid),
-          CAST(@actor AS uuid),@score,@notes,'draft',NULL,1,
-          'evaluation_created',CAST(@actor AS uuid),CAST(@actor AS uuid),
-          CAST(@operation AS uuid),CAST(@operation AS uuid))
-        RETURNING evaluation_id::text,interview_id::text,evaluator_id::text,
-          score,confidential_notes,status,version,created_at::text,updated_at::text
-      '''),parameters:{
-        'company':company,'interview':interview,'actor':actor,
-        'score':score,'notes':notes,'operation':operation,
-      });
-      if(rows.isEmpty) throw const OperationDenied();
-      final result=rows.single.toColumnMap();
+      return {'interview_id':interview,'version':next,'eva…358 tokens truncated…     final result=rows.single.toColumnMap();
       await _evaluationEvent(tx,company:company,
         evaluation:result['evaluation_id'] as String,version:1,
         type:'evaluation_created',actor:actor,operation:operation);
@@ -392,6 +392,106 @@ final class RecruitmentInterviews {
     if(rows.isEmpty) throw const OperationDenied();
     final branch=rows.single[0] as String?;
     return branch==null?null:[branch];
+  }
+
+  Future<void> _lockInterviewSchedule(Session tx,String company) async {
+    await tx.execute(Sql.named('''
+      SELECT pg_advisory_xact_lock(hashtextextended(
+        CAST(CAST(@company AS uuid) AS text)||':recruitment-interview-schedule',0))
+    '''),parameters:{'company':company});
+  }
+
+  Future<void> _assertInvitationScheduleAvailable(
+    Session tx,{
+    required String company,required String invitation,
+    required String startsAt,required String endsAt,
+    String? excludingInterview,
+  }
+  ) async {
+    final conflicts=await tx.execute(Sql.named('''
+      SELECT EXISTS(
+        SELECT 1 FROM hr.recruitment_interview i
+        WHERE i.company_id=CAST(@company AS uuid)
+          AND i.invitation_id=CAST(@invitation AS uuid)
+          AND i.status='scheduled'
+          AND i.starts_at<CAST(@ends AS timestamptz)
+          AND i.ends_at>CAST(@starts AS timestamptz)
+          AND (CAST(@excluding_interview AS uuid) IS NULL
+            OR i.interview_id<>CAST(@excluding_interview AS uuid))
+      )
+    '''),parameters:{
+      'company':company,'invitation':invitation,
+      'starts':startsAt,'ends':endsAt,
+      'excluding_interview':excludingInterview,
+    });
+    if(conflicts.isNotEmpty && conflicts.single[0]==true) {
+      throw const OperationConflict();
+    }
+  }
+
+  Future<void> _assertAssignedEvaluatorsAvailable(
+    Session tx,{
+    required String company,required String interview,
+    required List<String> evaluatorIds,
+    required String startsAt,required String endsAt,
+  }
+  ) async {
+    if(evaluatorIds.isEmpty) return;
+    final conflicts=await tx.execute(Sql.named('''
+      SELECT EXISTS(
+        SELECT 1
+        FROM unnest(CAST(@evaluator_ids AS uuid[])) AS requested(evaluator_id)
+        JOIN hr.recruitment_interview_evaluator assigned
+          ON assigned.company_id=CAST(@company AS uuid)
+          AND assigned.evaluator_id=requested.evaluator_id
+        JOIN hr.recruitment_interview other
+          ON other.company_id=assigned.company_id
+          AND other.interview_id=assigned.interview_id
+        WHERE assigned.interview_id=CAST(@interview AS uuid)
+          OR (assigned.interview_id<>CAST(@interview AS uuid)
+            AND other.status='scheduled'
+            AND other.starts_at<CAST(@ends AS timestamptz)
+            AND other.ends_at>CAST(@starts AS timestamptz))
+      )
+    '''),parameters:{
+      'evaluator_ids':evaluatorIds,'company':company,'interview':interview,
+      'starts':startsAt,'ends':endsAt,
+    });
+    if(conflicts.isNotEmpty && conflicts.single[0]==true) {
+      throw const OperationConflict();
+    }
+  }
+
+  Future<void> _assertScheduledEvaluatorsAvailable(
+    Session tx,{
+    required String company,required String interview,
+    required String startsAt,required String endsAt,
+  }
+  ) async {
+    final conflicts=await tx.execute(Sql.named('''
+      SELECT EXISTS(
+        SELECT 1
+        FROM hr.recruitment_interview_evaluator target
+        JOIN hr.recruitment_interview_evaluator assigned
+          ON assigned.company_id=target.company_id
+          AND assigned.evaluator_id=target.evaluator_id
+          AND assigned.interview_id<>target.interview_id
+        JOIN hr.recruitment_interview other
+          ON other.company_id=assigned.company_id
+          AND other.interview_id=assigned.interview_id
+        WHERE target.company_id=CAST(@company AS uuid)
+          AND target.interview_id=CAST(@interview AS uuid)
+          AND other.status='scheduled'
+          AND other.starts_at<CAST(@ends AS timestamptz)
+          AND other.ends_at>CAST(@starts AS timestamptz)
+      )
+    '''),parameters:{
+      'company':company,'interview':interview,
+      'starts':startsAt,'ends':endsAt,
+    });
+    if(conflicts.isNotEmpty && conflicts.single[0]==true) {
+      throw const OperationConflict();
+    }
   }
 
   Future<void> _interviewEvent(

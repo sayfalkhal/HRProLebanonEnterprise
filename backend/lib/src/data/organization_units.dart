@@ -44,7 +44,8 @@ final class OrganizationUnits {
       Sql.named("""
       WITH RECURSIVE tree AS (
         SELECT u.id,u.company_id,u.branch_id,u.parent_id,u.kind,u.code,u.name_ar,u.name_en,u.name_fr,
-          u.version,u.archived_at,0 AS depth,ARRAY[u.code]::text[] AS sort_path
+          u.version,u.archived_at,0 AS depth,ARRAY[u.code]::text[] AS sort_path,
+          ARRAY[u.id]::uuid[] AS id_path,false AS cycle
         FROM hr.organization_unit u WHERE u.company_id=CAST(@company AS uuid)
           AND u.parent_id IS NULL AND (
             (u.branch_id IS NULL AND (
@@ -57,9 +58,10 @@ final class OrganizationUnits {
         UNION ALL
         SELECT child.id,child.company_id,child.branch_id,child.parent_id,child.kind,child.code,
           child.name_ar,child.name_en,child.name_fr,child.version,child.archived_at,t.depth+1,
-          t.sort_path||child.code
+          t.sort_path||child.code,t.id_path||child.id,child.id=ANY(t.id_path)
         FROM hr.organization_unit child JOIN tree t ON child.parent_id=t.id
-        WHERE child.company_id=CAST(@company AS uuid) AND (
+        WHERE NOT t.cycle AND t.depth<3
+          AND child.company_id=CAST(@company AS uuid) AND (
           (child.branch_id IS NULL AND (
             hr.can_access(CAST(@company AS uuid),'organization.read')
             OR hr.can_access(CAST(@company AS uuid),'organization.manage')
@@ -72,7 +74,10 @@ final class OrganizationUnits {
         t.name_ar,t.name_en,t.name_fr,t.version,t.archived_at IS NOT NULL AS archived,t.depth,
         parent.code AS parent_code,branch.code AS branch_code
       FROM tree t LEFT JOIN hr.organization_unit parent ON parent.id=t.parent_id
+        AND parent.company_id=CAST(@company AS uuid)
       LEFT JOIN hr.branch branch ON branch.id=t.branch_id
+        AND branch.company_id=CAST(@company AS uuid)
+      WHERE NOT t.cycle
       ORDER BY t.sort_path
     """),
       parameters: {'company': company},
@@ -581,3 +586,4 @@ final class OrganizationUnits {
     );
   }
 }
+

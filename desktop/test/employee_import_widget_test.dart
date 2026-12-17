@@ -70,7 +70,19 @@ void main() {
       TextCellValue('EMP-102'),
       TextCellValue('2024-04-13'),
       TextCellValue('علي حسن'),
+      TextCellValue('ali@example.invalid'),
+    ]);
+    sheet.appendRow([
+      TextCellValue('EMP-103'),
+      TextCellValue('2024-04-14'),
+      TextCellValue('مريم حسن'),
       TextCellValue('sara@example.invalid'),
+    ]);
+    sheet.appendRow([
+      TextCellValue('EMP-104'),
+      TextCellValue('2024-04-15'),
+      TextCellValue('ليلى حسن'),
+      TextCellValue('layla@example.invalid'),
     ]);
     final bytes = workbook.save()!;
     final requests = <Map<String, dynamic>>[];
@@ -87,15 +99,15 @@ void main() {
       expect(rows, hasLength(1));
       final row = rows.single as Map<String, dynamic>;
       expect(row['operation_id'], matches(RegExp(r'^[0-9a-f-]{36}$')));
-      expect(row['employee_no'], 'EMP-102');
-      expect(row['hire_date'], '2024-04-12');
+      expect(row['employee_no'], 'EMP-104');
+      expect(row['hire_date'], '2024-04-15');
       expect(
         (row['personal'] as Map<String, dynamic>)['name_ar'],
-        'سارة يوسف',
+        'ليلى حسن',
       );
       expect(
         (row['personal'] as Map<String, dynamic>)['email'],
-        'sara@example.invalid',
+        'layla@example.invalid',
       );
       requests.add(body);
       return http.Response(
@@ -138,10 +150,10 @@ void main() {
     await tester.tap(find.text('Choose Excel file'));
     await tester.pumpAndSettle();
     expect(find.text('سارة يوسف'), findsOneWidget);
-    expect(find.text('Ready: 1 · Needs correction: 1'), findsOneWidget);
+    expect(find.text('Ready: 1 · Needs correction: 3'), findsOneWidget);
     expect(
       find.textContaining('Duplicate number or email in this workbook'),
-      findsOneWidget,
+      findsNWidgets(3),
     );
     await tester.tap(find.text('Import 1 valid rows'));
     await tester.pumpAndSettle();
@@ -222,6 +234,67 @@ void main() {
     await tester.tap(find.text('Import 0 valid rows'));
     await tester.pumpAndSettle();
     expect(createRequests, 0);
+  });
+
+  testWidgets('users without employee permission cannot submit valid rows', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1200, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final workbook = Excel.createExcel();
+    final sheet = workbook[workbook.getDefaultSheet()!];
+    sheet.appendRow([
+      TextCellValue('hire_date'),
+      TextCellValue('name_ar'),
+    ]);
+    sheet.appendRow([
+      TextCellValue('2026-01-01'),
+      TextCellValue('Synthetic permission row'),
+    ]);
+    var requests = 0;
+    final client = MockClient((request) async {
+      requests++;
+      return http.Response('{}', 200);
+    });
+    addTearDown(client.close);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sessionProvider.overrideWith(_ImportSession.new),
+          hostProvider.overrideWithValue(
+            HostClient(
+              Uri.parse('https://server200:8788'),
+              client,
+              allowLoopbackHttp: false,
+            ),
+          ),
+          employeeWorkbookFilesProvider.overrideWithValue(
+            _FixedWorkbook(workbook.save()!),
+          ),
+        ],
+        child: const MaterialApp(
+          locale: Locale('en'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: Scaffold(
+            body: EmployeeImportDialog(company: company, canManage: false),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Choose Excel file'));
+    await tester.pumpAndSettle();
+    expect(find.text('Ready: 1 · Needs correction: 0'), findsOneWidget);
+    final importButton = find.ancestor(
+      of: find.text('Import 1 valid rows'),
+      matching: find.byType(FilledButton),
+    );
+    expect(tester.widget<FilledButton>(importButton).onPressed, isNull);
+    expect(requests, 0);
   });
 
   testWidgets('formula preview errors send no employee creates', (tester) async {
@@ -613,7 +686,7 @@ void main() {
     expect(find.text('Import complete: 0 added, 2 failed.'), findsOneWidget);
     expect(find.text('The row data is invalid'), findsOneWidget);
     expect(
-      find.text('This row conflicts with existing employee data'),
+      find.text('This row could not be added because of a data conflict.'),
       findsOneWidget,
     );
     expect(find.text('invalid'), findsNothing);
@@ -722,7 +795,7 @@ void main() {
     expect(find.text('Added'), findsOneWidget);
     expect(find.text('The row data is invalid'), findsOneWidget);
     expect(
-      find.text('This row conflicts with existing employee data'),
+      find.text('This row could not be added because of a data conflict.'),
       findsOneWidget,
     );
     expect(find.text('invalid_employee'), findsNothing);
@@ -731,7 +804,7 @@ void main() {
     expect(find.text('RAW_PRIVATE_RESPONSE_MARKER'), findsNothing);
   });
 
-  testWidgets('import workbooks over 500 rows send no partial batch', (
+  testWidgets('workbooks over row or column limits send no partial batch', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(1200, 900);
@@ -753,6 +826,16 @@ void main() {
         TextCellValue('Synthetic limit employee $index'),
       ]);
     }
+    final wideWorkbook = Excel.createExcel();
+    final wideSheet = wideWorkbook[wideWorkbook.getDefaultSheet()!];
+    wideSheet.appendRow(
+      List.generate(
+        33,
+        (index) => TextCellValue(
+          index == 0 ? 'name_ar' : index == 1 ? 'hire_date' : 'unused_$index',
+        ),
+      ),
+    );
     var requests = 0;
     final client = MockClient((request) async {
       requests++;
@@ -772,7 +855,16 @@ void main() {
             ),
           ),
           employeeWorkbookFilesProvider.overrideWithValue(
-            _FixedWorkbook(workbook.save()!),
+            _SequenceWorkbook([
+              PickedEmployeeWorkbook(
+                name: 'too-many-rows.xlsx',
+                bytes: workbook.save()!,
+              ),
+              PickedEmployeeWorkbook(
+                name: 'too-many-columns.xlsx',
+                bytes: wideWorkbook.save()!,
+              ),
+            ]),
           ),
         ],
         child: const MaterialApp(
@@ -791,6 +883,56 @@ void main() {
       find.text('The workbook exceeds 500 rows or 32 columns.'),
       findsOneWidget,
     );
+    expect(requests, 0);
+    await tester.tap(find.text('Choose Excel file'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('The workbook exceeds 500 rows or 32 columns.'),
+      findsOneWidget,
+    );
+    expect(requests, 0);
+  });
+
+  testWidgets('workbooks over the file size limit are rejected', (tester) async {
+    tester.view.physicalSize = const Size(1200, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    var requests = 0;
+    final client = MockClient((request) async {
+      requests++;
+      return http.Response('{}', 200);
+    });
+    addTearDown(client.close);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sessionProvider.overrideWith(_ImportSession.new),
+          hostProvider.overrideWithValue(
+            HostClient(
+              Uri.parse('https://server200:8788'),
+              client,
+              allowLoopbackHttp: false,
+            ),
+          ),
+          employeeWorkbookFilesProvider.overrideWithValue(
+            _FixedWorkbook(List<int>.filled(5 * 1024 * 1024 + 1, 0)),
+          ),
+        ],
+        child: const MaterialApp(
+          locale: Locale('en'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: Scaffold(
+            body: EmployeeImportDialog(company: company, canManage: true),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Choose Excel file'));
+    await tester.pumpAndSettle();
+    expect(find.text('The workbook must be 5 MB or smaller.'), findsOneWidget);
     expect(requests, 0);
   });
 

@@ -15,6 +15,38 @@ final class PayrollPeriodUnsupported implements Exception {
   const PayrollPeriodUnsupported();
 }
 
+void validatePayrollPeriodDates({
+  required String frequency,
+  required String startsOn,
+  required String endsOn,
+}) {
+  DateTime civilDate(String value) {
+    final date = DateTime.tryParse('${value}T00:00:00Z');
+    if (value.length != 10 ||
+        date == null ||
+        date.year < 1 ||
+        !date.toIso8601String().startsWith('${value}T')) {
+      throw const FormatException('Invalid payroll period date');
+    }
+    return date;
+  }
+
+  final start = civilDate(startsOn);
+  final end = civilDate(endsOn);
+  if (end.isBefore(start)) {
+    throw const FormatException('Invalid payroll date range');
+  }
+  final valid = switch (frequency) {
+    'monthly' =>
+      start.day == 1 && end == DateTime.utc(start.year, start.month + 1, 0),
+    '28_to_27' =>
+      start.day == 28 && end == DateTime.utc(start.year, start.month + 1, 27),
+    'custom' || 'weekly' || 'biweekly' || 'semimonthly' => true,
+    _ => false,
+  };
+  if (!valid) throw const FormatException('Invalid payroll cycle');
+}
+
 final class PayrollRuns {
   PayrollRuns(this.pool, this.cipher, this.attendance)
     : operations = IdempotentOperations(pool);
@@ -832,56 +864,85 @@ final class PayrollRuns {
     required String startsOn,
     required String endsOn,
     required String? salaryProrationBasis,
-  }) => operations.apply(
-    actor: actor,
-    company: company,
-    operation: operation,
-    permission: 'employee.manage',
-    canonicalInput: jsonEncode([
-      'payroll.period.create',
-      name,
-      frequency,
-      startsOn,
-      endsOn,
-      salaryProrationBasis,
-    ]),
-    mutate: (tx) async {
-      await _requireSensitive(tx, company);
-      final id = _uuidV4();
-      await tx.execute(
-        Sql.named('''
-          INSERT INTO hr.payroll_period(company_id,id,name,frequency,
-            starts_on,ends_on,salary_proration_basis,created_by)
-          VALUES(CAST(@company AS uuid),CAST(@id AS uuid),@name,@frequency,
-            CAST(@starts AS date),CAST(@ends AS date),@basis,CAST(@actor AS uuid))
-        '''),
-        parameters: {
-          'company': company,
+  }) => pool.runTx(
+    (transaction) => operations.apply(
+      withinTransaction: transaction,
+      actor: actor,
+      company: company,
+      operation: operation,
+      permission: 'employee.manage',
+      canonicalInput: jsonEncode([
+        'payroll.period.create',
+        name,
+        frequency,
+        startsOn,
+        endsOn,
+        salaryProrationBasis,
+      ]),
+      mutate: (tx) async {
+        await _requireSensitive(tx, company);
+        validatePayrollPeriodDates(
+          frequency: frequency,
+          startsOn: startsOn,
+          endsOn: endsOn,
+        );
+        // Lock even an empty calendar. The next statement then sees the last
+        // writer's commit under READ COMMITTED.
+        await tx.execute(
+          Sql.named('''
+            SELECT pg_advisory_xact_lock(hashtextextended(
+              'payroll.period:' || CAST(@company AS uuid)::text,0))
+          '''),
+          parameters: {'company': company},
+        );
+        final overlap = await tx.execute(
+          Sql.named('''
+            SELECT 1 FROM hr.payroll_period
+            WHERE company_id=CAST(@company AS uuid)
+              AND starts_on <= CAST(@ends AS date)
+              AND ends_on >= CAST(@starts AS date)
+            LIMIT 1
+          '''),
+          parameters: {'company': company, 'starts': startsOn, 'ends': endsOn},
+        );
+        if (overlap.isNotEmpty) throw const OperationConflict();
+        final id = _uuidV4();
+        await tx.execute(
+          Sql.named('''
+            INSERT INTO hr.payroll_period(company_id,id,name,frequency,
+              starts_on,ends_on,salary_proration_basis,created_by)
+            VALUES(CAST(@company AS uuid),CAST(@id AS uuid),@name,@frequency,
+              CAST(@starts AS date),CAST(@ends AS date),@basis,CAST(@actor AS uuid))
+          '''),
+          parameters: {
+            'company': company,
+            'id': id,
+            'name': name,
+            'frequency': frequency,
+            'starts': startsOn,
+            'ends': endsOn,
+            'basis': salaryProrationBasis,
+            'actor': actor,
+          },
+        );
+        await _audit(tx, actor, company, 'payroll.period_created', {
+          'period_id': id,
+          'frequency': frequency,
+          'starts_on': startsOn,
+          'ends_on': endsOn,
+          'salary_proration_basis': salaryProrationBasis,
+        });
+        return {
           'id': id,
           'name': name,
           'frequency': frequency,
-          'starts': startsOn,
-          'ends': endsOn,
-          'basis': salaryProrationBasis,
-          'actor': actor,
-        },
-      );
-      await _audit(tx, actor, company, 'payroll.period_created', {
-        'period_id': id,
-        'frequency': frequency,
-        'starts_on': startsOn,
-        'ends_on': endsOn,
-        'salary_proration_basis': salaryProrationBasis,
-      });
-      return {
-        'id': id,
-        'name': name,
-        'frequency': frequency,
-        'starts_on': startsOn,
-        'ends_on': endsOn,
-        'salary_proration_basis': salaryProrationBasis,
-      };
-    },
+          'starts_on': startsOn,
+          'ends_on': endsOn,
+          'salary_proration_basis': salaryProrationBasis,
+        };
+      },
+    ),
+    settings: TransactionSettings(isolationLevel: IsolationLevel.readCommitted),
   );
 
   Future<List<Map<String, dynamic>>> runs({
@@ -942,6 +1003,20 @@ final class PayrollRuns {
         ),
         parameters: {'company': company, 'period': period},
       );
+      final finalizedRuns = await tx.execute(
+        Sql.named('''
+          SELECT EXISTS(
+            SELECT 1 FROM hr.payroll_run
+            WHERE company_id=CAST(@company AS uuid)
+              AND period_id=CAST(@period AS uuid)
+              AND status IN ('locked','paid','accounting_exported')
+          )
+        '''),
+        parameters: {'company': company, 'period': period},
+      );
+      if (finalizedRuns.single[0] == true) {
+        throw const OperationConflict();
+      }
       final periodRows = await tx.execute(
         Sql.named('''
           SELECT id FROM hr.payroll_period
@@ -2400,21 +2475,51 @@ final class PayrollRuns {
       final calculatedEmployeeIds = [
         for (final row in employees) row[0] as String,
       ];
-      final scheduleTimelines = await readScheduleTimelines(
-        tx,
-        cipher,
-        company: company,
-        employees: calculatedEmployeeIds,
-        from: _dateText(starts),
-        to: _dateText(ends),
-      );
-      final scheduleHolidaysByEmployee = await readScheduleHolidaysByEmployee(
-        tx,
-        company: company,
-        employees: calculatedEmployeeIds,
-        from: _dateText(starts),
-        to: _dateText(ends),
-      );
+      final scheduleTimelines = selectedEmployees != null
+          ? <String, ScheduleTimeline>{}
+          : await readScheduleTimelines(
+              tx,
+              cipher,
+              company: company,
+              employees: calculatedEmployeeIds,
+              from: _dateText(starts),
+              to: _dateText(ends),
+            );
+      final scheduleHolidaysByEmployee = selectedEmployees != null
+          ? <String, Map<String, Map<String, dynamic>>>{}
+          : await readScheduleHolidaysByEmployee(
+              tx,
+              company: company,
+              employees: calculatedEmployeeIds,
+              from: _dateText(starts),
+              to: _dateText(ends),
+            );
+      final inputSnapshots = selectedEmployees == null
+          ? <String, Map<String, dynamic>>{}
+          : await loadPayrollInputSnapshots(
+              tx,
+              company: company,
+              run: run,
+              employees: selectedEmployees,
+            );
+      if (selectedEmployees == null) {
+        for (final employeeRow in employees) {
+          final employee = employeeRow[0] as String;
+          inputSnapshots[employee] = await capturePayrollInputSnapshot(
+            tx,
+            actor: actor,
+            company: company,
+            run: run,
+            employeeRow: employeeRow,
+            starts: starts,
+            ends: ends,
+            frequency: frequency,
+            salaryProrationBasis: salaryProrationBasis,
+            schedule: scheduleTimelines[employee],
+            holidays: scheduleHolidaysByEmployee[employee] ?? const {},
+          );
+        }
+      }
       var lineCount = 0;
       var issueCount = employees.isEmpty
           ? 1
@@ -2433,7 +2538,9 @@ final class PayrollRuns {
       final totals = <String, Map<String, BigInt>>{};
       for (final employeeRow in employees) {
         final employee = employeeRow[0] as String;
-        final scheduleHolidays = scheduleHolidaysByEmployee[employee] ??
+        final frozenInputs = inputSnapshots[employee]!['inputs'] as Map<String, dynamic>;
+        final scheduleHolidays = (frozenInputs['holidays_by_day'] as Map?)
+                ?.map((key, value) => MapEntry(key.toString(), value as Map<String, dynamic>)) ??
             <String, Map<String, dynamic>>{};
         if (!attendanceByEmployee.containsKey(employee)) {
           await _insertIssue(
@@ -2446,7 +2553,20 @@ final class PayrollRuns {
             {},
           );
         }
-        final contracts = await tx.execute(
+        final scheduleByDay = (frozenInputs['schedule_by_day'] as Map?)?.cast<String, dynamic>() ?? {};
+        final frozenContracts = frozenInputs['contract'];
+        final contracts = frozenContracts is List
+            ? frozenContracts.map((frozenContract) {
+                final row = frozenContract as Map<String, dynamic>;
+                return <Object?>[
+                  row['id'], row['starts_on'], row['ends_on'], row['status'],
+                  base64Decode(row['payload_ciphertext'] as String),
+                  row['approval_status'],
+                ];
+              }).toList()
+            : selectedEmployees != null
+            ? <List<Object?>>[]
+            : await tx.execute(
           Sql.named('''
             SELECT c.id::text,c.starts_on::text,c.ends_on::text,c.status,
               c.payload_ciphertext,
@@ -2518,7 +2638,8 @@ final class PayrollRuns {
           company: company,
           employee: employee,
         );
-        final hireDate = DateTime.parse(employeeRow[2] as String);
+        final frozenEmployee = frozenInputs['employee'] as Map<String, dynamic>;
+        final hireDate = DateTime.parse(frozenEmployee['hire_date'] as String);
         final contractStart = DateTime.parse(contract[1] as String);
         final contractEnd = contract[2] == null
             ? ends
@@ -2566,14 +2687,14 @@ final class PayrollRuns {
             basis: salaryProrationBasis,
             from: starts,
             to: ends,
-            schedule: scheduleTimelines[employee],
+            schedule: scheduleByDay,
             holidays: scheduleHolidays,
           );
           prorationEligibleUnits = _prorationUnits(
             basis: salaryProrationBasis,
             from: employedStart,
             to: employedEnd,
-            schedule: scheduleTimelines[employee],
+            schedule: scheduleByDay,
             holidays: scheduleHolidays,
           );
           if (prorationPeriodUnits == null ||
@@ -2717,10 +2838,15 @@ final class PayrollRuns {
                 ends: ends,
                 payrollFrequency: frequency,
                 attendanceTotals: payrollAttendanceTotals,
+                attendancePeriodId:
+                    attendanceByEmployee[employee]?['attendance_period_id']
+                        as String?,
                 hireDate: hireDate,
                 prorationPeriodUnits: prorationPeriodUnits,
                 prorationEligibleUnits: prorationEligibleUnits,
-                schedule: scheduleTimelines[employee],
+                compensationSnapshot:
+                    frozenInputs['compensation'] as Map<String, dynamic>,
+                schedule: scheduleByDay,
                 holidays: scheduleHolidays,
                 totals: totals,
                 firstIssue: issueCount + 1,
@@ -2842,8 +2968,40 @@ final class PayrollRuns {
           );
           continue;
         }
-        var employeeLine = 0;
-        if (salaryMinor > 0) {
+        final leaveResult = commissionOnly
+            ? (lines: 0, issues: 0, offsetByCurrency: <String, int>{})
+            : await _addApprovedLeavePayroll(
+                tx: tx,
+                company: company,
+                run: run,
+                employee: employee,
+                starts: starts,
+                ends: ends,
+                salaryByCurrency: {
+                  salaryCurrency!: payFrequency == 'daily' ||
+                          payFrequency == 'hourly'
+                      ? parsedSalary
+                      : salaryMinor,
+                },
+                payBasis: {'monthly', 'daily', 'hourly'}.contains(payFrequency)
+                    ? payFrequency
+                    : 'period',
+                firstLine: 1,
+                totals: totals,
+                firstIssue: issueCount + 1,
+                hireDate: hireDate,
+                schedule: scheduleByDay,
+                holidays: scheduleHolidays,
+                approvedLeaves: frozenInputs['approved_leaves'] as List<dynamic>,
+              );
+        lineCount += leaveResult.lines;
+        issueCount += leaveResult.issues;
+        final salaryOffset = salaryCurrency == null
+            ? 0
+            : leaveResult.offsetByCurrency[salaryCurrency] ?? 0;
+        final baseSalaryMinor = salaryMinor - salaryOffset;
+        var employeeLine = leaveResult.lines;
+        if (baseSalaryMinor > 0) {
           await _insertLine(
             tx,
             company,
@@ -2857,7 +3015,7 @@ final class PayrollRuns {
                 : 'base_salary',
             'earning',
             salaryCurrency!,
-            salaryMinor,
+            baseSalaryMinor,
             'contract',
             contract[0] as String,
           );
@@ -2866,7 +3024,7 @@ final class PayrollRuns {
             totals,
             salaryCurrency,
             'earning',
-            BigInt.from(salaryMinor),
+            BigInt.from(baseSalaryMinor),
           );
         }
         final allowances = details['allowances'];
@@ -2973,61 +3131,19 @@ final class PayrollRuns {
         employeeLine += nightAllowanceResult.lines;
         lineCount += nightAllowanceResult.lines;
         issueCount += nightAllowanceResult.issues;
-        if (payFrequency == 'commission' ||
-            payFrequency == 'hourly' ||
-            payFrequency == 'daily') {
-          final hourlyLeave = await tx.execute(
-            Sql.named('''
-              SELECT EXISTS(
-                SELECT 1 FROM hr.employee_leave
-                WHERE company_id=CAST(@company AS uuid)
-                  AND employee_id=CAST(@employee AS uuid) AND status='approved'
-                  AND starts_on<=CAST(@ends AS date)
-                  AND ends_on>=CAST(@starts AS date)
-              )
-            '''),
-            parameters: {
-              'company': company,
-              'employee': employee,
-              'starts': runRows.single[2],
-              'ends': runRows.single[3],
-            },
-          );
-          if (hourlyLeave.single[0] == true) {
+        if (payFrequency == 'commission') {
+          if ((frozenInputs['approved_leaves'] as List).isNotEmpty) {
             await _insertIssue(
               tx,
               company,
               run,
               ++issueCount,
               employee,
-              payFrequency == 'commission'
-                  ? 'commission_salary_leave_policy_required'
-                  : payFrequency == 'hourly'
-                  ? 'hourly_leave_pay_policy_required'
-                  : 'daily_leave_pay_policy_required',
+              'commission_salary_leave_policy_required',
               {},
             );
           }
         } else {
-          final leaveResult = await _addApprovedLeaveDeductions(
-            tx: tx,
-            company: company,
-            run: run,
-            employee: employee,
-            starts: starts,
-            ends: ends,
-            salaryMinor: salaryMinor,
-            currency: salaryCurrency!,
-            firstLine: employeeLine + 1,
-            totals: totals,
-            firstIssue: issueCount + 1,
-            hireDate: DateTime.parse(employeeRow[2] as String),
-            schedule: scheduleTimelines[employee]!,
-            holidays: scheduleHolidays,
-          );
-          employeeLine += leaveResult.lines;
-          lineCount += leaveResult.lines;
-          issueCount += leaveResult.issues;
           if (payFrequency == 'monthly') {
             final absenceResult = await _addAbsenceDeduction(
               tx: tx,
@@ -3370,12 +3486,19 @@ final class PayrollRuns {
         );
       }
       for (final employeeRow in employees) {
+        final employeeId = employeeRow[0] as String;
+        final frozenEmployee =
+            (inputSnapshots[employeeId]!['inputs'] as Map<String, dynamic>)['employee']
+                as Map<String, dynamic>;
+        final frozenPrivatePayload = frozenEmployee['private_payload_ciphertext'] is String
+            ? base64Decode(frozenEmployee['private_payload_ciphertext'] as String)
+            : null;
         final result = await _addNssfEmployeeDeduction(
           tx: tx,
           company: company,
           run: run,
-          employee: employeeRow[0] as String,
-          privatePayload: employeeRow[3] as List<int>?,
+          employee: employeeId,
+          privatePayload: frozenPrivatePayload,
           starts: starts,
           ends: ends,
           firstIssue: issueCount + 1,
@@ -3385,13 +3508,20 @@ final class PayrollRuns {
         issueCount += result.issues;
       }
       for (final employeeRow in employees) {
+        final employeeId = employeeRow[0] as String;
+        final frozenEmployee =
+            (inputSnapshots[employeeId]!['inputs'] as Map<String, dynamic>)['employee']
+                as Map<String, dynamic>;
+        final frozenPrivatePayload = frozenEmployee['private_payload_ciphertext'] is String
+            ? base64Decode(frozenEmployee['private_payload_ciphertext'] as String)
+            : null;
         final result = await _addIncomeTaxDeduction(
           tx: tx,
           company: company,
           run: run,
-          employee: employeeRow[0] as String,
-          hireDate: DateTime.parse(employeeRow[2] as String),
-          privatePayload: employeeRow[3] as List<int>?,
+          employee: employeeId,
+          hireDate: DateTime.parse(frozenEmployee['hire_date'] as String),
+          privatePayload: frozenPrivatePayload,
           starts: starts,
           ends: ends,
           firstIssue: issueCount + 1,
@@ -3534,6 +3664,14 @@ final class PayrollRuns {
     ]),
     mutate: (tx) async {
       await _requireSensitive(tx, company);
+      if (targetStatus == 'locked') {
+        await tx.execute(
+          Sql.named(
+            "SELECT pg_advisory_xact_lock(hashtextextended(@company || ':' || @period,0))",
+          ),
+          parameters: {'company': company, 'period': period},
+        );
+      }
       final runRows = await tx.execute(
         Sql.named('''
           SELECT status FROM hr.payroll_run
@@ -3545,6 +3683,63 @@ final class PayrollRuns {
       );
       if (runRows.isEmpty) throw const OperationConflict();
       final fromStatus = runRows.single[0] as String;
+      final validSourceStatuses = switch (targetStatus) {
+        'review' => const {'calculation'},
+        'approval' => const {'review'},
+        'locked' => const {'approval'},
+        _ => const <String>{},
+      };
+      if (!validSourceStatuses.contains(fromStatus)) {
+        throw const OperationConflict();
+      }
+      if (targetStatus == 'locked') {
+        final otherFinalizedRuns = await tx.execute(
+          Sql.named('''
+            SELECT EXISTS(
+              SELECT 1 FROM hr.payroll_run other_run
+              WHERE other_run.company_id=CAST(@company AS uuid)
+                AND other_run.period_id=CAST(@period AS uuid)
+                AND other_run.id<>CAST(@run AS uuid)
+                AND other_run.status IN ('locked','paid','accounting_exported')
+                AND NOT EXISTS (
+                  SELECT 1 FROM hr.payroll_run_correction correction
+                  WHERE correction.company_id=other_run.company_id
+                    AND correction.run_id=other_run.id
+                    AND correction.corrective_run_id=CAST(@run AS uuid)
+                    AND correction.status='approved'
+                )
+            )
+          '''),
+          parameters: {'company': company, 'period': period, 'run': run},
+        );
+        if (otherFinalizedRuns.single[0] == true) {
+          throw const OperationConflict();
+        }
+        final otherOpenRuns = await tx.execute(
+          Sql.named('''
+            SELECT EXISTS(
+              SELECT 1 FROM hr.payroll_run other_run
+              WHERE other_run.company_id=CAST(@company AS uuid)
+                AND other_run.period_id=CAST(@period AS uuid)
+                AND other_run.id<>CAST(@run AS uuid)
+                AND other_run.status IN
+                  ('draft','attendance_import','calculation','validation',
+                   'review','approval')
+                AND NOT EXISTS (
+                  SELECT 1 FROM hr.payroll_run_correction correction
+                  WHERE correction.company_id=other_run.company_id
+                    AND correction.corrective_run_id=other_run.id
+                    AND correction.run_id=other_run.corrects_run_id
+                    AND correction.status='approved'
+                )
+            )
+          '''),
+          parameters: {'company': company, 'period': period, 'run': run},
+        );
+        if (otherOpenRuns.single[0] == true) {
+          throw const OperationConflict();
+        }
+      }
       final transitionNo = await _insertTransition(
         tx,
         company: company,
@@ -3734,58 +3929,65 @@ final class PayrollRuns {
     );
     final commissionRows = await tx.execute(
       Sql.named('''
-        SELECT c.id::text,e.employee_no,c.currency,c.amount_minor::text,
+        SELECT c.id::text,a.employee_no_snapshot,c.currency,c.amount_minor::text,
           c.external_reference,c.entered_by::text,c.created_at::text
-        FROM hr.payroll_run_commission c JOIN hr.employee e
-          ON e.company_id=c.company_id AND e.id=c.employee_id
+        FROM hr.payroll_run_commission c
+        JOIN hr.payroll_run_attendance a
+          ON a.company_id=c.company_id AND a.run_id=c.run_id
+          AND a.employee_id=c.employee_id
         WHERE c.company_id=CAST(@company AS uuid) AND c.run_id=CAST(@run AS uuid)
-        ORDER BY e.employee_no,c.created_at,c.id
+        ORDER BY a.employee_no_snapshot,c.created_at,c.id
       '''),
       parameters: {'company': company, 'run': run},
     );
     final bonusRows = await tx.execute(
       Sql.named('''
-        SELECT b.id::text,e.employee_no,b.currency,b.amount_minor::text,
+        SELECT b.id::text,a.employee_no_snapshot,b.currency,b.amount_minor::text,
           b.reason,b.entered_by::text,b.created_at::text
-        FROM hr.payroll_run_bonus b JOIN hr.employee e
-          ON e.company_id=b.company_id AND e.id=b.employee_id
+        FROM hr.payroll_run_bonus b JOIN hr.payroll_run_attendance a
+          ON a.company_id=b.company_id AND a.run_id=b.run_id
+          AND a.employee_id=b.employee_id
         WHERE b.company_id=CAST(@company AS uuid) AND b.run_id=CAST(@run AS uuid)
-        ORDER BY e.employee_no,b.created_at,b.id
+        ORDER BY a.employee_no_snapshot,b.created_at,b.id
       '''),
       parameters: {'company': company, 'run': run},
     );
     final incentiveRows = await tx.execute(
       Sql.named('''
-        SELECT b.id::text,e.employee_no,b.currency,b.amount_minor::text,
+        SELECT b.id::text,a.employee_no_snapshot,b.currency,b.amount_minor::text,
           b.reason,b.entered_by::text,b.created_at::text
-        FROM hr.payroll_run_incentive b JOIN hr.employee e
-          ON e.company_id=b.company_id AND e.id=b.employee_id
+        FROM hr.payroll_run_incentive b JOIN hr.payroll_run_attendance a
+          ON a.company_id=b.company_id AND a.run_id=b.run_id
+          AND a.employee_id=b.employee_id
         WHERE b.company_id=CAST(@company AS uuid) AND b.run_id=CAST(@run AS uuid)
-        ORDER BY e.employee_no,b.created_at,b.id
+        ORDER BY a.employee_no_snapshot,b.created_at,b.id
       '''),
       parameters: {'company': company, 'run': run},
     );
     final earningRows = await tx.execute(
       Sql.named('''
-        SELECT b.id::text,e.employee_no,b.earning_name,b.currency,b.amount_minor::text,
+        SELECT b.id::text,a.employee_no_snapshot,b.earning_name,b.currency,b.amount_minor::text,
           b.reason,b.entered_by::text,b.created_at::text
-        FROM hr.payroll_run_custom_earning b JOIN hr.employee e
-          ON e.company_id=b.company_id AND e.id=b.employee_id
+        FROM hr.payroll_run_custom_earning b JOIN hr.payroll_run_attendance a
+          ON a.company_id=b.company_id AND a.run_id=b.run_id
+          AND a.employee_id=b.employee_id
         WHERE b.company_id=CAST(@company AS uuid) AND b.run_id=CAST(@run AS uuid)
-        ORDER BY e.employee_no,b.created_at,b.id
+        ORDER BY a.employee_no_snapshot,b.created_at,b.id
       '''),
       parameters: {'company': company, 'run': run},
     );
     final approvedLegalDeductionRows = await tx.execute(
       Sql.named('''
-        SELECT d.id::text,e.employee_no,d.deduction_name,d.currency,
+        SELECT d.id::text,a.employee_no_snapshot,d.deduction_name,d.currency,
           d.amount_minor::text,d.reason_ciphertext,d.legal_basis_ciphertext,
           d.approval_reference_ciphertext,d.legal_source_url,
           d.legal_reviewed_on::text,d.entered_by::text,d.created_at::text
         FROM hr.payroll_run_approved_legal_deduction d
-        JOIN hr.employee e ON e.company_id=d.company_id AND e.id=d.employee_id
+        JOIN hr.payroll_run_attendance a
+          ON a.company_id=d.company_id AND a.run_id=d.run_id
+          AND a.employee_id=d.employee_id
         WHERE d.company_id=CAST(@company AS uuid) AND d.run_id=CAST(@run AS uuid)
-        ORDER BY e.employee_no,d.created_at,d.id
+        ORDER BY a.employee_no_snapshot,d.created_at,d.id
       '''),
       parameters: {'company': company, 'run': run},
     );
@@ -3825,13 +4027,15 @@ final class PayrollRuns {
     }
     final customDeductionRows = await tx.execute(
       Sql.named('''
-        SELECT d.id::text,e.employee_no,d.deduction_name,d.currency,
+        SELECT d.id::text,a.employee_no_snapshot,d.deduction_name,d.currency,
           d.amount_minor::text,d.reason_ciphertext,
           d.approval_reference_ciphertext,d.entered_by::text,d.created_at::text
         FROM hr.payroll_run_custom_deduction d
-        JOIN hr.employee e ON e.company_id=d.company_id AND e.id=d.employee_id
+        JOIN hr.payroll_run_attendance a
+          ON a.company_id=d.company_id AND a.run_id=d.run_id
+          AND a.employee_id=d.employee_id
         WHERE d.company_id=CAST(@company AS uuid) AND d.run_id=CAST(@run AS uuid)
-        ORDER BY e.employee_no,d.created_at,d.id
+        ORDER BY a.employee_no_snapshot,d.created_at,d.id
       '''),
       parameters: {'company': company, 'run': run},
     );
@@ -3970,6 +4174,15 @@ final class PayrollRuns {
         : hasSettled
         ? 'partially_paid'
         : 'unpaid';
+    final inputSnapshotRows = await tx.execute(
+      Sql.named('''
+        SELECT employee_id::text,snapshot_version,source_hash,captured_at::text
+        FROM hr.payroll_run_input_snapshot
+        WHERE company_id=CAST(@company AS uuid) AND run_id=CAST(@run AS uuid)
+        ORDER BY employee_id
+      '''),
+      parameters: {'company': company, 'run': run},
+    );
     return {
       'run': {
         'id': runRows.single[0],
@@ -3983,6 +4196,13 @@ final class PayrollRuns {
       },
       'lines': lines,
       'employees': employees.values.toList(),
+      'input_snapshots': [
+        for (final row in inputSnapshotRows)
+          {
+            'employee_id': row[0], 'snapshot_version': row[1],
+            'source_hash': row[2], 'captured_at': row[3],
+          },
+      ],
       'issues': [
         for (final row in issueRows)
           {
@@ -4377,31 +4597,17 @@ final class PayrollRuns {
     required DateTime ends,
     required String payrollFrequency,
     required Object? attendanceTotals,
+    required String? attendancePeriodId,
     required DateTime hireDate,
     required int? prorationPeriodUnits,
     required int? prorationEligibleUnits,
-    required ScheduleTimeline? schedule,
+    required Map<String, dynamic> compensationSnapshot,
+    required Map<String, dynamic> schedule,
     required Map<String, Map<String, dynamic>> holidays,
     required Map<String, Map<String, BigInt>> totals,
     required int firstIssue,
   }) async {
-    final midPeriodChanges = await tx.execute(
-      Sql.named('''
-        SELECT count(DISTINCT effective_from)::int
-        FROM hr.employee_compensation
-        WHERE company_id=CAST(@company AS uuid)
-          AND employee_id=CAST(@employee AS uuid)
-          AND effective_from>CAST(@starts AS date)
-          AND effective_from<=CAST(@ends AS date)
-      '''),
-      parameters: {
-        'company': company,
-        'employee': employee,
-        'starts': _dateText(starts),
-        'ends': _dateText(ends),
-      },
-    );
-    final changeCount = midPeriodChanges.single[0] as int;
+    final changeCount = compensationSnapshot['change_count'] as int;
     if (changeCount > 0) {
       await _insertIssue(
         tx,
@@ -4414,22 +4620,10 @@ final class PayrollRuns {
       );
       return (applied: true, lines: 0, issues: 1);
     }
-    final rows = await tx.execute(
-      Sql.named('''
-        SELECT id::text,payload_ciphertext
-        FROM hr.employee_compensation
-        WHERE company_id=CAST(@company AS uuid)
-          AND employee_id=CAST(@employee AS uuid)
-          AND effective_from<=CAST(@starts AS date)
-        ORDER BY effective_from DESC,revision DESC LIMIT 1
-      '''),
-      parameters: {
-        'company': company,
-        'employee': employee,
-        'starts': _dateText(starts),
-      },
-    );
-    if (rows.isEmpty) return (applied: false, lines: 0, issues: 0);
+    final current = compensationSnapshot['current'];
+    if (current is! Map<String, dynamic>) {
+      return (applied: false, lines: 0, issues: 0);
+    }
 
     var lines = 0;
     var issues = 0;
@@ -4450,7 +4644,7 @@ final class PayrollRuns {
     }
 
     final compensation = await cipher.decrypt(
-      rows.single[1] as List<int>,
+      base64Decode(current['payload_ciphertext'] as String),
       company: company,
       employee: employee,
     );
@@ -4605,6 +4799,54 @@ final class PayrollRuns {
       earnings[entry.key] = amount;
     }
 
+    final overtimeBaseRates = Map<String, int>.from(earnings);
+    final leaveResult = await _addApprovedLeavePayroll(
+      tx: tx,
+      company: company,
+      run: run,
+      employee: employee,
+      starts: starts,
+      ends: ends,
+      salaryByCurrency: basis == 'monthly' ? earnings : base,
+      payBasis: basis,
+      firstLine: lines + 1,
+      totals: totals,
+      firstIssue: firstIssue + issues,
+      hireDate: hireDate,
+      schedule: schedule,
+      holidays: holidays,
+    );
+    lines += leaveResult.lines;
+    issues += leaveResult.issues;
+    if (basis == 'monthly') {
+      for (final entry in earnings.entries) {
+        if (entry.value <= 0) continue;
+        final absenceResult = await _addAbsenceDeduction(
+          tx: tx,
+          company: company,
+          run: run,
+          employee: employee,
+          starts: starts,
+          ends: ends,
+          salaryMinor: entry.value,
+          currency: entry.key,
+          attendanceTotals: attendanceTotals,
+          attendancePeriodId: attendancePeriodId,
+          firstLine: lines + 1,
+          firstIssue: firstIssue + issues,
+          totals: totals,
+        );
+        lines += absenceResult.lines;
+        issues += absenceResult.issues;
+      }
+    }
+    if (basis == 'monthly') {
+      for (final entry in leaveResult.offsetByCurrency.entries) {
+        final periodEarning = earnings[entry.key] ?? 0;
+        earnings[entry.key] = periodEarning - entry.value;
+      }
+    }
+
     for (final entry in earnings.entries) {
       if (entry.value <= 0) continue;
       await _insertLine(
@@ -4622,7 +4864,7 @@ final class PayrollRuns {
         entry.key,
         entry.value,
         'compensation',
-        rows.single[0] as String,
+            current['id'] as String,
       );
       _addTotal(totals, entry.key, 'earning', BigInt.from(entry.value));
     }
@@ -4634,7 +4876,7 @@ final class PayrollRuns {
       employee: employee,
       attendanceTotals: attendanceTotals,
       payBasis: basis,
-      baseRatesMinor: basis == 'monthly' ? earnings : base,
+      baseRatesMinor: basis == 'monthly' ? overtimeBaseRates : base,
       firstLine: lines + 1,
       firstIssue: firstIssue + issues,
       totals: totals,
@@ -4832,56 +5074,6 @@ final class PayrollRuns {
       _addTotal(totals, entry.key, 'earning', BigInt.from(amount));
     }
 
-    final leaveRows = await tx.execute(
-      Sql.named('''
-        SELECT EXISTS(
-          SELECT 1 FROM hr.employee_leave
-          WHERE company_id=CAST(@company AS uuid)
-            AND employee_id=CAST(@employee AS uuid) AND status='approved'
-            AND starts_on<=CAST(@ends AS date)
-            AND ends_on>=CAST(@starts AS date)
-        )
-      '''),
-      parameters: {
-        'company': company,
-        'employee': employee,
-        'starts': _dateText(starts),
-        'ends': _dateText(ends),
-      },
-    );
-    if (leaveRows.single[0] == true) {
-      if (basis == 'hourly' || basis == 'daily') {
-        await addIssue(
-          basis == 'hourly'
-              ? 'hourly_leave_pay_policy_required'
-              : 'daily_leave_pay_policy_required',
-        );
-      } else if (schedule == null) {
-        await addIssue('missing_schedule_for_leave');
-      } else {
-        for (final entry in base.entries) {
-          if (entry.value == 0) continue;
-          final leaveResult = await _addApprovedLeaveDeductions(
-            tx: tx,
-            company: company,
-            run: run,
-            employee: employee,
-            starts: starts,
-            ends: ends,
-            salaryMinor: entry.value,
-            currency: entry.key,
-            firstLine: lines + 1,
-            totals: totals,
-            firstIssue: firstIssue + issues,
-            hireDate: hireDate,
-            schedule: schedule,
-            holidays: holidays,
-          );
-          lines += leaveResult.lines;
-          issues += leaveResult.issues;
-        }
-      }
-    }
     return (applied: true, lines: lines, issues: issues);
   }
 
@@ -5228,6 +5420,34 @@ final class PayrollRuns {
       return (lines: 0, issues: 1);
     }
     if (rawAbsenceDays == 0) return (lines: 0, issues: 0);
+    final approvedLeaveRows = await tx.execute(
+      Sql.named('''
+        SELECT 1
+        FROM hr.employee_leave
+        WHERE company_id=CAST(@company AS uuid)
+          AND employee_id=CAST(@employee AS uuid) AND status='approved'
+          AND starts_on<=CAST(@ends AS date) AND ends_on>=CAST(@starts AS date)
+        LIMIT 1
+      '''),
+      parameters: {
+        'company': company,
+        'employee': employee,
+        'starts': _dateText(starts),
+        'ends': _dateText(ends),
+      },
+    );
+    if (approvedLeaveRows.isNotEmpty) {
+      await _insertIssue(
+        tx,
+        company,
+        run,
+        firstIssue,
+        employee,
+        'absence_leave_snapshot_mismatch',
+        {'unjustified_absence_days': rawAbsenceDays},
+      );
+      return (lines: 0, issues: 1);
+    }
     if (attendancePeriodId == null ||
         !RegExp(
           r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$',
@@ -6562,39 +6782,32 @@ final class PayrollRuns {
     return (lines: lines, issues: issues);
   }
 
-  Future<({int lines, int issues})> _addApprovedLeaveDeductions({
+  Future<
+    ({int lines, int issues, Map<String, int> offsetByCurrency})
+  > _addApprovedLeavePayroll({
     required Session tx,
     required String company,
     required String run,
     required String employee,
     required DateTime starts,
     required DateTime ends,
-    required int salaryMinor,
-    required String currency,
+    required Map<String, int> salaryByCurrency,
+    required String payBasis,
     required int firstLine,
     required Map<String, Map<String, BigInt>> totals,
     required int firstIssue,
     required DateTime hireDate,
-    required ScheduleTimeline schedule,
+    required Map<String, dynamic> schedule,
     required Map<String, Map<String, dynamic>> holidays,
+    required List<dynamic> approvedLeaves,
   }) async {
-    final leaveRows = await tx.execute(
-      Sql.named('''
-        SELECT id::text,leave_type,starts_on::text,ends_on::text
-        FROM hr.employee_leave
-        WHERE company_id=CAST(@company AS uuid)
-          AND employee_id=CAST(@employee AS uuid) AND status='approved'
-          AND starts_on<=CAST(@ends AS date) AND ends_on>=CAST(@starts AS date)
-        ORDER BY starts_on,ends_on,id
-      '''),
-      parameters: {
-        'company': company,
-        'employee': employee,
-        'starts': _dateText(starts),
-        'ends': _dateText(ends),
-      },
-    );
-    if (leaveRows.isEmpty) return (lines: 0, issues: 0);
+    final leaveRows = approvedLeaves.map((leave) {
+      final row = leave as Map<String, dynamic>;
+      return <Object?>[row['id'], row['leave_type'], row['starts_on'], row['ends_on'], row['pay_policies']];
+    }).toList();
+    if (leaveRows.isEmpty) {
+      return (lines: 0, issues: 0, offsetByCurrency: <String, int>{});
+    }
     final occupiedDays = <String, String>{};
     var overlapping = false;
     for (final leave in leaveRows) {
@@ -6619,11 +6832,12 @@ final class PayrollRuns {
         'overlapping_approved_leave',
         {},
       );
-      return (lines: 0, issues: 1);
+      return (lines: 0, issues: 1, offsetByCurrency: <String, int>{});
     }
 
     var lines = 0;
     var issues = 0;
+    final offsetByCurrency = <String, int>{};
     for (final leave in leaveRows) {
       final leaveId = leave[0] as String;
       final leaveType = leave[1] as String;
@@ -6632,66 +6846,79 @@ final class PayrollRuns {
       var day = leaveStart.isAfter(starts) ? leaveStart : starts;
       final last = leaveEnd.isBefore(ends) ? leaveEnd : ends;
       final unitsByPolicy = <String, int>{};
+      final datesByPolicy = <String, List<(String, int)>>{};
       final policyRows = <String, List<Object?>>{};
       final missingDates = <String>[];
       final missingScheduleDates = <String>[];
+      final missingScheduleMinutesDates = <String>[];
       final preHireDates = <String>[];
       while (!day.isAfter(last)) {
-        final effective = await tx.execute(
-          Sql.named('''
-            SELECT id::text,paid_basis_points,unit_basis,units_per_payroll_period
-            FROM hr.company_leave_pay_policy
-            WHERE company_id=CAST(@company AS uuid) AND leave_type=@leave_type
-              AND effective_from<=CAST(@day AS date)
-            ORDER BY effective_from DESC,id DESC LIMIT 1
-          '''),
-          parameters: {
-            'company': company,
-            'leave_type': leaveType,
-            'day': _dateText(day),
-          },
-        );
-        if (effective.isEmpty) {
+        final policyRowsByDate = leave[4] as Map<String, dynamic>;
+        final frozenPolicy = policyRowsByDate[_dateText(day)];
+        if (frozenPolicy is! Map<String, dynamic>) {
           missingDates.add(_dateText(day));
         } else {
-          final policy = effective.single;
-          final paidBasisPoints = policy[1] as int;
-          if (paidBasisPoints < 10000) {
-            var unitCount = 0;
-            if (policy[2] == 'calendar_day') {
-              unitCount = 1;
-            } else if (day.isBefore(hireDate)) {
-              preHireDates.add(_dateText(day));
+          final policy = frozenPolicy;
+          final paidBasisPoints = policy['paid_basis_points'] as int;
+          var unitCount = 0;
+          var scheduledMinutes = 0;
+          final dayKey = _dateText(day);
+          final scheduleForDay = schedule[dayKey] as Map<String, dynamic>?;
+          final applicableHoliday = applicableHolidayOnDate(holidays[dayKey]);
+          if (policy['unit_basis'] == 'calendar_day') {
+            unitCount = 1;
+          } else if (day.isBefore(hireDate)) {
+            preHireDates.add(dayKey);
+          } else if (applicableHoliday != null &&
+              !holidayRequiresWork(scheduleForDay, applicableHoliday)) {
+            // A confirmed non-working holiday is not a scheduled-workday
+            // unit even when no regular schedule is assigned that date.
+          } else if (scheduleForDay == null) {
+            missingScheduleDates.add(dayKey);
+          } else {
+            final scheduledWorkday =
+                isScheduledWorkday(scheduleForDay, day.weekday) &&
+                (applicableHoliday == null ||
+                    holidayRequiresWork(scheduleForDay, applicableHoliday));
+            if (scheduledWorkday) unitCount = 1;
+          }
+          if (payBasis == 'hourly' && unitCount > 0) {
+            if (scheduleForDay == null) {
+              missingScheduleDates.add(dayKey);
+              unitCount = 0;
             } else {
-              final scheduleForDay = schedule.onDay(_dateText(day));
-              final applicableHoliday = applicableHolidayOnDate(
-                holidays[_dateText(day)],
-              );
-              if (applicableHoliday != null &&
-                  !holidayRequiresWork(scheduleForDay, applicableHoliday)) {
-                // A confirmed non-working holiday is not a scheduled-workday
-                // unit even when no regular schedule is assigned that date.
-              } else if (scheduleForDay == null) {
-                missingScheduleDates.add(_dateText(day));
+              final scheduledWorkday =
+                  isScheduledWorkday(scheduleForDay, day.weekday) ||
+                  (applicableHoliday != null &&
+                      holidayRequiresWork(scheduleForDay, applicableHoliday));
+              if (!scheduledWorkday) {
+                // Calendar-day leave on a confirmed rest day has no scheduled
+                // hourly time and therefore produces no hourly leave earning.
+                scheduledMinutes = 0;
               } else {
-                final scheduledWorkday =
-                    isScheduledWorkday(scheduleForDay, day.weekday) &&
-                    (applicableHoliday == null ||
-                        holidayRequiresWork(scheduleForDay, applicableHoliday));
-                if (scheduledWorkday) unitCount = 1;
+                final minutes = _payrollScheduleRequiredWorkMinutes(
+                  scheduleForDay,
+                );
+                if (minutes == null || minutes <= 0) {
+                  missingScheduleMinutesDates.add(dayKey);
+                  unitCount = 0;
+                } else {
+                  scheduledMinutes = minutes;
+                }
               }
             }
-            if (unitCount == 0) {
-              day = day.add(const Duration(days: 1));
-              continue;
-            }
-            final policyId = policy[0] as String;
+          }
+          if (unitCount > 0) {
+            final policyId = policy['id'] as String;
             unitsByPolicy.update(
               policyId,
               (current) => current + unitCount,
               ifAbsent: () => unitCount,
             );
-            policyRows[policyId] = [policy[0], policy[1], policy[2], policy[3]];
+            policyRows[policyId] = [policy['id'], policy['paid_basis_points'], policy['unit_basis'], policy['units_per_payroll_period']];
+            datesByPolicy.putIfAbsent(policyId, () => []).add(
+              (dayKey, scheduledMinutes),
+            );
           }
         }
         day = day.add(const Duration(days: 1));
@@ -6732,11 +6959,43 @@ final class PayrollRuns {
         );
         issues++;
       }
+      if (missingScheduleMinutesDates.isNotEmpty) {
+        await _insertIssue(
+          tx,
+          company,
+          run,
+          firstIssue + issues,
+          employee,
+          'hourly_leave_schedule_minutes_required',
+          {'leave_type': leaveType, 'dates': missingScheduleMinutesDates},
+        );
+        issues++;
+      }
       for (final policyId in unitsByPolicy.keys) {
         final columns = policyRows[policyId]!;
         final paidBasisPoints = columns[1] as int;
         final unitCount = unitsByPolicy[policyId]!;
         final unitsPerPayrollPeriod = columns[3] as int;
+        if (paidBasisPoints < 0 ||
+            paidBasisPoints > 10000 ||
+            unitsPerPayrollPeriod <= 0 ||
+            unitCount > unitsPerPayrollPeriod) {
+          await _insertIssue(
+            tx,
+            company,
+            run,
+            firstIssue + issues,
+            employee,
+            'approved_leave_policy_units_invalid',
+            {
+              'leave_type': leaveType,
+              'units': unitCount,
+              'units_per_payroll_period': unitsPerPayrollPeriod,
+            },
+          );
+          issues++;
+          continue;
+        }
         final policy = LeavePayPolicy(
           leaveType: leaveType,
           paidBasisPoints: paidBasisPoints,
@@ -6745,48 +7004,273 @@ final class PayrollRuns {
               : LeavePayUnitBasis.scheduledWorkDay,
           unitsPerPayrollPeriod: unitsPerPayrollPeriod,
         );
-        final line = calculateApprovedLeaveDeduction(
-          leaveId: leaveId,
-          leaveType: leaveType,
-          status: 'approved',
-          unitsInPayrollPeriod: unitCount,
-          baseSalaryMinor: salaryMinor,
-          currency: currency,
-          policy: policy,
-        );
-        if (line == null) continue;
-        await _insertLine(
-          tx,
-          company,
-          run,
-          employee,
-          firstLine + lines,
-          line.code,
-          'deduction',
-          currency,
-          line.amountMinor,
-          'leave',
-          leaveId,
-        );
-        lines++;
-        _addTotal(totals, currency, 'deduction', BigInt.from(line.amountMinor));
+        for (final currency in salaryByCurrency.keys) {
+          final configuredAmount = salaryByCurrency[currency]!;
+          if (configuredAmount <= 0) continue;
+          int? periodBaseMinor;
+          if (payBasis == 'monthly' || payBasis == 'period') {
+            periodBaseMinor = configuredAmount;
+          } else if (payBasis == 'daily') {
+            final amount = BigInt.from(configuredAmount) *
+                BigInt.from(unitsPerPayrollPeriod);
+            if (amount <= BigInt.from(0x7fffffffffffffff)) {
+              periodBaseMinor = amount.toInt();
+            }
+          }
+          if (payBasis == 'hourly') {
+            for (final (date, scheduledMinutes)
+                in datesByPolicy[policyId] ?? const <(String, int)>[]) {
+              if (scheduledMinutes <= 0) continue;
+              final dailyNumerator =
+                  BigInt.from(configuredAmount) * BigInt.from(scheduledMinutes);
+              final dailyMinor =
+                  (dailyNumerator * BigInt.two + BigInt.from(60)) ~/
+                  BigInt.from(120);
+              final periodMinor = dailyMinor *
+                  BigInt.from(unitsPerPayrollPeriod);
+              if (periodMinor > BigInt.from(0x7fffffffffffffff)) {
+                await _insertIssue(
+                  tx,
+                  company,
+                  run,
+                  firstIssue + issues,
+                  employee,
+                  'hourly_leave_amount_exceeds_limit',
+                  {'leave_type': leaveType, 'date': date, 'currency': currency},
+                );
+                issues++;
+                continue;
+              }
+              final line = calculateApprovedLeaveEarning(
+                leaveId: leaveId,
+                leaveType: leaveType,
+                status: 'approved',
+                unitsInPayrollPeriod: 1,
+                baseSalaryMinor: periodMinor.toInt(),
+                currency: currency,
+                policy: policy,
+              );
+              if (line == null) continue;
+              await _insertLine(
+                tx,
+                company,
+                run,
+                employee,
+                firstLine + lines,
+                line.code,
+                'earning',
+                currency,
+                line.amountMinor,
+                'leave',
+                leaveId,
+              );
+              lines++;
+              _addTotal(totals, currency, 'earning', BigInt.from(line.amountMinor));
+              continue;
+            }
+            continue;
+          }
+          if (periodBaseMinor == null || periodBaseMinor <= 0) {
+            await _insertIssue(
+              tx,
+              company,
+              run,
+              firstIssue + issues,
+              employee,
+              'approved_leave_amount_exceeds_limit',
+              {'leave_type': leaveType, 'currency': currency},
+            );
+            issues++;
+            continue;
+          }
+          final supportsPaidLeaveEarning = {
+            'monthly',
+            'daily',
+            'hourly',
+          }.contains(payBasis);
+          final earning = supportsPaidLeaveEarning
+              ? calculateApprovedLeaveEarning(
+                  leaveId: leaveId,
+                  leaveType: leaveType,
+                  status: 'approved',
+                  unitsInPayrollPeriod: unitCount,
+                  baseSalaryMinor: periodBaseMinor,
+                  currency: currency,
+                  policy: policy,
+                )
+              : null;
+          if (earning != null) {
+            final updatedOffset = BigInt.from(
+              offsetByCurrency[currency] ?? 0,
+            ) + BigInt.from(earning.amountMinor);
+            if (payBasis == 'monthly' &&
+                updatedOffset > BigInt.from(configuredAmount)) {
+              await _insertIssue(
+                tx,
+                company,
+                run,
+                firstIssue + issues,
+                employee,
+                'paid_leave_earning_exceeds_base_salary',
+                {'leave_type': leaveType, 'currency': currency},
+              );
+              issues++;
+              continue;
+            }
+            await _insertLine(
+              tx,
+              company,
+              run,
+              employee,
+              firstLine + lines,
+              earning.code,
+              'earning',
+              currency,
+              earning.amountMinor,
+              'leave',
+              leaveId,
+            );
+            lines++;
+            _addTotal(totals, currency, 'earning', BigInt.from(earning.amountMinor));
+            if (payBasis == 'monthly') {
+              offsetByCurrency[currency] = updatedOffset.toInt();
+            }
+          }
+          if (payBasis == 'monthly' || payBasis == 'period') {
+            final deduction = calculateApprovedLeaveDeduction(
+              leaveId: leaveId,
+              leaveType: leaveType,
+              status: 'approved',
+              unitsInPayrollPeriod: unitCount,
+              baseSalaryMinor: periodBaseMinor,
+              currency: currency,
+              policy: policy,
+            );
+            if (deduction == null) continue;
+            await _insertLine(
+              tx,
+              company,
+              run,
+              employee,
+              firstLine + lines,
+              deduction.code,
+              'deduction',
+              currency,
+              deduction.amountMinor,
+              'leave',
+              leaveId,
+            );
+            lines++;
+            _addTotal(
+              totals,
+              currency,
+              'deduction',
+              BigInt.from(deduction.amountMinor),
+            );
+          }
+        }
       }
     }
-    return (lines: lines, issues: issues);
+    return (lines: lines, issues: issues, offsetByCurrency: offsetByCurrency);
+  }
+
+  int? _payrollScheduleRequiredWorkMinutes(Map<String, dynamic> schedule) {
+    final override = schedule['required_work_minutes'];
+    if (override is int) return override >= 0 ? override : null;
+
+    int? minuteOfDay(Object? value) {
+      if (value is! String || !RegExp(r'^\d{2}:\d{2}$').hasMatch(value)) {
+        return null;
+      }
+      final parts = value.split(':');
+      final hour = int.tryParse(parts[0]);
+      final minute = int.tryParse(parts[1]);
+      if (hour == null || minute == null || hour > 23 || minute > 59) {
+        return null;
+      }
+      return hour * 60 + minute;
+    }
+
+    int? duration(Object? start, Object? end, Object? overnight) {
+      final from = minuteOfDay(start);
+      final to = minuteOfDay(end);
+      if (from == null || to == null) return null;
+      final endMinute = to + (overnight == true ? 1440 : 0);
+      return endMinute > from ? endMinute - from : null;
+    }
+
+    final workIntervals = <(int, int)>[];
+    final segments = schedule['segments'];
+    if (segments is List && segments.isNotEmpty) {
+      final first = segments.first;
+      if (first is! Map) return null;
+      final baseStart = minuteOfDay(first['start_time']);
+      if (baseStart == null) return null;
+      for (final segment in segments) {
+        if (segment is! Map) return null;
+        final start = minuteOfDay(segment['start_time']);
+        final end = minuteOfDay(segment['end_time']);
+        if (start == null || end == null) return null;
+        var absoluteStart = start;
+        var absoluteEnd = end + (segment['ends_next_day'] == true ? 1440 : 0);
+        if (absoluteStart < baseStart) {
+          absoluteStart += 1440;
+          absoluteEnd += 1440;
+        }
+        final startOffset = absoluteStart - baseStart;
+        final endOffset = absoluteEnd - baseStart;
+        if (endOffset <= startOffset) return null;
+        workIntervals.add((startOffset, endOffset));
+      }
+    } else {
+      final shiftMinutes = duration(
+        schedule['start_time'],
+        schedule['end_time'],
+        schedule['ends_next_day'],
+      );
+      if (shiftMinutes == null) return null;
+      workIntervals.add((0, shiftMinutes));
+    }
+
+    var unpaidBreakMinutes = 0;
+    if (schedule['break_policy'] != 'paid' && schedule['breaks'] is List) {
+      for (final scheduledBreak in schedule['breaks'] as List) {
+        if (scheduledBreak is! Map) continue;
+        final start = scheduledBreak['start_after_minutes'];
+        final breakDuration = scheduledBreak['duration_minutes'];
+        if (start is! int || breakDuration is! int || breakDuration < 0) {
+          continue;
+        }
+        final end = start + breakDuration;
+        for (final interval in workIntervals) {
+          final overlapStart = start > interval.$1 ? start : interval.$1;
+          final overlapEnd = end < interval.$2 ? end : interval.$2;
+          if (overlapEnd > overlapStart) {
+            unpaidBreakMinutes += overlapEnd - overlapStart;
+          }
+        }
+      }
+    }
+    final grossMinutes = workIntervals.fold<int>(
+      0,
+      (total, interval) => total + interval.$2 - interval.$1,
+    );
+    final requiredMinutes = grossMinutes - unpaidBreakMinutes;
+    return requiredMinutes < 0 ? 0 : requiredMinutes;
   }
 
   int? _prorationUnits({
     required String basis,
     required DateTime from,
     required DateTime to,
-    required ScheduleTimeline? schedule,
+      required Map<String, dynamic> schedule,
     required Map<String, Map<String, dynamic>> holidays,
   }) {
     if (to.isBefore(from)) return null;
     if (basis == 'calendar_day') {
       return payrollCalendarDayUnitsInclusive(from: from, to: to);
     }
-    if (basis != 'scheduled_work_day' || schedule == null) return null;
+    if (basis != 'scheduled_work_day') return null;
     final firstDay = DateTime.utc(from.year, from.month, from.day);
     final lastDay = DateTime.utc(to.year, to.month, to.day);
     var units = 0;
@@ -6796,7 +7280,7 @@ final class PayrollRuns {
       day = day.add(const Duration(days: 1))
     ) {
       final key = _dateText(day);
-      final dailySchedule = schedule.onDay(key);
+      final dailySchedule = schedule[key] as Map<String, dynamic>?;
       final holiday = applicableHolidayOnDate(holidays[key]);
       final isWorkday = holiday == null
           ? isScheduledWorkday(dailySchedule, day.weekday)
@@ -6804,6 +7288,207 @@ final class PayrollRuns {
       if (isWorkday) units++;
     }
     return units;
+  }
+
+  Future<Map<String, dynamic>> capturePayrollInputSnapshot(
+    Session tx, {
+    required String actor,
+    required String company,
+    required String run,
+    required dynamic employeeRow,
+    required DateTime starts,
+    required DateTime ends,
+    required String frequency,
+    required String? salaryProrationBasis,
+    required ScheduleTimeline? schedule,
+    required Map<String, Map<String, dynamic>> holidays,
+  }) async {
+    final employee = employeeRow[0] as String;
+    final contracts = await tx.execute(
+      Sql.named('''
+        SELECT c.id::text,c.starts_on::text,c.ends_on::text,c.status,
+          c.payload_ciphertext,
+          CASE
+            WHEN c.status='signed' AND approval.id IS NULL THEN 'grandfathered'
+            WHEN c.status='signed' AND approval.event_type='approved'
+              AND approval.contract_version=c.version-1 THEN 'approved'
+            WHEN approval.contract_version IS DISTINCT FROM c.version THEN 'draft'
+            WHEN approval.event_type='submitted' THEN 'pending'
+            WHEN approval.event_type='approved' THEN 'approved'
+            WHEN approval.event_type='rejected' THEN 'rejected'
+            ELSE 'draft'
+          END AS approval_status
+        FROM hr.employee_contract c
+        LEFT JOIN LATERAL (
+          SELECT id,event_type,contract_version
+          FROM hr.employee_contract_approval_event e
+          WHERE e.company_id=c.company_id AND e.employee_id=c.employee_id
+            AND e.contract_id=c.id
+          ORDER BY e.id DESC LIMIT 1
+        ) approval ON TRUE
+        WHERE c.company_id=CAST(@company AS uuid)
+          AND c.employee_id=CAST(@employee AS uuid)
+          AND c.starts_on<=CAST(@ends AS date)
+          AND (c.ends_on IS NULL OR c.ends_on>=CAST(@starts AS date))
+        ORDER BY c.starts_on DESC,c.created_at DESC
+      '''),
+      parameters: {
+        'company': company, 'employee': employee,
+        'starts': _dateText(starts), 'ends': _dateText(ends),
+      },
+    );
+    final compensation = await tx.execute(
+      Sql.named('''
+        SELECT (SELECT count(DISTINCT effective_from)::int
+          FROM hr.employee_compensation WHERE company_id=CAST(@company AS uuid)
+            AND employee_id=CAST(@employee AS uuid)
+            AND effective_from>CAST(@starts AS date)
+            AND effective_from<=CAST(@ends AS date)) AS change_count,
+          (SELECT jsonb_build_object('id',id::text,'payload_ciphertext',
+             encode(payload_ciphertext,'base64'))
+           FROM hr.employee_compensation WHERE company_id=CAST(@company AS uuid)
+             AND employee_id=CAST(@employee AS uuid)
+             AND effective_from<=CAST(@starts AS date)
+           ORDER BY effective_from DESC,revision DESC LIMIT 1) AS current
+      '''),
+      parameters: {
+        'company': company, 'employee': employee,
+        'starts': _dateText(starts), 'ends': _dateText(ends),
+      },
+    );
+    final leaveRows = await tx.execute(
+      Sql.named('''
+        SELECT id::text,leave_type,starts_on::text,ends_on::text
+        FROM hr.employee_leave WHERE company_id=CAST(@company AS uuid)
+          AND employee_id=CAST(@employee AS uuid) AND status='approved'
+          AND starts_on<=CAST(@ends AS date) AND ends_on>=CAST(@starts AS date)
+        ORDER BY starts_on,ends_on,id
+      '''),
+      parameters: {
+        'company': company, 'employee': employee,
+        'starts': _dateText(starts), 'ends': _dateText(ends),
+      },
+    );
+    final leaves = <Map<String, dynamic>>[];
+    for (final leave in leaveRows) {
+      final policies = <String, dynamic>{};
+      final leaveStart = DateTime.parse(leave[2] as String);
+      final leaveEnd = DateTime.parse(leave[3] as String);
+      var day = leaveStart.isAfter(starts) ? leaveStart : starts;
+      final last = leaveEnd.isBefore(ends) ? leaveEnd : ends;
+      while (!day.isAfter(last)) {
+        final key = _dateText(day);
+        final rows = await tx.execute(
+          Sql.named('''
+            SELECT id::text,paid_basis_points,unit_basis,units_per_payroll_period
+            FROM hr.company_leave_pay_policy
+            WHERE company_id=CAST(@company AS uuid) AND leave_type=@type
+              AND effective_from<=CAST(@day AS date)
+            ORDER BY effective_from DESC,id DESC LIMIT 1
+          '''),
+          parameters: {'company': company, 'type': leave[1], 'day': key},
+        );
+        policies[key] = rows.isEmpty ? null : {
+          'id': rows.single[0], 'paid_basis_points': rows.single[1],
+          'unit_basis': rows.single[2], 'units_per_payroll_period': rows.single[3],
+        };
+        day = day.add(const Duration(days: 1));
+      }
+      leaves.add({
+        'id': leave[0], 'leave_type': leave[1], 'starts_on': leave[2],
+        'ends_on': leave[3], 'pay_policies': policies,
+      });
+    }
+    final scheduleByDay = <String, dynamic>{};
+    for (var day = starts; !day.isAfter(ends); day = day.add(const Duration(days: 1))) {
+      final key = _dateText(day);
+      scheduleByDay[key] = schedule?.onDay(key);
+    }
+    final contract = [
+      for (final row in contracts)
+        {
+          'id': row[0], 'starts_on': row[1], 'ends_on': row[2],
+          'status': row[3], 'payload_ciphertext': base64Encode(row[4] as List<int>),
+          'approval_status': row[5],
+        },
+    ];
+    final compensationRow = compensation.single;
+    final rawCompCurrent = compensationRow[1];
+    final compCurrent = rawCompCurrent == null
+        ? null
+        : rawCompCurrent is String
+        ? jsonDecode(rawCompCurrent)
+        : rawCompCurrent;
+    final inputs = <String, dynamic>{
+      'version': 1,
+      'employee': {
+        'id': employee, 'employee_no': employeeRow[1], 'hire_date': employeeRow[2],
+        'private_payload_ciphertext': employeeRow[3] is List<int>
+            ? base64Encode(employeeRow[3] as List<int>) : null,
+      },
+      'period': {
+        'frequency': frequency, 'starts_on': _dateText(starts),
+        'ends_on': _dateText(ends), 'salary_proration_basis': salaryProrationBasis,
+      },
+      'contract': contract,
+      'compensation': {'change_count': compensationRow[0], 'current': compCurrent},
+      'schedule_by_day': scheduleByDay,
+      'holidays_by_day': holidays,
+      'approved_leaves': leaves,
+    };
+    final canonical = _canonicalPayrollJson(inputs);
+    final sourceHash = sha256.convert(utf8.encode(jsonEncode(canonical))).toString();
+    await tx.execute(
+      Sql.named('''
+        INSERT INTO hr.payroll_run_input_snapshot
+          (company_id,run_id,employee_id,snapshot_version,inputs,source_hash,created_by)
+        VALUES (CAST(@company AS uuid),CAST(@run AS uuid),CAST(@employee AS uuid),
+          1,CAST(@inputs AS jsonb),@hash,CAST(@actor AS uuid))
+      '''),
+      parameters: {
+        'company': company, 'run': run, 'employee': employee, 'actor': actor,
+        'inputs': jsonEncode(inputs), 'hash': sourceHash,
+      },
+    );
+    return {'inputs': inputs, 'source_hash': sourceHash, 'snapshot_version': 1};
+  }
+
+  Future<Map<String, Map<String, dynamic>>> loadPayrollInputSnapshots(
+    Session tx, {
+    required String company,
+    required String run,
+    required List<String> employees,
+  }) async {
+    final result = <String, Map<String, dynamic>>{};
+    for (final employee in employees) {
+      final rows = await tx.execute(
+        Sql.named('''
+          SELECT snapshot_version,inputs::text,source_hash,captured_at::text
+          FROM hr.payroll_run_input_snapshot
+          WHERE company_id=CAST(@company AS uuid) AND run_id=CAST(@run AS uuid)
+            AND employee_id=CAST(@employee AS uuid)
+        '''),
+        parameters: {'company': company, 'run': run, 'employee': employee},
+      );
+      if (rows.isEmpty || rows.single[0] != 1) throw const OperationConflict();
+      final inputs = jsonDecode(rows.single[1] as String) as Map<String, dynamic>;
+      final hash = sha256.convert(utf8.encode(jsonEncode(_canonicalPayrollJson(inputs)))).toString();
+      if (hash != rows.single[2]) throw const OperationConflict();
+      result[employee] = {
+        'snapshot_version': rows.single[0], 'inputs': inputs,
+        'source_hash': rows.single[2], 'captured_at': rows.single[3],
+      };
+    }
+    return result;
+  }
+
+  Object? _canonicalPayrollJson(Object? value) {
+    if (value is Map) {
+      final keys = value.keys.map((key) => key.toString()).toList()..sort();
+      return {for (final key in keys) key: _canonicalPayrollJson(value[key])};
+    }
+    if (value is List) return value.map(_canonicalPayrollJson).toList();
+    return value;
   }
 
   String _dateText(DateTime date) =>

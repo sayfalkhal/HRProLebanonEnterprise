@@ -184,6 +184,82 @@ class RecruitmentRequestClient {
     return RecruitmentRequestRecord.fromJson(body);
   }
 
+  Future<RecruitmentRequestDetail> updateDraft(
+    String token,
+    String company,
+    RecruitmentRequestRecord request, {
+    required Map<String, dynamic> capabilities,
+    required int requestedHeadcount,
+    required String reason,
+    String? jobTitleId,
+    String? budgetAmount,
+    String? budgetCurrency,
+    required List<Map<String, dynamic>> budgetAllocationRanges,
+    bool headcountExceptionRequested = false,
+    String? headcountExceptionReason,
+    bool budgetExceptionRequested = false,
+    String? budgetExceptionReason,
+  }) async {
+    if (request.status != 'draft') {
+      throw const HostError(ApiFailure.conflict);
+    }
+    if (capabilities['can_edit_draft'] != true) {
+      throw const HostError(ApiFailure.forbidden);
+    }
+    if (requestedHeadcount < 1) {
+      throw ArgumentError.value(requestedHeadcount, 'requestedHeadcount');
+    }
+    if (reason.trim().isEmpty) {
+      throw ArgumentError.value(reason, 'reason', 'A reason is required.');
+    }
+    if ((budgetAmount == null) != (budgetCurrency == null)) {
+      throw ArgumentError('Budget amount and currency must be supplied together.');
+    }
+    if (headcountExceptionRequested &&
+        (headcountExceptionReason == null ||
+            headcountExceptionReason.trim().isEmpty)) {
+      throw ArgumentError.value(
+        headcountExceptionReason,
+        'headcountExceptionReason',
+        'A reason is required when requesting a headcount exception.',
+      );
+    }
+    if (budgetExceptionRequested &&
+        (budgetExceptionReason == null ||
+            budgetExceptionReason.trim().isEmpty)) {
+      throw ArgumentError.value(
+        budgetExceptionReason,
+        'budgetExceptionReason',
+        'A reason is required when requesting a budget exception.',
+      );
+    }
+
+    await _request(
+      'PATCH',
+      _path(company, '/${request.id}'),
+      token: token,
+      operationId: newOperationId(),
+      version: request.version,
+      body: {
+        'job_title_id': jobTitleId,
+        'requested_headcount': requestedHeadcount,
+        'reason': reason.trim(),
+        'budget_amount': budgetAmount,
+        'budget_currency': budgetCurrency,
+        'budget_allocation_ranges': budgetAllocationRanges,
+        'headcount_exception_requested': headcountExceptionRequested,
+        'headcount_exception_reason': headcountExceptionRequested
+            ? headcountExceptionReason?.trim()
+            : null,
+        'budget_exception_requested': budgetExceptionRequested,
+        'budget_exception_reason': budgetExceptionRequested
+            ? budgetExceptionReason?.trim()
+            : null,
+      },
+    );
+    return detail(token, company, request.id);
+  }
+
   Future<RecruitmentRequestDetail> submit(
     String token,
     String company,
