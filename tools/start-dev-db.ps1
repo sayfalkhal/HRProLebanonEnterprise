@@ -102,6 +102,7 @@ try {
   & $psql @baseArgs -d hrpro_development -q -c 'GRANT SELECT, INSERT ON hr.payroll_run_line, hr.payroll_run_issue, hr.payroll_run_transition TO hr_dev_api;'
   & $psql @baseArgs -d hrpro_development -q -c 'GRANT SELECT, INSERT ON hr.company_nssf_deduction_policy TO hr_dev_api;'
   & $psql @baseArgs -d hrpro_development -q -c 'GRANT SELECT, INSERT ON hr.company_payroll_income_tax_policy, hr.company_payroll_tax_fx_rate, hr.payroll_run_income_tax_snapshot TO hr_dev_api;'
+  & $psql @baseArgs -d hrpro_development -q -c 'DO $$ BEGIN IF to_regclass(''hr.payroll_run_input_snapshot'') IS NOT NULL THEN EXECUTE ''GRANT SELECT, INSERT ON hr.payroll_run_input_snapshot TO hr_dev_api''; EXECUTE ''REVOKE UPDATE, DELETE ON hr.payroll_run_input_snapshot FROM hr_dev_api''; END IF; END $$;'
   & $psql @baseArgs -d hrpro_development -q -c 'GRANT SELECT, INSERT ON hr.payroll_run_attendance TO hr_dev_api;'
   & $psql @baseArgs -d hrpro_development -q -c 'GRANT SELECT, INSERT ON hr.payroll_run_correction TO hr_dev_api;'
   & $psql @baseArgs -d hrpro_development -q -c 'GRANT UPDATE(status,decided_by,decision_operation,decided_at,corrective_run_id) ON hr.payroll_run_correction TO hr_dev_api;'

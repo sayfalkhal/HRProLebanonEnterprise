@@ -155,6 +155,15 @@ GRANT SELECT, INSERT ON hr.company_nssf_deduction_policy TO hrpro_api;
 GRANT SELECT, INSERT ON hr.company_payroll_income_tax_policy,
   hr.company_payroll_tax_fx_rate TO hrpro_api;
 GRANT SELECT, INSERT ON hr.payroll_run_income_tax_snapshot TO hrpro_api;
+-- T064 input snapshots are optional on databases predating migration 164.
+DO $$
+BEGIN
+  IF to_regclass('hr.payroll_run_input_snapshot') IS NOT NULL THEN
+    EXECUTE 'GRANT SELECT, INSERT ON hr.payroll_run_input_snapshot TO hrpro_api';
+    EXECUTE 'REVOKE UPDATE, DELETE ON hr.payroll_run_input_snapshot FROM hrpro_api';
+  END IF;
+END
+$$;
 GRANT SELECT, INSERT ON hr.payroll_run_correction TO hrpro_api;
 GRANT UPDATE(status,decided_by,decision_operation,decided_at,corrective_run_id)
   ON hr.payroll_run_correction TO hrpro_api;
