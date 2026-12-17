@@ -4849,6 +4849,25 @@ void main() {
             'ends_on': '2032-04-03',
             'details': {'note': 'Synthetic leave note only'},
           };
+          final annualBalancePolicy = await call(
+            'POST',
+            '/v1/companies/$firstId/leaves/balance-policies',
+            token: token,
+            body: {
+              'leave_type': 'annual',
+              'effective_from': '2032-04-01',
+              'configuration': {
+                'schema_version': 1,
+                'consumes_balance': false,
+                'rules': <Object>[],
+              },
+            },
+            headers: {
+              'x-operation-id': '45000000-0000-4000-a000-000000000068',
+            },
+          );
+          expect(annualBalancePolicy.status, 201,
+              reason: '${annualBalancePolicy.body}');
           final requestedLeave = await call(
             'POST',
             leavePath,
@@ -10792,6 +10811,20 @@ void main() {
         );
         expect(payrollPeriod.status, 201);
         final payrollPeriodId = payrollPeriod.body['period']['id'] as String;
+        final overlappingPayrollPeriod = await call(
+          'POST',
+          '/v1/companies/$firstId/payroll/periods',
+          token: token,
+          body: {
+            'name': 'Synthetic overlapping payroll period',
+            'frequency': 'custom',
+            'starts_on': '2026-08-31',
+            'ends_on': '2026-09-01',
+          },
+          headers: {'x-operation-id': '46200000-0000-4000-a000-000000000140'},
+        );
+        expect(overlappingPayrollPeriod.status, 409);
+        expect(overlappingPayrollPeriod.body, {'error': 'payroll_conflict'});
         final payroll28To27Period = await call(
           'POST',
           '/v1/companies/$firstId/payroll/periods',
@@ -10799,8 +10832,8 @@ void main() {
           body: {
             'name': 'Synthetic 28-to-27 payroll cycle',
             'frequency': '28_to_27',
-            'starts_on': '2026-08-28',
-            'ends_on': '2026-09-27',
+            'starts_on': '2026-09-28',
+            'ends_on': '2026-10-27',
           },
           headers: {'x-operation-id': '46200000-0000-4000-a000-000000000138'},
         );
@@ -10813,8 +10846,8 @@ void main() {
           body: {
             'name': 'Synthetic first semimonthly period',
             'frequency': 'semimonthly',
-            'starts_on': '2026-08-01',
-            'ends_on': '2026-08-15',
+            'starts_on': '2026-09-01',
+            'ends_on': '2026-09-15',
           },
           headers: {'x-operation-id': '46200000-0000-4000-a000-000000000139'},
         );
@@ -11249,6 +11282,38 @@ void main() {
         );
         expect(cleanCalculation.body['calculation']['status'], 'calculation');
         expect(cleanCalculation.body['calculation']['issue_count'], 0);
+        final replayedCleanCalculation = await call(
+          'POST',
+          '/v1/companies/$firstId/payroll/periods/$payrollPeriodId/runs/${draftRun.body['run']['id']}/calculate',
+          token: token,
+          headers: {'x-operation-id': '46200000-0000-4000-a000-000000000115'},
+        );
+        expect(replayedCleanCalculation.body, cleanCalculation.body);
+        final calculatedSnapshot = await call(
+          'GET',
+          '/v1/companies/$firstId/payroll/periods/$payrollPeriodId/runs/${draftRun.body['run']['id']}',
+          token: token,
+        );
+        final duplicateCalculationAttempt = await call(
+          'POST',
+          '/v1/companies/$firstId/payroll/periods/$payrollPeriodId/runs/${draftRun.body['run']['id']}/calculate',
+          token: token,
+          headers: {'x-operation-id': '46200000-0000-4000-a000-000000000165'},
+        );
+        expect(duplicateCalculationAttempt.status, 409);
+        final onceCalculatedDetails = await call(
+          'GET',
+          '/v1/companies/$firstId/payroll/periods/$payrollPeriodId/runs/${draftRun.body['run']['id']}',
+          token: token,
+        );
+        expect(
+          onceCalculatedDetails.body['details']['lines'],
+          equals(calculatedSnapshot.body['details']['lines']),
+        );
+        expect(
+          onceCalculatedDetails.body['details']['totals'],
+          equals(calculatedSnapshot.body['details']['totals']),
+        );
         final submitPayrollReview = await call(
           'POST',
           '/v1/companies/$firstId/payroll/periods/$payrollPeriodId/runs/${draftRun.body['run']['id']}/transition',
@@ -11315,6 +11380,62 @@ void main() {
           ),
           ['attendance_import', 'calculation', 'review', 'approval', 'locked'],
         );
+        final lockedComponentImportAttempt = await call(
+          'POST',
+          '/v1/companies/$firstId/payroll/periods/$payrollPeriodId/runs/${draftRun.body['run']['id']}/commissions',
+          token: token,
+          body: {
+            'commissions': [
+              {
+                'employee_id': commissionEmployee['employee_id'],
+                'currency': 'USD',
+                'amount_minor': '2600',
+                'external_reference': 'SYNTHETIC-LOCKED-CHANGE',
+              },
+            ],
+          },
+          headers: {'x-operation-id': '46200000-0000-4000-a000-000000000166'},
+        );
+        expect(lockedComponentImportAttempt.status, 409);
+        final lockedCalculationAttempt = await call(
+          'POST',
+          '/v1/companies/$firstId/payroll/periods/$payrollPeriodId/runs/${draftRun.body['run']['id']}/calculate',
+          token: token,
+          headers: {'x-operation-id': '46200000-0000-4000-a000-000000000163'},
+        );
+        expect(lockedCalculationAttempt.status, 409);
+        final unchangedLockedDetails = await call(
+          'GET',
+          '/v1/companies/$firstId/payroll/periods/$payrollPeriodId/runs/${draftRun.body['run']['id']}',
+          token: token,
+        );
+        expect(
+          unchangedLockedDetails.body['details']['lines'],
+          equals(lockedDetails.body['details']['lines']),
+        );
+        expect(
+          unchangedLockedDetails.body['details']['totals'],
+          equals(lockedDetails.body['details']['totals']),
+        );
+        expect(
+          unchangedLockedDetails.body['details']['transitions'],
+          equals(lockedDetails.body['details']['transitions']),
+        );
+        expect(
+          unchangedLockedDetails.body['details']['attendance'],
+          equals(lockedDetails.body['details']['attendance']),
+        );
+        expect(
+          unchangedLockedDetails.body['details']['commissions'],
+          equals(lockedDetails.body['details']['commissions']),
+        );
+        final newDraftAfterLock = await call(
+          'POST',
+          '/v1/companies/$firstId/payroll/periods/$payrollPeriodId/runs',
+          token: token,
+          headers: {'x-operation-id': '46200000-0000-4000-a000-000000000167'},
+        );
+        expect(newDraftAfterLock.status, 409);
         final correctionRequest = await call(
           'POST',
           '/v1/companies/$firstId/payroll/periods/$payrollPeriodId/runs/${draftRun.body['run']['id']}/corrections',
@@ -11427,14 +11548,7 @@ void main() {
               .single['reason'],
           'Synthetic approved payroll correction request',
         );
-        final settlementRun = await call(
-          'POST',
-          '/v1/companies/$firstId/payroll/periods/$payrollPeriodId/runs',
-          token: token,
-          headers: {'x-operation-id': '46900000-0000-4000-a000-000000000150'},
-        );
-        expect(settlementRun.status, 201, reason: '${settlementRun.body}');
-        final settlementRunId = settlementRun.body['run']['id'] as String;
+        final settlementRunId = correctiveRunId;
         final settlementAttendance = await call(
           'POST',
           '/v1/companies/$firstId/payroll/periods/$payrollPeriodId/runs/$settlementRunId/attendance',
@@ -11621,6 +11735,41 @@ void main() {
         );
         expect(paidDetails.body['details']['run']['status'], 'paid');
         expect(paidDetails.body['details']['run']['payment_status'], 'paid');
+        final newDraftAfterPayment = await call(
+          'POST',
+          '/v1/companies/$firstId/payroll/periods/$payrollPeriodId/runs',
+          token: token,
+          headers: {'x-operation-id': '46900000-0000-4000-a000-000000000168'},
+        );
+        expect(newDraftAfterPayment.status, 409);
+        final paidCalculationAttempt = await call(
+          'POST',
+          '/v1/companies/$firstId/payroll/periods/$payrollPeriodId/runs/$settlementRunId/calculate',
+          token: token,
+          headers: {'x-operation-id': '46900000-0000-4000-a000-000000000164'},
+        );
+        expect(paidCalculationAttempt.status, 409);
+        final unchangedPaidDetails = await call(
+          'GET',
+          '/v1/companies/$firstId/payroll/periods/$payrollPeriodId/runs/$settlementRunId',
+          token: token,
+        );
+        expect(
+          unchangedPaidDetails.body['details']['lines'],
+          equals(paidDetails.body['details']['lines']),
+        );
+        expect(
+          unchangedPaidDetails.body['details']['totals'],
+          equals(paidDetails.body['details']['totals']),
+        );
+        expect(
+          unchangedPaidDetails.body['details']['payments'],
+          equals(paidDetails.body['details']['payments']),
+        );
+        expect(
+          unchangedPaidDetails.body['details']['attendance'],
+          equals(paidDetails.body['details']['attendance']),
+        );
         expect(
           paidDetails.body['details']['payments'],
           hasLength(settlementTotals.length * 2),
@@ -11920,6 +12069,80 @@ void main() {
           isTrue,
         );
         final targetEmployeeId = monthlyBaseLine['employee_id'] as String;
+        final payrollRunId = secondDraftRun.body['run']['id'] as String;
+        Future<List<Map<String, dynamic>>> inputSnapshotRows() async =>
+            (await owner.execute(
+              Sql.named('''
+            SELECT employee_id::text,snapshot_version,inputs::text,source_hash,
+                   created_by::text,captured_at::text
+            FROM hr.payroll_run_input_snapshot
+            WHERE company_id=CAST(@company AS uuid)
+              AND run_id=CAST(@run AS uuid)
+              AND employee_id=CAST(@employee AS uuid)
+          '''),
+              parameters: {
+                'company': firstId,
+                'run': payrollRunId,
+                'employee': targetEmployeeId,
+              },
+            ))
+                .map(
+                  (row) => {
+                    'employee_id': row[0],
+                    'snapshot_version': row[1],
+                    'inputs': row[2],
+                    'source_hash': row[3],
+                    'created_by': row[4],
+                    'captured_at': row[5],
+                  },
+                )
+                .toList();
+        final initialInputSnapshot = (await inputSnapshotRows()).single;
+        expect(initialInputSnapshot['employee_id'], targetEmployeeId);
+        expect(initialInputSnapshot['snapshot_version'], 1);
+        expect(
+          initialInputSnapshot['source_hash'],
+          matches(RegExp(r'^[0-9a-f]{64}$')),
+        );
+        final capturedInputs = jsonDecode(
+          initialInputSnapshot['inputs'] as String,
+        ) as Map<String, dynamic>;
+        expect(capturedInputs['version'], 1);
+        for (final key in [
+          'employee',
+          'period',
+          'contract',
+          'compensation',
+          'schedule_by_day',
+          'holidays_by_day',
+          'approved_leaves',
+        ]) {
+          expect(capturedInputs, contains(key));
+        }
+        expect(capturedInputs['schedule_by_day'], isA<Map>());
+        expect(capturedInputs['holidays_by_day'], isA<Map>());
+        final frozenLeaves = capturedInputs['approved_leaves'] as List;
+        expect(frozenLeaves, isNotEmpty);
+        for (final leave in frozenLeaves.cast<Map<String, dynamic>>()) {
+          expect(leave['pay_policies'], isA<Map>());
+        }
+        final inputSnapshotMetadata =
+            payrollDetails.body['details']['input_snapshots'] as List;
+        final targetSnapshotMetadata = inputSnapshotMetadata
+            .cast<Map<String, dynamic>>()
+            .singleWhere((snapshot) => snapshot['employee_id'] == targetEmployeeId);
+        expect(targetSnapshotMetadata['snapshot_version'], 1);
+        expect(targetSnapshotMetadata['source_hash'], initialInputSnapshot['source_hash']);
+        expect(targetSnapshotMetadata, isNot(contains('inputs')));
+        final otherPayrollCompanyId = (await owner.execute(
+          "SELECT id::text FROM hr.company WHERE code='SYNTH_B'",
+        )).single.first as String;
+        final crossCompanySnapshotRead = await call(
+          'GET',
+          '/v1/companies/$otherPayrollCompanyId/payroll/periods/$payrollPeriodId/runs/$payrollRunId',
+          token: token,
+        );
+        expect(crossCompanySnapshotRead.status, 403);
         final untouchedEmployeeId =
             (payrollDetails.body['details']['lines'] as List)
                     .cast<Map<String, dynamic>>()
@@ -11946,6 +12169,7 @@ void main() {
           recalculateOne.body['calculation']['recalculated_employee_count'],
           1,
         );
+        expect(await inputSnapshotRows(), [initialInputSnapshot]);
         final afterRecalculate = await call(
           'GET',
           '/v1/companies/$firstId/payroll/periods/$payrollPeriodId/runs/${secondDraftRun.body['run']['id']}',
@@ -12105,6 +12329,25 @@ void main() {
           headers: {'x-operation-id': '46200000-0000-4000-a000-000000000322'},
         );
         expect(archivedImportedPublicHoliday.status, 200);
+        final annualBalancePolicy = await call(
+          'POST',
+          '/v1/companies/$firstId/leaves/balance-policies',
+          token: token,
+          body: {
+            'leave_type': 'annual',
+            'effective_from': '2026-07-06',
+            'configuration': {
+              'schema_version': 1,
+              'consumes_balance': false,
+              'rules': <Object>[],
+            },
+          },
+          headers: {
+            'x-operation-id': '46200000-0000-4000-a000-000000000099',
+          },
+        );
+        expect(annualBalancePolicy.status, 201,
+            reason: '${annualBalancePolicy.body}');
         final leaveRequest = await call(
           'POST',
           '/v1/companies/$firstId/employees/$employeeId/leaves',
@@ -15537,7 +15780,7 @@ void main() {
             INSERT INTO hr.employee_contract(id,company_id,employee_id,
               contract_type,starts_on,ends_on,status,payload_ciphertext,created_by)
             VALUES(CAST(@contract AS uuid),CAST(@company AS uuid),
-              CAST(@employee AS uuid),'fixed_term','2029-03-16','2029-04-15',
+              CAST(@employee AS uuid),'fixed_term','2029-03-16','2029-05-15',
               'signed',@payload,CAST(@actor AS uuid))
           '''),
             parameters: {
@@ -16790,10 +17033,10 @@ void main() {
             '$companyPath/payroll/periods',
             token: token,
             body: {
-              'name': 'Synthetic partial-month calendar-day period',
+              'name': 'Synthetic next partial-month calendar-day period',
               'frequency': 'monthly',
-              'starts_on': '2029-04-01',
-              'ends_on': '2029-04-30',
+              'starts_on': '2029-05-01',
+              'ends_on': '2029-05-31',
               'salary_proration_basis': 'calendar_day',
             },
             headers: {'x-operation-id': operation(158)},
@@ -16842,7 +17085,7 @@ void main() {
                     line['employee_no'] == 'MONTH${suffix.toUpperCase()}' &&
                     line['code'] == 'base_salary',
               );
-          expect(calendarPartialSalary['amount_minor'], '155000');
+          expect(calendarPartialSalary['amount_minor'], '150000');
           expect(calendarPartialSalary['source_id'], monthlyContractId);
 
           final salaryIncreaseVersions = await owner.execute(
@@ -28569,6 +28812,7 @@ void main() {
           String? selectorId,
         }) => {
           'schema_version': 1,
+          'consumes_balance': true,
           'rules': [
             {
               'rule_id': 'f2800000-0000-4000-8000-000000000001',
@@ -28919,7 +29163,11 @@ void main() {
           body: {
             'leave_type': 'other',
             'effective_from': '2042-01-01',
-            'configuration': <String, dynamic>{},
+            'configuration': {
+              'schema_version': 1,
+              'consumes_balance': false,
+              'rules': <Object>[],
+            },
           },
           headers: {'x-operation-id': operation(5)},
         );
@@ -28930,7 +29178,11 @@ void main() {
         );
         expect(
           explicitEmptyConfiguration.body['policy']['configuration'],
-          <String, dynamic>{},
+          {
+            'schema_version': 1,
+            'consumes_balance': false,
+            'rules': <Object>[],
+          },
         );
 
         final annualHistory = await call(
@@ -29362,6 +29614,7 @@ void main() {
             },
           }) => {
             'schema_version': 1,
+            'consumes_balance': true,
             'rules': [
               {
                 'rule_id': ruleId,
@@ -30246,6 +30499,7 @@ void main() {
 
           final policyConfiguration = {
             'schema_version': 1,
+            'consumes_balance': true,
             'rules': [
               {
                 'rule_id': 'f3450000-0000-4000-8000-000000000001',
@@ -30979,6 +31233,7 @@ void main() {
               'effective_from': '2040-01-01',
               'configuration': {
                 'schema_version': 1,
+                'consumes_balance': true,
                 'rules': [
                   {
                     'rule_id': 'f3450000-0000-4000-8000-000000000002',
@@ -31047,6 +31302,7 @@ void main() {
               'effective_from': '2040-01-01',
               'configuration': {
                 'schema_version': 1,
+                'consumes_balance': true,
                 'rules': [
                   {
                     'rule_id': hiddenContractRuleId,
@@ -31172,6 +31428,7 @@ void main() {
               'effective_from': '2042-01-01',
               'configuration': {
                 'schema_version': 1,
+                'consumes_balance': true,
                 'rules': [
                   {
                     'rule_id': postEndContractRuleId,
@@ -31752,6 +32009,7 @@ void main() {
               'effective_from': '2050-01-01',
               'configuration': {
                 'schema_version': 1,
+                'consumes_balance': true,
                 'rules': [
                   {
                     'rule_id': 'f2830000-0000-4000-8000-000000000013',
@@ -31851,6 +32109,7 @@ void main() {
               'effective_from': '2050-01-01',
               'configuration': {
                 'schema_version': 1,
+                'consumes_balance': true,
                 'rules': [
                   {
                     'rule_id': 'f2830000-0000-4000-8000-000000000014',
@@ -32160,6 +32419,7 @@ void main() {
             Map<String, dynamic> negativeBalance = const {'mode': 'forbidden'},
           }) => {
             'schema_version': 1,
+            'consumes_balance': true,
             'rules': [
               {
                 'rule_id': ruleId,
@@ -33665,6 +33925,7 @@ void main() {
                   {required Map<String, dynamic> expiry}) =>
               {
                 'schema_version': 1,
+                'consumes_balance': true,
                 'rules': [
                   {
                     'rule_id': ruleId,
@@ -34567,6 +34828,23 @@ void main() {
           typeAId,
           date(2),
         );
+        final annualBalancePolicy = await call(
+          'POST',
+          '/v1/companies/$company/leaves/balance-policies',
+          token: token,
+          body: {
+            'leave_type': 'annual',
+            'effective_from': date(2),
+            'configuration': {
+              'schema_version': 1,
+              'consumes_balance': false,
+              'rules': <Object>[],
+            },
+          },
+          headers: {'x-operation-id': operation()},
+        );
+        expect(annualBalancePolicy.status, 201,
+            reason: '${annualBalancePolicy.body}');
         final suspendedLeave = await call(
           'POST',
           '/v1/companies/$company/employees/$unbranchedEmployee/leaves',

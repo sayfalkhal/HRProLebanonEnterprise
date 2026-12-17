@@ -38,6 +38,12 @@ void main() {
   final request = File('lib/src/infrastructure/expense_claim_request.dart')
       .readAsStringSync();
   final limits = File('lib/src/data/expense_claim_limits.dart').readAsStringSync();
+  final limitsPage = File('../desktop/lib/presentation/expense_claim_limits_page.dart')
+      .readAsStringSync();
+  final claimView = File('../desktop/lib/presentation/employee_expense_claims.dart')
+      .readAsStringSync();
+  final claimWidgetTest = File('../desktop/test/employee_expense_claims_widget_test.dart')
+      .readAsStringSync();
   final workflow = File('lib/src/data/expense_claim_workflow.dart')
       .readAsStringSync();
   final claims = File('lib/src/data/expense_claims.dart').readAsStringSync();
@@ -74,6 +80,98 @@ void main() {
       expect(request, contains("if(kind=='unlimited')"));
       expect(request, contains("if(value!=null) throw const FormatException('Unlimited policy has no amount')"));
       expect(request, contains(r"RegExp(r'^(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$')"));
+    });
+
+    test('claim and limit dates reject year zero at request and UI boundaries', () {
+      final incurredDate = _section(
+        request,
+        'String _date(Object? value) {',
+        'String _amount(Object? value) {',
+      );
+      final configuredDate = _section(
+        request,
+        'String _configDate(Object? value) {',
+        'String? _nullableConfigDate(',
+      );
+      expect(incurredDate, contains('int.parse(value.substring(0, 4)) < 1'));
+      expect(configuredDate, contains('int.parse(value.substring(0, 4)) < 1'));
+      expect(
+        File('../desktop/lib/presentation/expense_claim_limits_page.dart')
+            .readAsStringSync(),
+        contains('parsed.year > 0'),
+      );
+    });
+
+    test('limits page discards old scope data and rejects stale loads', () {
+      final scopeUpdate = _section(
+        limitsPage,
+        'void didUpdateWidget(',
+        'Future<String> _token() async {',
+      );
+      final load = _section(
+        limitsPage,
+        'Future<void> _load() async {',
+        'String _failure(Object error) {',
+      );
+      expect(scopeUpdate, contains('oldWidget.company.id != widget.company.id'));
+      expect(scopeUpdate, contains('oldWidget.branchId != widget.branchId'));
+      expect(scopeUpdate, contains('_scopeGeneration++'));
+      expect(scopeUpdate, contains('_pendingOperations.clear()'));
+      expect(scopeUpdate, contains('_load()'));
+      expect(load, contains('_snapshot = null'));
+      expect(load, contains('_error = null'));
+      expect(load, contains('generation != _generation'));
+    });
+
+    test('employee claim view clears identity data and guards late responses', () {
+      final scopeUpdate = _section(
+        claimView,
+        'void didUpdateWidget(',
+        'Future<String> _token() async {',
+      );
+      final loadList = _section(
+        claimView,
+        'Future<void> _loadList(',
+        'Future<void> _retrySelected() async {',
+      );
+      final loadDetail = _section(
+        claimView,
+        'Future<void> _loadDetail(',
+        'Future<void> _loadActiveChoicesForClaim(',
+      );
+      expect(scopeUpdate, contains('oldWidget.company.id != widget.company.id'));
+      expect(scopeUpdate, contains('oldWidget.employee.id != widget.employee.id'));
+      expect(scopeUpdate, contains('oldWidget.directory != widget.directory'));
+      expect(scopeUpdate, contains('++_scopeGeneration'));
+      expect(scopeUpdate, contains('_pendingOperations.clear()'));
+      expect(scopeUpdate, contains('_directory = ('));
+      expect(scopeUpdate, contains('_detail = null'));
+      expect(scopeUpdate, contains('_selectedClaimId = null'));
+      expect(scopeUpdate, contains('await navigator.maybePop()'));
+      expect(scopeUpdate, contains('await Future<void>.delayed(Duration.zero)'));
+      expect(claimView, contains('if (!_isCurrentScope(scopeGeneration))'));
+      expect(claimView, contains('Navigator.pop(dialogContext)'));
+      expect(loadList, contains('_isCurrentScope(scopeGeneration)'));
+      expect(loadDetail, contains('_isCurrentScope(scopeGeneration)'));
+      expect(claimWidgetTest, contains('switching employee scope clears old claim details'));
+    });
+
+    test('limits scope changes remove active dialogs from the old scope', () {
+      final scopeUpdate = _section(
+        limitsPage,
+        'void didUpdateWidget(',
+        'Future<String> _token() async {',
+      );
+      final showDialog = _section(
+        limitsPage,
+        'Future<T?> _showScopeDialog<T>(',
+        'Future<void> _load() async {',
+      );
+      expect(scopeUpdate, contains('_scopeDialogRoutes.entries.toList()'));
+      expect(scopeUpdate, contains('_scopeDialogRoutes.clear()'));
+      expect(scopeUpdate, contains('entry.value.removeRoute(entry.key)'));
+      expect(showDialog, contains('_scopeDialogRoutes[route] = navigator'));
+      expect(showDialog, contains('navigator.push<T>(route)'));
     });
 
     test('configuration storage uses exact scope, stable role IDs, versioning and audit receipts', () {

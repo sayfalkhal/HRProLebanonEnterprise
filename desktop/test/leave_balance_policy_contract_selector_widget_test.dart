@@ -300,6 +300,15 @@ void main() {
           'leave-balance-policy-type',
           annual,
         );
+        await _selectOption(
+          tester,
+          'leave-balance-policy-consumes-balance-annual',
+          switch (locale.languageCode) {
+            'ar' => 'نعم، يستهلك الرصيد',
+            'fr' => 'Oui, consommer le solde',
+            _ => 'Yes, consume balance',
+          },
+        );
         final effectiveDate = find.byKey(
           const ValueKey('leave-balance-policy-effective-date'),
         );
@@ -462,6 +471,7 @@ void main() {
         final configuration = postedBody['configuration'] as Map<String, dynamic>;
         final rules = configuration['rules'] as List;
         expect(rules, hasLength(1));
+        expect(configuration['consumes_balance'], isTrue);
         expect(
           (rules.single as Map<String, dynamic>)['selector'],
           {'kind': 'contract', 'id': contractId},
@@ -544,6 +554,15 @@ void main() {
             _ => 'Annual',
           },
         );
+        await _selectOption(
+          tester,
+          'leave-balance-policy-consumes-balance-annual',
+          switch (locale.languageCode) {
+            'ar' => 'نعم، يستهلك الرصيد',
+            'fr' => 'Oui, consommer le solde',
+            _ => 'Yes, consume balance',
+          },
+        );
         final effectiveDate = find.byKey(
           const ValueKey('leave-balance-policy-effective-date'),
         );
@@ -620,6 +639,7 @@ void main() {
         final rules = configuration['rules'] as List;
         final rule = rules.single as Map<String, dynamic>;
         expect(rule['selector'], {'kind': 'employee', 'id': employeeId});
+        expect(configuration['consumes_balance'], isTrue);
         expect((rule['selector'] as Map<String, dynamic>).keys.toSet(), {
           'kind',
           'id',

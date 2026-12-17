@@ -571,6 +571,9 @@ final class ExpenseClaimRequest {
     if (value is! String || !_datePattern.hasMatch(value)) {
       throw const FormatException('Invalid incurred date');
     }
+    if (int.parse(value.substring(0, 4)) < 1) {
+      throw const FormatException('Invalid incurred date');
+    }
     final date = DateTime.tryParse('${value}T00:00:00Z');
     if (date == null || _dateKey(date) != value) {
       throw const FormatException('Invalid incurred date');
@@ -627,6 +630,9 @@ final class ExpenseClaimRequest {
 
   String _configDate(Object? value) {
     if(value is! String || !_datePattern.hasMatch(value)) {
+      throw const FormatException('Invalid effective date');
+    }
+    if(int.parse(value.substring(0, 4)) < 1) {
       throw const FormatException('Invalid effective date');
     }
     final date=DateTime.tryParse('${value}T00:00:00Z');

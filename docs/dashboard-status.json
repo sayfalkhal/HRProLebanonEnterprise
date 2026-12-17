@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-08T10:21:46Z",
+  "updatedAt": "2026-12-14T08:27:48Z",
   "currentPhase": 4,
-  "currentSubphase": "F13",
-  "currentBatch": "task/M2-F13-staff-referrals@f0e2c456d5dacf8c15a01625202e33f6e1fdf0fc (stacked; unmerged)",
-  "summary": "F13 paused by owner stop #695/7513315507 at contract only (5%). Total 27.4% (1810.25/66), 21/66 measured, 12/66 code_ready, 0 accepted. #747 draft/unmerged; W5 partial client commit 2307227 saved, W1/W4 no F13 code. All M2 workers stopped; no tests/build/check/analyze/format/migrations; main unchanged.",
-  "next": "انتظار إذن صريح من المالك لاستئناف F13. لا دمج لـ#747 أو أي فرع إلى B010/development/main. عند الاستئناف، تابع من #748 والفروع المثبتة، راجع تكامل API/DB/UI والاختبارات المكتوبة دون تشغيلها، ثم توقف قبل F14.",
+  "currentSubphase": "Consolidation T050–T097",
+  "currentBatch": "integration/consolidation-2026-12-13-b (temporary; PR-based)",
+  "summary": "T086 (168), T093 (173), T094 (177) and the fresh-install least-privilege grants are merged to main. Candidate identity/lifecycle gates remain closed. Tests/build/analyze/format/migrations NOT RUN.",
+  "next": "Keep T050/T051/T052/T056 and T064/T076 isolated until their policy, dependency, source, and payroll snapshot blockers are resolved.",
   "testGate": "locked",
   "phases": [
     {
@@ -10504,5 +10504,34 @@
     }
   ],
   "taskHistoryUpdatedAt": "2026-12-07T20:04:27.000Z",
-  "taskHistoryNote": "Preserved all pre-existing 541 task records unchanged as history; current M2 assignments are in tasks."
+  "taskHistoryNote": "Preserved all pre-existing 541 task records unchanged as history; current M2 assignments are in tasks.",
+  "consolidation": {
+    "startedAt": "2026-12-14T08:04:11Z",
+    "lastUpdatedAt": "2026-12-14T08:27:48Z",
+    "mainBaseSha": "8372662da0d859c366eb24a3833c9017c56fb950",
+    "integrationBranch": "integration/final-nine-2026-12-14",
+    "branchesAudited": 9,
+    "branchesAheadOfMain": 9,
+    "tasksInMain": [
+      "T061",
+      "T080",
+      "T088",
+      "T089",
+      "T090",
+      "T095",
+      "T097",
+      "T086",
+      "T093",
+      "T094"
+    ],
+    "tasksInIntegration": [],
+    "tests": "NOT RUN",
+    "mainUpdated": true,
+    "blocked": [
+      "T050/T051/T052/T056 held: T050 source corrupted/stale and depends on explicit consumption policy; T051 requires T050; T052 depends on T021/T047 and published migration corrections; T056 lacks an approved leave bucket/ledger contract.",
+      "T064/T076 held: T064 deletes the latest T061 absence guard and has an unintegrated compensation replay path; T076 overlaps payroll and uses unapproved legal sources."
+    ],
+    "backupBranch": "backup/main-2026-12-14-pre-publish-final-nine",
+    "mainHeadSha": "65689c4f264af6dfcf0e964d9fa70defb7e5c33f"
+  }
 }

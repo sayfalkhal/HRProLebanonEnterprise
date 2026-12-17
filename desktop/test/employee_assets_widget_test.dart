@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -154,6 +155,53 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('disables assignment while the handover request is pending', (
+    tester,
+  ) async {
+    final response = Completer<http.Response>();
+    var assignmentRequests = 0;
+    final client = MockClient((request) async {
+      if (request.method == 'GET') {
+        return http.Response(
+          jsonEncode({'assets': []}),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      assignmentRequests++;
+      return response.future;
+    });
+    addTearDown(client.close);
+
+    await pumpAssetsDialog(tester, client);
+    await tester.tap(find.text('Assign asset'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).at(0), 'Synthetic dock');
+    await tester.ensureVisible(find.text('Confirm assignment'));
+    await tester.tap(find.text('Confirm assignment'));
+    await tester.pump();
+
+    expect(assignmentRequests, 1);
+    final submit = tester.widget<FilledButton>(
+      find.widgetWithText(FilledButton, 'Confirm assignment'),
+    );
+    expect(submit.onPressed, isNull);
+
+    await tester.tap(find.text('Confirm assignment'));
+    await tester.pump();
+    expect(assignmentRequests, 1);
+
+    response.complete(
+      http.Response(
+        jsonEncode({'asset': assignedAsset()}),
+        201,
+        headers: {'content-type': 'application/json'},
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+
   Map<String, dynamic> assignedAsset({
     String status = 'assigned',
     int version = 4,
@@ -306,6 +354,9 @@ void main() {
         reason: 'The list refreshes after the status update.',
       );
       expect(find.text(statusLabel), findsOneWidget);
+      expect(find.text('Return'), findsNothing);
+      expect(find.widgetWithText(OutlinedButton, 'Lost'), findsNothing);
+      expect(find.widgetWithText(OutlinedButton, 'Damaged'), findsNothing);
       expect(find.text('History'), findsOneWidget);
 
       await tester.tap(find.text('History'));

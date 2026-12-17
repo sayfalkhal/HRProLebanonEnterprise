@@ -5,6 +5,7 @@ import 'package:postgres/postgres.dart';
 
 import '../application/idempotent_operations.dart';
 import '../application/leave_balance_configuration.dart';
+import '../data/employee_leave_balance_engine.dart';
 import '../data/employee_leaves.dart';
 import '../data/store.dart';
 import 'directory_input.dart';
@@ -31,11 +32,11 @@ final class EmployeeLeaveRequest {
     caseSensitive: false,
   );
   static final _route = RegExp(
-    '/v1/companies/($directoryUuid)/employees/($directoryUuid)/leaves(?:/($directoryUuid)(?:/(status))?)?\$',
+    '/v1/companies/($directoryUuid)/employees/($directoryUuid)/leaves(?:/($directoryUuid)(?:/(status|cancel))?)?\$',
     caseSensitive: false,
   );
   static const _types = {'annual', 'sick', 'unpaid', 'personal', 'other'};
-  static const _statuses = {'all', 'pending', 'approved', 'rejected'};
+  static const _statuses = {'all', 'pending', 'approved', 'rejected', 'cancelled'};
 
   Future<bool> handle(HttpRequest request) async {
     final calendarMatch = _companyCalendarRoute.matchAsPrefix(request.uri.path);
@@ -108,6 +109,11 @@ final class EmployeeLeaveRequest {
             throw const FormatException('Invalid leave balance policy');
           }
           final effectiveFrom = _date(body['effective_from'], 'effective_from');
+          if (LeaveBalanceRule.consumesBalance(configuration) == null) {
+            throw const FormatException(
+              'New leave balance policies require an explicit balance decision',
+            );
+          }
           final parsedRules = LeaveBalanceRule.parse(configuration);
           LeaveBalanceRule.validateEffectiveBoundary(effectiveFrom, parsedRules);
           final policy = await leaves.createLeaveBalancePolicy(
@@ -346,7 +352,7 @@ final class EmployeeLeaveRequest {
     }
     final employee = match!.group(2)!.toLowerCase();
     final leave = match.group(3)?.toLowerCase();
-    final action = match.group(4);
+    final action = match.group(4)?.toLowerCase();
     final token = bearerToken(request);
     final actor = token == null ? null : await store.sessionUser(token);
     if (actor == null) {
@@ -407,17 +413,55 @@ final class EmployeeLeaveRequest {
         jsonReply(request.response, 200, {'leave': changed});
         return true;
       }
+      if (request.method == 'POST' && leave != null && action == 'cancel') {
+        if (request.uri.hasQuery) {
+          throw const FormatException('Invalid leave cancellation query');
+        }
+        final operation = operationId(request);
+        final version = expectedVersion(request);
+        final body = await _body(request);
+        final effectiveOn = body['effective_on'];
+        final reason = body['reason'];
+        if (body.length != 2 || effectiveOn is! String || reason is! String) {
+          throw const FormatException('Invalid leave cancellation');
+        }
+        final changed = await leaves.cancel(
+          actor: actor,
+          company: company,
+          employee: employee,
+          leave: leave,
+          operation: operation,
+          version: version,
+          effectiveOn: effectiveOn,
+          reason: reason,
+        );
+        jsonReply(request.response, 200, {'leave': changed});
+        return true;
+      }
       jsonReply(request.response, 405, {'error': 'method_not_allowed'});
+    } on FormatException {
+      if (action != 'cancel') rethrow;
+      jsonReply(request.response, 400, {'error': 'invalid_leave_cancellation'});
     } on OperationDenied {
       jsonReply(request.response, 403, {'error': 'forbidden'});
     } on OperationConflict {
       jsonReply(request.response, 409, {'error': 'employee_conflict'});
+    } on LeaveBalanceUnresolved {
+      jsonReply(request.response, 409, {
+        'error': 'unresolved_leave_balance_policy',
+      });
     } on ServerException catch (error) {
       switch (error.code) {
+        case '42501' when action == 'cancel':
+          jsonReply(request.response, 403, {'error': 'forbidden'});
         case '23505' || 'P0409':
           jsonReply(request.response, 409, {'error': 'employee_conflict'});
         case '23514' || '22023' || '22P02' || '22007':
-          jsonReply(request.response, 400, {'error': 'invalid_leave'});
+          jsonReply(request.response, 400, {
+            'error': action == 'cancel'
+                ? 'invalid_leave_cancellation'
+                : 'invalid_leave',
+          });
         default:
           rethrow;
       }
@@ -465,3 +509,4 @@ final class EmployeeLeaveRequest {
     return body;
   }
 }
+

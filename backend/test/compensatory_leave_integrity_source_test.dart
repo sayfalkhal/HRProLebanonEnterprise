@@ -219,8 +219,18 @@ void main() {
       );
       expect(leaveBranch, contains("'company_id': company"));
       expect(leaveBranch, contains("'employee_id': employee[0]"));
+      expect(payrollProjection, contains('d.id::text,d.reason_ciphertext'));
+      expect(
+        payrollProjection,
+        contains('request[8] as List<int>'),
+      );
+      expect(payrollProjection, contains("'overtime_decision_id': request[7]"));
       expect(decideOvertime, contains("'decision_id': id"));
       expect(decideOvertime, contains("'id': request"));
+      expect(
+        decideOvertime,
+        contains("'compensatory_leave_credit_state': 'pending'"),
+      );
     });
 
     test('decision remains bound to the same company, request, and employee', () {

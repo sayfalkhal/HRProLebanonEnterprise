@@ -249,4 +249,142 @@ void main() {
     );
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('leave request is full-day only and submits date-only fields', (
+    tester,
+  ) async {
+    Map<String, dynamic>? submitted;
+    final employee = EmployeeRecord(
+      id: 'employee-id',
+      employeeNo: 'EMP-TEST',
+      status: 'active',
+      hireDate: '2024-01-01',
+      version: 1,
+      canManage: true,
+      canReadSensitive: true,
+    );
+    final client = MockClient((request) async {
+      expect(request.method, 'POST');
+      expect(request.url.path, '/v1/companies/company-id/employees/employee-id/leaves');
+      submitted = jsonDecode(request.body) as Map<String, dynamic>;
+      return http.Response(
+        jsonEncode({'leave': {'id': 'new-leave'}}),
+        201,
+        headers: {'content-type': 'application/json'},
+      );
+    });
+    addTearDown(client.close);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sessionProvider.overrideWith(_LeaveSession.new),
+          hostProvider.overrideWithValue(HostClient(
+            Uri.parse('https://server200:8788'), client,
+            allowLoopbackHttp: false,
+          )),
+        ],
+        child: MaterialApp(
+          locale: const Locale('en'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: Scaffold(
+            body: Builder(builder: (context) => TextButton(
+              onPressed: () => showDialog<void>(
+                context: context,
+                builder: (_) => EmployeeLeaveDialog(company: company, employee: employee),
+              ),
+              child: const Text('Open'),
+            )),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    expect(find.text('Leave is requested in full calendar days. Hourly and half-day requests are unavailable.'), findsOneWidget);
+    expect(find.textContaining('Duration:'), findsNothing);
+
+    // Select the same valid boundary date for both dates (an inclusive one-day request).
+    Future<void> enterDate(String buttonLabel, String date) async {
+      await tester.tap(find.textContaining(buttonLabel));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.edit_outlined));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).last, date);
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+    }
+
+    await enterDate('Start date', '1950-01-01');
+    await enterDate('End date', '1950-01-01');
+    expect(find.textContaining('Duration: 1 full calendar day'), findsOneWidget);
+    await tester.tap(find.text('Save request'));
+    await tester.pumpAndSettle();
+    expect(submitted, {
+      'leave_type': 'annual',
+      'starts_on': '1950-01-01',
+      'ends_on': '1950-01-01',
+      'details': {'note': ''},
+    });
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('leave request rejects reversed dates and documents date limits', (
+    tester,
+  ) async {
+    final employee = EmployeeRecord(
+      id: 'employee-id',
+      employeeNo: 'EMP-TEST',
+      status: 'active',
+      hireDate: '2024-01-01',
+      version: 1,
+      canManage: true,
+      canReadSensitive: true,
+    );
+    var posted = false;
+    final client = MockClient((request) async {
+      posted = true;
+      return http.Response('{}', 200);
+    });
+    addTearDown(client.close);
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        sessionProvider.overrideWith(_LeaveSession.new),
+        hostProvider.overrideWithValue(HostClient(
+          Uri.parse('https://server200:8788'), client,
+          allowLoopbackHttp: false,
+        )),
+      ],
+      child: MaterialApp(
+        locale: const Locale('en'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        home: Scaffold(body: Builder(builder: (context) => TextButton(
+          onPressed: () => showDialog<void>(
+            context: context,
+            builder: (_) => EmployeeLeaveDialog(company: company, employee: employee),
+          ),
+          child: const Text('Open'),
+        ))),
+      ),
+    ));
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    Future<void> enterDate(String buttonLabel, String date) async {
+      await tester.tap(find.textContaining(buttonLabel));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.edit_outlined));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).last, date);
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+    }
+    await enterDate('Start date', '2100-12-31');
+    await enterDate('End date', '1950-01-01');
+    await tester.tap(find.text('Save request'));
+    await tester.pumpAndSettle();
+    expect(find.text('The end date must not be before the start date.'), findsOneWidget);
+    expect(posted, isFalse);
+    expect(tester.takeException(), isNull);
+  });
 }
