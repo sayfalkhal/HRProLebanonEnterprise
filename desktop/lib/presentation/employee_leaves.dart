@@ -360,11 +360,13 @@ class _LeaveCard extends StatelessWidget {
       'sick' => _leaveText(context, 'مرضية', 'Sick', 'Maladie'),
       'unpaid' => _leaveText(context, 'من دون أجر', 'Unpaid', 'Sans solde'),
       'personal' => _leaveText(context, 'شخصية', 'Personal', 'Personnel'),
+      'compensatory' => _leaveText(context, 'تعويضية', 'Compensatory', 'Compensatoire'),
       _ => _leaveText(context, 'أخرى', 'Other', 'Autre'),
     };
     final state = switch (status) {
       'approved' => _leaveText(context, 'موافق عليها', 'Approved', 'Approuvé'),
       'rejected' => _leaveText(context, 'مرفوضة', 'Rejected', 'Refusé'),
+      'cancelled' => _leaveText(context, 'ملغاة', 'Cancelled', 'Annulé'),
       _ => _leaveText(context, 'بانتظار القرار', 'Pending', 'En attente'),
     };
     final details = Map<String, dynamic>.from(leave['details'] as Map? ?? const {});
@@ -388,6 +390,12 @@ class _LeaveCard extends StatelessWidget {
             ),
             const SizedBox(height: 4),
             Text('${leave['starts_on']}  —  ${leave['ends_on']}', textDirection: TextDirection.ltr),
+            if (leave['leave_type'] == 'compensatory' &&
+                details['requested_minutes'] is int)
+              Text(
+                '${details['requested_minutes']} ${_leaveText(context, 'دقيقة', 'minutes', 'minutes')}',
+                textDirection: TextDirection.ltr,
+              ),
             if (note.isNotEmpty) ...[
               const SizedBox(height: 8),
               Text(note),
@@ -430,6 +438,7 @@ class _EmployeeLeaveDialogState extends ConsumerState<EmployeeLeaveDialog> {
   final _form = GlobalKey<FormState>();
   final _note = TextEditingController();
   String _type = 'annual';
+  final _requestedMinutes = TextEditingController();
   DateTime? _starts;
   DateTime? _ends;
   bool _saving = false;
@@ -438,6 +447,7 @@ class _EmployeeLeaveDialogState extends ConsumerState<EmployeeLeaveDialog> {
   @override
   void dispose() {
     _note.dispose();
+    _requestedMinutes.dispose();
     super.dispose();
   }
 
@@ -480,6 +490,19 @@ class _EmployeeLeaveDialogState extends ConsumerState<EmployeeLeaveDialog> {
       setState(() => _error = _leaveText(context, 'تاريخ النهاية يجب ألا يسبق البداية.', 'The end date must not be before the start date.', 'La fin ne peut pas précéder le début.'));
       return;
     }
+    final requestedMinutes = _type == 'compensatory'
+        ? int.tryParse(_requestedMinutes.text.trim())
+        : null;
+    if (_type == 'compensatory' &&
+        (requestedMinutes == null || requestedMinutes < 1)) {
+      setState(() => _error = _leaveText(
+        context,
+        'أدخل عدداً صحيحاً موجباً من الدقائق.',
+        'Enter a positive whole number of minutes.',
+        'Saisissez un nombre entier positif de minutes.',
+      ));
+      return;
+    }
     final token = ref.read(sessionProvider);
     if (token == null) return;
     setState(() {
@@ -496,7 +519,11 @@ class _EmployeeLeaveDialogState extends ConsumerState<EmployeeLeaveDialog> {
           'leave_type': _type,
           'starts_on': _date(_starts),
           'ends_on': _date(_ends),
-          'details': {'note': _note.text.trim()},
+          'details': {
+            'note': _note.text.trim(),
+            if (requestedMinutes != null)
+              'requested_minutes': requestedMinutes,
+          },
         },
       );
       if (mounted) Navigator.pop(context, true);
@@ -527,10 +554,43 @@ class _EmployeeLeaveDialogState extends ConsumerState<EmployeeLeaveDialog> {
                   DropdownMenuItem(value: 'sick', child: Text(_leaveText(context, 'مرضية', 'Sick', 'Maladie'))),
                   DropdownMenuItem(value: 'unpaid', child: Text(_leaveText(context, 'من دون أجر', 'Unpaid', 'Sans solde'))),
                   DropdownMenuItem(value: 'personal', child: Text(_leaveText(context, 'شخصية', 'Personal', 'Personnel'))),
+                  DropdownMenuItem(value: 'compensatory', child: Text(_leaveText(context, 'تعويضية', 'Compensatory', 'Compensatory'))),
                   DropdownMenuItem(value: 'other', child: Text(_leaveText(context, 'أخرى', 'Other', 'Autre'))),
                 ],
                 onChanged: (value) => setState(() => _type = value ?? 'annual'),
               ),
+              if (_type == 'compensatory') ...[
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _requestedMinutes,
+                  keyboardType: TextInputType.number,
+                  decoration: InputDecoration(
+                    labelText: _leaveText(
+                      context,
+                      'عدد الدقائق المطلوبة',
+                      'Requested minutes',
+                      'Minutes demandées',
+                    ),
+                    helperText: _leaveText(
+                      context,
+                      'يُستهلك الرصيد بالدقائق الصحيحة كما هو، دون تحويل إلى أيام.',
+                      'The balance is consumed in exact whole minutes, without conversion to days.',
+                      'Le solde est consommé en minutes entières, sans conversion en jours.',
+                    ),
+                  ),
+                  validator: (value) {
+                    final parsed = int.tryParse(value?.trim() ?? '');
+                    return parsed != null && parsed > 0
+                        ? null
+                        : _leaveText(
+                            context,
+                            'أدخل دقائق صحيحة موجبة.',
+                            'Enter positive whole minutes.',
+                            'Saisissez des minutes entières positives.',
+                          );
+                  },
+                ),
+              ],
               const SizedBox(height: 12),
               OutlinedButton.icon(
                 onPressed: () => _pickDate(true),
@@ -542,7 +602,7 @@ class _EmployeeLeaveDialogState extends ConsumerState<EmployeeLeaveDialog> {
                 icon: const Icon(Icons.event_outlined),
                 label: Text('${_leaveText(context, 'إلى تاريخ', 'End date', 'Fin')}: ${_date(_ends)}'),
               ),
-              if (_requestedDays != null)
+              if (_type != 'compensatory' && _requestedDays != null)
                 Padding(
                   padding: const EdgeInsets.only(top: 4),
                   child: Text(
@@ -555,7 +615,7 @@ class _EmployeeLeaveDialogState extends ConsumerState<EmployeeLeaveDialog> {
                   ),
                 ),
               const SizedBox(height: 8),
-              Text(
+              if (_type != 'compensatory') Text(
                 _leaveText(
                   context,
                   'تُطلب الإجازة بأيام كاملة فقط. الطلبات بالساعات أو أنصاف الأيام غير متاحة.',

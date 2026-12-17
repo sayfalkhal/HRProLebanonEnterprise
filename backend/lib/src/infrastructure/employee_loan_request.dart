@@ -17,8 +17,114 @@ final class EmployeeLoanRequest {
     '/v1/companies/($directoryUuid)/employees/($directoryUuid)/loans(?:/($directoryUuid)(?:/(status|payments|history))?)?\$',
     caseSensitive: false,
   );
+  static final _collectionRoute = RegExp(
+    '/v1/companies/($directoryUuid)/payroll/runs/($directoryUuid)/loan-collections(?:/($directoryUuid)(?:/(approve|reverse))?)?\$',
+    caseSensitive: false,
+  );
 
   Future<bool> handle(HttpRequest request) async {
+    final collectionMatch = _collectionRoute.matchAsPrefix(request.uri.path);
+    if (collectionMatch != null &&
+        collectionMatch.end == request.uri.path.length) {
+      final company = collectionMatch.group(1)!.toLowerCase();
+      final run = collectionMatch.group(2)!.toLowerCase();
+      final evidence = collectionMatch.group(3)?.toLowerCase();
+      final action = collectionMatch.group(4)?.toLowerCase();
+      final token = bearerToken(request);
+      final actor = token == null ? null : await store.sessionUser(token);
+      if (actor == null) {
+        jsonReply(request.response, 401, {'error': 'unauthorized'});
+        return true;
+      }
+      try {
+        if (request.method == 'POST' && evidence == null) {
+          final body = await _body(request);
+          final employee = body['employee_id'];
+          final loan = body['loan_id'];
+          final installment = body['installment_id'];
+          final line = body['line_no'];
+          final payment = body['payment_id'];
+          final currency = body['currency'];
+          final amount = body['amount'];
+          final reference = body['evidence_reference'];
+          if (employee is! String ||
+              loan is! String ||
+              installment is! String ||
+              line is! int ||
+              payment is! String ||
+              currency is! String ||
+              amount is! String ||
+              reference is! String) {
+            throw const FormatException('Invalid payroll collection evidence');
+          }
+          final created = await loans.recordPayrollCollectionEvidence(
+            actor: actor,
+            company: company,
+            employee: employee.toLowerCase(),
+            loan: loan.toLowerCase(),
+            installment: installment.toLowerCase(),
+            run: run,
+            lineNumber: line,
+            payment: payment.toLowerCase(),
+            currency: currency,
+            amountMinor: EmployeeLoans.parseMinor(amount),
+            evidenceReference: reference,
+            operation: operationId(request),
+          );
+          jsonReply(request.response, 201, {'evidence': created});
+          return true;
+        }
+        if (request.method == 'POST' &&
+            evidence != null &&
+            action == 'approve') {
+          final approved = await loans.approvePayrollCollectionEvidence(
+            actor: actor,
+            company: company,
+            run: run,
+            evidence: evidence,
+            operation: operationId(request),
+          );
+          jsonReply(request.response, 200, {'settlement': approved});
+          return true;
+        }
+        if (request.method == 'POST' &&
+            evidence != null &&
+            action == 'reverse') {
+          final body = await _body(request);
+          final reason = body['reason'];
+          if (reason is! String) {
+            throw const FormatException('A reversal reason is required');
+          }
+          final reversed = await loans.reversePayrollCollection(
+            actor: actor,
+            company: company,
+            run: run,
+            evidence: evidence,
+            operation: operationId(request),
+            reason: reason,
+          );
+          jsonReply(request.response, 200, {'reversal': reversed});
+          return true;
+        }
+        jsonReply(request.response, 405, {'error': 'method_not_allowed'});
+      } on OperationDenied {
+        jsonReply(request.response, 403, {'error': 'forbidden'});
+      } on OperationConflict {
+        jsonReply(request.response, 409, {'error': 'payroll_collection_conflict'});
+      } on FormatException {
+        jsonReply(request.response, 400, {'error': 'invalid_payroll_collection'});
+      } on ServerException catch (error) {
+        switch (error.code) {
+          case '23505' || 'P0409':
+            jsonReply(request.response, 409, {'error': 'payroll_collection_conflict'});
+          case '23514' || '22023' || '22P02' || '22007':
+            jsonReply(request.response, 400, {'error': 'invalid_payroll_collection'});
+          default:
+            rethrow;
+        }
+      }
+      return true;
+    }
     final match = _route.matchAsPrefix(request.uri.path);
     if (match == null || match.end != request.uri.path.length) return false;
     final company = match.group(1)!.toLowerCase();

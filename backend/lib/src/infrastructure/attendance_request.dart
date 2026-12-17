@@ -856,6 +856,22 @@ final class AttendanceRequest {
       }
       if (segments.length == 3 &&
           segments[0] == 'overtime' &&
+          segments[2] == 'cancel' &&
+          request.method == 'POST') {
+        final body = await _body(request);
+        final cancelled = await attendance.cancelOvertimeDecision(
+          actor: actor,
+          company: company,
+          request: _uuid(segments[1]),
+          operation: operationId(request),
+          effectiveOn: _date(body['effective_on'], 'effective_on'),
+          reason: _text(body['reason'], 1000, required: true),
+        );
+        jsonReply(request.response, 200, {'overtime': cancelled});
+        return true;
+      }
+      if (segments.length == 3 &&
+          segments[0] == 'overtime' &&
           segments[2] == 'decision' &&
           request.method == 'POST') {
         final body = await _body(request);

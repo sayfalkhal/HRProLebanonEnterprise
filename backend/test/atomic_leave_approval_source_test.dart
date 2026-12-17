@@ -281,6 +281,15 @@ void main() {
       expect(decision, contains('operations.apply('));
     });
 
+    test('T051 history marker records whether an accounting debit exists', () {
+      expect(decision, contains('approvalBalanceConsumption: consumesBalance == null'));
+      expect(decision, contains('consumesBalance &&'));
+      expect(decision, contains('consumptionQuantity != null'));
+      expect(decision, contains("consumptionQuantity.contains(RegExp(r'[1-9]'))"));
+      expect(decision, contains('await _linkApprovalDebit('));
+      expect(decision, contains("if (!policyFlag)"));
+    });
+
     test('unknown policy and missing request policy fail closed before approval', () {
       expect(policyConfiguration, contains('static bool? consumesBalance('));
       expect(policyConfiguration, contains('if (value is! bool)'));

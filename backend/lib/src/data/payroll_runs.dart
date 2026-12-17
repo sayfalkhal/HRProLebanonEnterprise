@@ -2420,7 +2420,7 @@ final class PayrollRuns {
       final employees = await tx.execute(
         Sql.named('''
           SELECT e.id::text,e.employee_no,e.hire_date::text,
-            p.payload_ciphertext
+            p.payload_ciphertext,e.branch_id::text
           FROM hr.employee e
           LEFT JOIN hr.employee_private p
             ON p.company_id=e.company_id AND p.employee_id=e.id
@@ -3209,6 +3209,8 @@ final class PayrollRuns {
         }
         final advanceResult = await _addScheduledDebtDeductions(
           tx: tx,
+          actor: actor,
+          operation: operation,
           company: company,
           run: run,
           employee: employee,
@@ -3218,6 +3220,9 @@ final class PayrollRuns {
           loanType: 'advance',
           deductionCode: 'salary_advance_repayment',
           sourceKind: 'advance',
+          branchId: frozenInputs['employee'] is Map<String, dynamic>
+              ? (frozenInputs['employee'] as Map<String, dynamic>)['branch_id'] as String?
+              : null,
           firstLine: employeeLine + 1,
           firstIssue: issueCount + 1,
           totals: totals,
@@ -3227,6 +3232,8 @@ final class PayrollRuns {
         issueCount += advanceResult.issues;
         final loanInstallmentResult = await _addScheduledDebtDeductions(
           tx: tx,
+          actor: actor,
+          operation: operation,
           company: company,
           run: run,
           employee: employee,
@@ -3236,6 +3243,9 @@ final class PayrollRuns {
           loanType: 'loan',
           deductionCode: 'loan_installment',
           sourceKind: 'loan',
+          branchId: frozenInputs['employee'] is Map<String, dynamic>
+              ? (frozenInputs['employee'] as Map<String, dynamic>)['branch_id'] as String?
+              : null,
           firstLine: employeeLine + 1,
           firstIssue: issueCount + 1,
           totals: totals,
@@ -4323,6 +4333,7 @@ final class PayrollRuns {
     int amount,
     String sourceKind,
     String sourceId,
+    {String? loanInstallmentId, String? branchId}
   ) async {
     final calculationMethod = switch (code) {
       'base_salary' => 'contract_salary_periodized_v1',
@@ -4361,10 +4372,10 @@ final class PayrollRuns {
       Sql.named('''
         INSERT INTO hr.payroll_run_line(company_id,run_id,employee_id,line_no,
           code,kind,currency,amount_minor,source_kind,source_id,
-          calculation_method)
+          calculation_method,loan_installment_id,branch_id)
         VALUES(CAST(@company AS uuid),CAST(@run AS uuid),CAST(@employee AS uuid),
           @number,@code,@kind,@currency,@amount,@source_kind,CAST(@source AS uuid),
-          @calculation_method)
+          @calculation_method,CAST(@installment AS uuid),CAST(@branch AS uuid))
       '''),
       parameters: {
         'company': company,
@@ -4378,6 +4389,8 @@ final class PayrollRuns {
         'source_kind': sourceKind,
         'source': sourceId,
         'calculation_method': calculationMethod,
+        'installment': loanInstallmentId,
+        'branch': branchId,
       },
     );
   }
@@ -6663,6 +6676,8 @@ final class PayrollRuns {
 
   Future<({int lines, int issues})> _addScheduledDebtDeductions({
     required Session tx,
+    required String actor,
+    required String operation,
     required String company,
     required String run,
     required String employee,
@@ -6672,6 +6687,7 @@ final class PayrollRuns {
     required String loanType,
     required String deductionCode,
     required String sourceKind,
+    required String? branchId,
     required int firstLine,
     required int firstIssue,
     required Map<String, Map<String, BigInt>> totals,
@@ -6683,7 +6699,7 @@ final class PayrollRuns {
         WHERE company_id=CAST(@company AS uuid)
           AND employee_id=CAST(@employee AS uuid)
           AND loan_type=@loan_type AND status='approved'
-        ORDER BY created_at,id
+        ORDER BY created_at,id FOR UPDATE
       '''),
       parameters: {
         'company': company,
@@ -6696,7 +6712,7 @@ final class PayrollRuns {
     for (final row in rows) {
       final loanId = row[0] as String;
       final loanCurrency = row[1] as String;
-      BigInt dueMinor;
+      List<({String id, BigInt remaining})> dueInstallments;
       try {
         final details = await cipher.decrypt(
           row[2] as List<int>,
@@ -6705,22 +6721,84 @@ final class PayrollRuns {
         );
         final installments = details['installments'];
         if (installments is! List) throw const FormatException();
-        dueMinor = BigInt.zero;
-        for (final item in installments) {
+        dueInstallments = [];
+        for (var index = 0; index < installments.length; index++) {
+          final item = installments[index];
           if (item is! Map<String, dynamic> ||
               item['due_on'] is! String ||
+              item['amount_minor'] is! String ||
               item['remaining_minor'] is! String) {
             throw const FormatException();
           }
           final dueOn = DateTime.tryParse(item['due_on'] as String);
+          final amount = BigInt.tryParse(item['amount_minor'] as String);
           final remaining = BigInt.tryParse(item['remaining_minor'] as String);
-          if (dueOn == null || remaining == null || remaining.isNegative) {
+          if (dueOn == null ||
+              amount == null ||
+              amount <= BigInt.zero ||
+              remaining == null ||
+              remaining.isNegative ||
+              remaining > amount ||
+              (remaining > BigInt.zero && remaining != amount)) {
             throw const FormatException();
+          }
+          final number = index + 1;
+          final identities = await tx.execute(
+            Sql.named('''
+              SELECT id::text,due_on::text,amount_minor::text,currency
+              FROM hr.employee_loan_installment
+              WHERE company_id=CAST(@company AS uuid)
+                AND employee_id=CAST(@employee AS uuid)
+                AND loan_id=CAST(@loan AS uuid)
+                AND installment_no=@number
+              FOR UPDATE
+            '''),
+            parameters: {
+              'company': company,
+              'employee': employee,
+              'loan': loanId,
+              'number': number,
+            },
+          );
+          String installmentId;
+          if (identities.isEmpty) {
+            installmentId = _uuidV4();
+            await tx.execute(
+              Sql.named('''
+                INSERT INTO hr.employee_loan_installment(company_id,employee_id,
+                  loan_id,id,installment_no,due_on,amount_minor,currency,created_by,
+                  operation_id)
+                VALUES(CAST(@company AS uuid),CAST(@employee AS uuid),
+                  CAST(@loan AS uuid),CAST(@id AS uuid),@number,
+                  CAST(@due_on AS date),@amount,@currency,CAST(@actor AS uuid),
+                  CAST(@operation AS uuid))
+              '''),
+              parameters: {
+                'company': company,
+                'employee': employee,
+                'loan': loanId,
+                'id': installmentId,
+                'number': number,
+                'due_on': item['due_on'],
+                'amount': amount.toInt(),
+                'currency': loanCurrency,
+                'actor': actor,
+                'operation': operation,
+              },
+            );
+          } else {
+            final identity = identities.single;
+            if (identity[1] != item['due_on'] ||
+                BigInt.parse(identity[2] as String) != amount ||
+                identity[3] != loanCurrency) {
+              throw const FormatException();
+            }
+            installmentId = identity[0] as String;
           }
           if (!dueOn.isBefore(starts) &&
               !dueOn.isAfter(ends) &&
               remaining > BigInt.zero) {
-            dueMinor += remaining;
+            dueInstallments.add((id: installmentId, remaining: remaining));
           }
         }
       } catch (_) {
@@ -6736,7 +6814,7 @@ final class PayrollRuns {
         issues++;
         continue;
       }
-      if (dueMinor == BigInt.zero) continue;
+      if (dueInstallments.isEmpty) continue;
       if (currency == null || currency != loanCurrency) {
         await _insertIssue(
           tx,
@@ -6750,34 +6828,38 @@ final class PayrollRuns {
         issues++;
         continue;
       }
-      if (dueMinor > BigInt.from(0x7fffffffffffffff)) {
-        await _insertIssue(
+      for (final installment in dueInstallments) {
+        if (installment.remaining > BigInt.from(0x7fffffffffffffff)) {
+          await _insertIssue(
+            tx,
+            company,
+            run,
+            firstIssue + issues,
+            employee,
+            'invalid_repayment_schedule',
+            {'loan_id': loanId},
+          );
+          issues++;
+          continue;
+        }
+        await _insertLine(
           tx,
           company,
           run,
-          firstIssue + issues,
           employee,
-          'invalid_repayment_schedule',
-          {'loan_id': loanId},
+          firstLine + lines,
+          deductionCode,
+          'deduction',
+          loanCurrency,
+          installment.remaining.toInt(),
+          sourceKind,
+          loanId,
+          loanInstallmentId: installment.id,
+          branchId: branchId,
         );
-        issues++;
-        continue;
+        lines++;
+        _addTotal(totals, loanCurrency, 'deduction', installment.remaining);
       }
-      await _insertLine(
-        tx,
-        company,
-        run,
-        employee,
-        firstLine + lines,
-        deductionCode,
-        'deduction',
-        loanCurrency,
-        dueMinor.toInt(),
-        sourceKind,
-        loanId,
-      );
-      lines++;
-      _addTotal(totals, loanCurrency, 'deduction', dueMinor);
     }
     return (lines: lines, issues: issues);
   }
@@ -7425,6 +7507,7 @@ final class PayrollRuns {
         'id': employee, 'employee_no': employeeRow[1], 'hire_date': employeeRow[2],
         'private_payload_ciphertext': employeeRow[3] is List<int>
             ? base64Encode(employeeRow[3] as List<int>) : null,
+        'branch_id': employeeRow[4],
       },
       'period': {
         'frequency': frequency, 'starts_on': _dateText(starts),
