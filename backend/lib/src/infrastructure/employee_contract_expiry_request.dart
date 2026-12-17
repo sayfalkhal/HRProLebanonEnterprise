@@ -56,6 +56,11 @@ final class EmployeeContractExpiryRequest {
       }
       if (request.method == 'PUT') {
         final body = await _body(request);
+        if (body.keys.any((key) => key != 'notice_days')) {
+          throw const FormatException(
+            'Unsupported contract expiry setting field',
+          );
+        }
         final days = body['notice_days'];
         if (days is! int || days < 1 || days > 365) {
           throw const FormatException('Invalid contract expiry notice window');
@@ -70,6 +75,8 @@ final class EmployeeContractExpiryRequest {
         return true;
       }
       jsonReply(request.response, 405, {'error': 'method_not_allowed'});
+    } on FormatException {
+      jsonReply(request.response, 400, {'error': 'invalid_contract_expiry'});
     } on OperationDenied {
       jsonReply(request.response, 403, {'error': 'forbidden'});
     } on ServerException catch (error) {

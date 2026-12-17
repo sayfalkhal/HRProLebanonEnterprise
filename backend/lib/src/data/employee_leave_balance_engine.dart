@@ -53,7 +53,9 @@ final class EmployeeLeaveBalanceEngine {
         day = day.add(const Duration(days: 1))) {
       final policy = _policyAt(policies, _dateKey(day));
       if (policy == null) throw const LeaveBalanceUnresolved();
-      decisions.add(policy.consumesBalance);
+      final consumesBalance = policy.consumesBalance;
+      if (consumesBalance == null) throw const LeaveBalanceUnresolved();
+      decisions.add(consumesBalance);
     }
     if (decisions.length != 1) throw const LeaveBalanceUnresolved();
     return decisions.single;
@@ -125,9 +127,12 @@ final class EmployeeLeaveBalanceEngine {
       if (policy == null) throw const LeaveBalanceUnresolved();
       dailyPolicies.add(policy);
     }
-    final consumptionDecisions = dailyPolicies
-        .map((policy) => policy.consumesBalance)
-        .toSet();
+    final consumptionDecisions = <bool>{};
+    for (final policy in dailyPolicies) {
+      final consumesBalance = policy.consumesBalance;
+      if (consumesBalance == null) throw const LeaveBalanceUnresolved();
+      consumptionDecisions.add(consumesBalance);
+    }
     if (consumptionDecisions.length != 1) {
       // One request cannot combine a debit and a non-debit period.
       throw const LeaveBalanceUnresolved();
@@ -1376,6 +1381,8 @@ final class EmployeeLeaveBalanceEngine {
         version: row[1] as int,
         effectiveFrom: row[2] as String,
         configuration: decoded,
+        // Preserve legacy policies as UNKNOWN for reads. Approval checks the
+        // nullable decision and fails closed before any status or ledger write.
         consumesBalance: LeaveBalanceRule.consumesBalance(decoded),
         rules: rules,
       ));
@@ -1411,7 +1418,7 @@ final class EmployeeLeaveBalanceEngine {
     _HistoryContext? history,
     bool allowNoMatch = false,
   }) async {
-    if (!LeaveBalanceRule.consumesBalance(configuration)) {
+    if (LeaveBalanceRule.consumesBalance(configuration) != true) {
       throw const LeaveBalanceUnresolved();
     }
     final rules = LeaveBalanceRule.parse(configuration);
@@ -2964,7 +2971,7 @@ final class _PolicyVersion {
   final int version;
   final String effectiveFrom;
   final Map<String, dynamic> configuration;
-  final bool consumesBalance;
+  final bool? consumesBalance;
   final List<LeaveBalanceRule> rules;
 }
 

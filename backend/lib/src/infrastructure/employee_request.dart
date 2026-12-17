@@ -163,6 +163,7 @@ final class EmployeeRequest {
           };
           final seenOperations = <String>{};
           final seenEmployees = <String>{};
+          final seenEmployeeNumbers = <String>{};
           final parsedRows = <Map<String, dynamic>>[];
           for (final rawRow in rawRows) {
             if (rawRow is! Map<String, dynamic>) {
@@ -212,11 +213,15 @@ final class EmployeeRequest {
             if (mode == 'update' && fields.employeeNo == null) {
               throw const FormatException('Employee number is required');
             }
+            final employeeNo = fields.employeeNo;
+            if (employeeNo != null && !seenEmployeeNumbers.add(employeeNo)) {
+              throw const FormatException('Duplicate employee number');
+            }
             parsedRows.add({
               'operation_id': normalizedOperation,
               if (employeeId != null) 'employee_id': employeeId,
               if (version != null) 'expected_version': version,
-              'employee_no': fields.employeeNo,
+              'employee_no': employeeNo,
               'hire_date': fields.hireDate,
               'branch_id': fields.branch,
               'organization_unit_id': fields.organizationUnit,
@@ -339,6 +344,23 @@ final class EmployeeRequest {
         if (!body.containsKey('branch_id')) {
           throw const FormatException('Target branch is required');
         }
+        if (!body.containsKey('organization_unit_id')) {
+          throw const FormatException('Target organization unit is required');
+        }
+
+        String? effectiveFrom;
+        if (body.containsKey('effective_from') &&
+            body['effective_from'] != null) {
+          final value = body['effective_from'];
+          if (value is! String ||
+              !RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(value) ||
+              value.startsWith('0000-') ||
+              DateTime.tryParse(value)?.toIso8601String().substring(0, 10) !=
+                  value) {
+            throw const FormatException('Invalid transfer effective date');
+          }
+          effectiveFrom = value;
+        }
 
         final record = await employees.transfer(
           actor: actor,
@@ -349,6 +371,7 @@ final class EmployeeRequest {
           expectedSourceBranch: optionalId('source_branch_id'),
           branch: optionalId('branch_id'),
           organizationUnit: optionalId('organization_unit_id'),
+          effectiveFrom: effectiveFrom,
         );
         jsonReply(request.response, 200, {'employee': record});
         return true;
@@ -406,6 +429,8 @@ final class EmployeeRequest {
         return true;
       }
       jsonReply(request.response, 405, {'error': 'method_not_allowed'});
+    } on FormatException {
+      jsonReply(request.response, 400, {'error': 'invalid_employee'});
     } on OperationDenied {
       jsonReply(request.response, 403, {'error': 'forbidden'});
     } on OperationConflict {
@@ -416,7 +441,7 @@ final class EmployeeRequest {
           jsonReply(request.response, 403, {'error': 'forbidden'});
         case '23505' || 'P0409':
           jsonReply(request.response, 409, {'error': 'employee_conflict'});
-        case '23514' || '22023' || '22P02' || '22007':
+        case '23514' || '22023' || '22P02' || '22007' || '22008':
           jsonReply(request.response, 400, {'error': 'invalid_employee'});
         default:
           rethrow;
@@ -990,3 +1015,5 @@ final class EmployeeRequest {
     return value.toLowerCase();
   }
 }
+
+

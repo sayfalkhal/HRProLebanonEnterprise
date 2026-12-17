@@ -300,12 +300,31 @@ class _UnitFormState extends ConsumerState<_UnitForm> {
       setState(() => _problem = const HostError(ApiFailure.unauthorized));
       return;
     }
+    // Keep the submitted parent consistent with the options the operator can
+    // actually select. A stale or archived parent can remain in _parent when
+    // the directory refreshes or a parent is removed from the company tree.
+    final selectedParent = _parent;
+    final validParent = selectedParent != null &&
+            widget.data.items.any(
+              (candidate) =>
+                  candidate.id == selectedParent &&
+                  candidate.id != widget.unit?.id &&
+                  !candidate.archived &&
+                  candidate.branchId == _branch &&
+                  _allowed[_kind]!.contains(candidate.kind),
+            )
+        ? selectedParent
+        : null;
+    if (selectedParent != null && validParent == null) {
+      setState(() => _problem = const HostError(ApiFailure.conflict));
+      return;
+    }
     final values = <String, Object?>{
       'kind': _kind,
       'code': _code.text.trim().toUpperCase(),
       for (final e in _names.entries) 'name_${e.key}': e.value.text.trim(),
       'branch_id': _branch,
-      'parent_id': _parent,
+      'parent_id': validParent,
     };
     final movingSubtree =
         widget.unit != null && _branch != widget.unit!.branchId;
@@ -392,7 +411,12 @@ class _UnitFormState extends ConsumerState<_UnitForm> {
     void setBranch(String? value) {
       _branch = value;
       final old = widget.data.items.where((u) => u.id == _parent);
-      if (old.isNotEmpty && old.first.branchId != _branch) _parent = null;
+      if (old.isEmpty ||
+          old.first.archived ||
+          old.first.branchId != _branch ||
+          !_allowed[_kind]!.contains(old.first.kind)) {
+        _parent = null;
+      }
     }
 
     return AlertDialog(
@@ -544,3 +568,4 @@ class _UnitFormState extends ConsumerState<_UnitForm> {
     );
   }
 }
+

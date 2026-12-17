@@ -62,6 +62,17 @@ void main() {
                 'status': 'pending',
                 'version': 1,
               },
+            if (showPending)
+              {
+                'id': 'second-pending-leave-id',
+                'employee_id': 'employee-id',
+                'employee_no': 'EMP-CAL-01',
+                'leave_type': 'personal',
+                'starts_on': '2026-12-10',
+                'ends_on': '2026-12-10',
+                'status': 'pending',
+                'version': 1,
+              },
             if (showApproved)
               {
                 'id': 'approved-leave-id',
@@ -90,7 +101,7 @@ void main() {
           ],
           'page': 1,
           'page_size': 50,
-          'total': (showPending ? 1 : 0) + (showApproved ? 1 : 0),
+          'total': (showPending ? 2 : 0) + (showApproved ? 1 : 0),
           'total_pages': 1,
         }),
         200,
@@ -127,6 +138,15 @@ void main() {
     expect(tester.takeException(), isNull, reason: 'initial calendar layout');
     expect(find.text('December 2026'), findsOneWidget);
     expect(find.text('EMP-CAL-01 · Sick'), findsOneWidget);
+    expect(find.text('EMP-CAL-01 · Personal'), findsOneWidget);
+    expect(
+      find.textContaining('Date overlap; review requests'),
+      findsNWidgets(2),
+    );
+    expect(
+      find.textContaining('Hourly and half-day conflicts cannot be resolved'),
+      findsOneWidget,
+    );
     expect(find.text('Holiday reference'), findsOneWidget);
     expect(
       find.text('Reference awaiting company review · Tentative'),

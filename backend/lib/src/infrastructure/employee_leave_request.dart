@@ -109,6 +109,11 @@ final class EmployeeLeaveRequest {
             throw const FormatException('Invalid leave balance policy');
           }
           final effectiveFrom = _date(body['effective_from'], 'effective_from');
+          if (LeaveBalanceRule.consumesBalance(configuration) == null) {
+            throw const FormatException(
+              'New leave balance policies require an explicit balance decision',
+            );
+          }
           final parsedRules = LeaveBalanceRule.parse(configuration);
           LeaveBalanceRule.validateEffectiveBoundary(effectiveFrom, parsedRules);
           final policy = await leaves.createLeaveBalancePolicy(

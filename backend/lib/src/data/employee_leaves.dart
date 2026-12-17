@@ -394,6 +394,11 @@ final class EmployeeLeaves {
     required String effectiveFrom,
     required Map<String, dynamic> configuration,
   }) {
+    // New company policies must explicitly choose whether leave consumes
+    // balance. Legacy policies may remain UNKNOWN for read compatibility.
+    if (LeaveBalanceRule.consumesBalance(configuration) == null) {
+      throw const LeaveBalanceConfiguration();
+    }
     final rules = LeaveBalanceRule.parse(configuration);
     LeaveBalanceRule.validateEffectiveBoundary(effectiveFrom, rules);
     return operations.apply(

@@ -19,6 +19,21 @@ void main() {
     'Future<bool> handle(HttpRequest request) async {',
     'Map<String,dynamic> _scheduleFields(',
   );
+  final scheduleValidation=_section(
+    route,
+    'Map<String,dynamic> _scheduleFields(',
+    'List<String> _evaluatorFields(',
+  );
+  final evaluatorValidation=_section(
+    route,
+    'List<String> _evaluatorFields(',
+    'Map<String,dynamic> _evaluationFields(',
+  );
+  final timestampValidation=_section(
+    route,
+    'String _timestamp(',
+    'Future<Map<String,dynamic>> _body(',
+  );
   final migration=File(
     '../db/migrations/154_recruitment_interviews_legal_gate.sql',
   ).readAsStringSync();
@@ -42,6 +57,24 @@ void main() {
     expect(handler,isNot(contains('store.sessionUser')));
     expect(handler,isNot(contains('interviews.')));
     expect(handler,isNot(contains('operations.apply')));
+    expect(handler,isNot(contains('request.method')));
+    expect(handler,contains("'error':'recruitment_interview_legal_approval_required'"));
+  });
+
+  test('route matcher covers only full interview paths and the supported subresource names',() {
+    expect(route,contains(r"'^/v1/companies/($directoryUuid)/recruitment/requests'"));
+    expect(route,contains(r"'/($directoryUuid)/interviews(?:/($directoryUuid)'"));
+    expect(route,contains(r"'(?:/(evaluators|evaluations)(?:/($directoryUuid)"));
+    expect(route,contains('match.end!=request.uri.path.length'));
+    expect(route,isNot(contains('/candidates')));
+  });
+
+  test('disabled schedule and evaluator input validators reject ambiguous intervals and duplicate evaluators',() {
+    expect(timestampValidation,contains('Timestamp must include an explicit timezone.'));
+    expect(scheduleValidation,contains('Interview end must follow start.'));
+    expect(timestampValidation,contains('parsed.toUtc().toIso8601String()'));
+    expect(evaluatorValidation,contains('ids.toSet().length!=ids.length'));
+    expect(evaluatorValidation,contains('Evaluator IDs must be unique.'));
   });
 
   test('database RLS is forced closed for every F11 table',() {

@@ -14,6 +14,10 @@ void main() {
   final plans = File('lib/src/data/staffing_plans.dart').readAsStringSync();
   final migration =
       File('../db/migrations/148_staffing_plans.sql').readAsStringSync();
+  final idempotency = File('lib/src/application/idempotent_operations.dart')
+      .readAsStringSync();
+  final receipts = File('../db/migrations/004_operation_receipts.sql')
+      .readAsStringSync();
   final request =
       File('lib/src/infrastructure/staffing_plan_request.dart').readAsStringSync();
 
@@ -104,6 +108,14 @@ void main() {
       );
       expect(create, contains("return {'staffing_plan_id': plan, 'version': 1};"));
       expect(create, isNot(contains('_detail(')));
+      expect(create, contains('operations.apply('));
+      expect(create, contains('canonicalInput:'));
+      expect(
+        idempotency,
+        contains('ON CONFLICT (company_id,user_id,operation_id) DO NOTHING'),
+      );
+      expect(idempotency, contains('request_digest'));
+      expect(receipts, contains('PRIMARY KEY (company_id, user_id, operation_id)'));
     });
 
     test('period, amount, note, and headcount validation match contract', () {
@@ -123,5 +135,57 @@ void main() {
       expect(migration, contains('BEFORE DELETE ON hr.staffing_plan'));
       expect(migration, contains("RAISE EXCEPTION 'staffing plans are archived, not deleted'"));
     });
+
+    test(
+      'budget bounds remain currency-specific and are not combined by FX',
+      () {
+        final budgetTotals = section(
+          plans,
+          'Future<Map<String, dynamic>> _summary(',
+          'Future<({int version, String status})> _lockPlan(',
+        );
+        final lineInput = section(
+          request,
+          'Map<String, dynamic> _lineFields(',
+          'String _date(',
+        );
+        expect(lineInput, contains("!{'USD', 'LBP'}.contains(currency)"));
+        expect(lineInput, contains(r'{1,4}'));
+        expect(budgetTotals, contains('sum(l.budget_amount)::text'));
+        expect(budgetTotals, contains('GROUP BY l.budget_currency'));
+        expect(budgetTotals, isNot(contains('exchange_rate')));
+        expect(budgetTotals, isNot(contains('sum(l.budget_amount) OVER')));
+      },
+    );
+
+    test(
+      'duplicate department allocations and stale concurrent edits conflict',
+      () {
+        final lineTable = section(
+          migration,
+          'CREATE TABLE hr.staffing_plan_line (',
+          'CREATE INDEX staffing_plan_line_company_department_idx',
+        );
+        final planLock = section(
+          plans,
+          'Future<({int version, String status})> _lockPlan(',
+          'Future<void> _resolvePlanVersion(',
+        );
+        final createLine = section(
+          plans,
+          'Future<Map<String, dynamic>> createLine({',
+          'Future<Map<String, dynamic>> changeLine({',
+        );
+        expect(
+          lineTable,
+          contains('UNIQUE(company_id,plan_id,department_id)'),
+        );
+        expect(planLock, contains('FOR UPDATE'));
+        expect(createLine, contains('_requireDraftVersion(current, version)'));
+        expect(plans, contains('current.version != expected'));
+        expect(request, contains("case 'P0409' || '23505':"));
+        expect(request, contains("'staffing_plan_conflict'"));
+      },
+    );
   });
 }

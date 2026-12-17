@@ -84,9 +84,9 @@ class _EmployeeImportDialogState extends ConsumerState<EmployeeImportDialog> {
   String _fileErrorText(String code) => switch (code) {
     'workbook_size' => _importLabel(
       context,
-      'حجم الملف غير صالح؛ الحد 5 ميغابايت.',
-      'The workbook must be smaller than 5 MB.',
-      'Le classeur doit faire moins de 5 Mo.',
+      'حجم الملف غير صالح؛ الحد الأقصى 5 ميغابايت.',
+      'The workbook must be 5 MB or smaller.',
+      'Le classeur doit faire 5 Mo ou moins.',
     ),
     'workbook_limits' => _importLabel(
       context,
@@ -286,17 +286,11 @@ class _EmployeeImportDialogState extends ConsumerState<EmployeeImportDialog> {
       'Unknown attendance method',
       'Mode de présence inconnu',
     ),
-    'duplicate_server' => _importLabel(
+    'duplicate_server' || 'conflict' => _importLabel(
       context,
-      'الرقم أو البريد مستخدم مسبقاً',
-      'Number or email already exists',
-      'Matricule ou e-mail déjà utilisé',
-    ),
-    'conflict' => _importLabel(
-      context,
-      'تعارضت بيانات الصف مع سجل موجود',
-      'This row conflicts with existing employee data',
-      'Cette ligne entre en conflit avec des données de salarié existantes',
+      'تعذّرت إضافة الصف بسبب تعارض في البيانات.',
+      'This row could not be added because of a data conflict.',
+      'Cette ligne n’a pas pu être ajoutée en raison d’un conflit de données.',
     ),
     'invalid' => _importLabel(
       context,

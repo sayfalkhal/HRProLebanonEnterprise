@@ -62,7 +62,18 @@ final class EmployeeLoans {
     required int installmentCount,
     required String firstDueOn,
     required String purpose,
-  }) => operations.apply(
+  }) {
+    if (!{'advance', 'loan'}.contains(type) ||
+        !{'LBP', 'USD'}.contains(currency) ||
+        principalMinor <= BigInt.zero ||
+        installmentCount < 1 ||
+        installmentCount > 120 ||
+        BigInt.from(installmentCount) > principalMinor ||
+        !_isDate(firstDueOn) ||
+        purpose.runes.length > 500) {
+      throw const FormatException('Invalid employee loan request');
+    }
+    return operations.apply(
     actor: actor,
     company: company,
     operation: operation,
@@ -167,7 +178,8 @@ final class EmployeeLoans {
         'details': _publicDetails(details),
       };
     },
-  );
+    );
+  }
 
   Future<Map<String, dynamic>> decide({
     required String actor,
@@ -177,7 +189,11 @@ final class EmployeeLoans {
     required String operation,
     required int version,
     required String status,
-  }) => operations.apply(
+  }) {
+    if (!{'approved', 'rejected'}.contains(status)) {
+      throw const FormatException('Invalid employee loan status');
+    }
+    return operations.apply(
     actor: actor,
     company: company,
     operation: operation,
@@ -257,7 +273,8 @@ final class EmployeeLoans {
         employee: employee,
       );
     },
-  );
+    );
+  }
 
   Future<Map<String, dynamic>> recordPayment({
     required String actor,
@@ -270,7 +287,14 @@ final class EmployeeLoans {
     required String paidOn,
     required String method,
     required String reference,
-  }) => operations.apply(
+  }) {
+    if (amountMinor <= BigInt.zero ||
+        !_isDate(paidOn) ||
+        !{'cash', 'bank', 'other'}.contains(method) ||
+        reference.runes.length > 160) {
+      throw const FormatException('Invalid employee loan payment');
+    }
+    return operations.apply(
     actor: actor,
     company: company,
     operation: operation,
@@ -311,6 +335,7 @@ final class EmployeeLoans {
         company: company,
         employee: employee,
       );
+      _validateLedger(current);
       final balance = BigInt.parse(current['balance_minor'] as String);
       if (amountMinor > balance) throw const OperationConflict();
       var remainingPayment = amountMinor;
@@ -335,6 +360,7 @@ final class EmployeeLoans {
       current['balance_minor'] = updatedBalance.toString();
       current['installments'] = installments;
       current['payments'] = [...(current['payments'] as List), payment];
+      _validateLedger(current);
       final encrypted = await cipher.encrypt(
         current,
         company: company,
@@ -388,7 +414,8 @@ final class EmployeeLoans {
         employee: employee,
       );
     },
-  );
+    );
+  }
 
   Future<List<Map<String, dynamic>>> history({
     required String actor,
@@ -486,6 +513,89 @@ final class EmployeeLoans {
     final whole = minor ~/ BigInt.from(100);
     final fraction = (minor % BigInt.from(100)).toString().padLeft(2, '0');
     return '$whole.$fraction';
+  }
+
+  void _validateLedger(Map<String, dynamic> details) {
+    final principalValue = details['principal_minor'];
+    final balanceValue = details['balance_minor'];
+    final principal = principalValue is String
+        ? BigInt.tryParse(principalValue)
+        : null;
+    final balance = balanceValue is String
+        ? BigInt.tryParse(balanceValue)
+        : null;
+    final rawInstallments = details['installments'];
+    final rawPayments = details['payments'];
+    if (principal == null ||
+        balance == null ||
+        principal <= BigInt.zero ||
+        balance.isNegative ||
+        balance > principal ||
+        rawInstallments is! List ||
+        rawInstallments.isEmpty ||
+        rawPayments is! List) {
+      throw const OperationConflict();
+    }
+
+    var scheduledMinor = BigInt.zero;
+    var remainingMinor = BigInt.zero;
+    for (final raw in rawInstallments) {
+      if (raw is! Map<String, dynamic> || !_isDate(raw['due_on'])) {
+        throw const OperationConflict();
+      }
+      final amountValue = raw['amount_minor'];
+      final remainingValue = raw['remaining_minor'];
+      final amount = amountValue is String
+          ? BigInt.tryParse(amountValue)
+          : null;
+      final remaining = remainingValue is String
+          ? BigInt.tryParse(remainingValue)
+          : null;
+      if (amount == null ||
+          remaining == null ||
+          amount <= BigInt.zero ||
+          remaining.isNegative ||
+          remaining > amount) {
+        throw const OperationConflict();
+      }
+      scheduledMinor += amount;
+      remainingMinor += remaining;
+    }
+
+    var paidMinor = BigInt.zero;
+    for (final raw in rawPayments) {
+      if (raw is! Map<String, dynamic> || !_isDate(raw['paid_on'])) {
+        throw const OperationConflict();
+      }
+      final amountValue = raw['amount_minor'];
+      final amount = amountValue is String
+          ? BigInt.tryParse(amountValue)
+          : null;
+      if (amount == null ||
+          amount <= BigInt.zero ||
+          !{'cash', 'bank', 'other'}.contains(raw['method']) ||
+          raw['reference'] is! String) {
+        throw const OperationConflict();
+      }
+      paidMinor += amount;
+    }
+
+    if (scheduledMinor != principal ||
+        remainingMinor != balance ||
+        paidMinor != principal - balance) {
+      throw const OperationConflict();
+    }
+  }
+
+  bool _isDate(Object? value) {
+    if (value is! String ||
+        !RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(value)) {
+      return false;
+    }
+    final parsed = DateTime.tryParse(value);
+    return parsed != null &&
+        parsed.year > 0 &&
+        parsed.toIso8601String().substring(0, 10) == value;
   }
 
   String _monthDate(DateTime first, int offset) {

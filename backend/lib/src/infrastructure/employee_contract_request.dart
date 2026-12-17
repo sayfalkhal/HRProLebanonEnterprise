@@ -229,15 +229,19 @@ final class EmployeeContractRequest {
         return true;
       }
       jsonReply(request.response, 405, {'error': 'method_not_allowed'});
+    } on FormatException {
+      jsonReply(request.response, 400, {'error': 'invalid_contract'});
     } on OperationDenied {
       jsonReply(request.response, 403, {'error': 'forbidden'});
     } on OperationConflict {
       jsonReply(request.response, 409, {'error': 'employee_conflict'});
     } on ServerException catch (error) {
       switch (error.code) {
+        case '42501':
+          jsonReply(request.response, 403, {'error': 'forbidden'});
         case '23505' || 'P0409':
           jsonReply(request.response, 409, {'error': 'employee_conflict'});
-        case '23514' || '22023' || '22P02' || '22007':
+        case '23514' || '22023' || '22P02' || '22007' || '22008':
           jsonReply(request.response, 400, {'error': 'invalid_contract'});
         default:
           rethrow;

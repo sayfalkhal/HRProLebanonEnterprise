@@ -54,6 +54,10 @@ class _StaffingPlanClientFake implements StaffingPlanClient {
     this.listError,
     this.initialDetail,
     this.refreshedDetail,
+    this.createPlanError,
+    this.createPlanErrorAttempts = 0,
+    this.createLineError,
+    this.createLineErrorAttempts = 0,
   });
 
   final List<StaffingPlan> plans;
@@ -61,11 +65,18 @@ class _StaffingPlanClientFake implements StaffingPlanClient {
   final Object? listError;
   final StaffingPlan? initialDetail;
   final StaffingPlan? refreshedDetail;
+  final Object? createPlanError;
+  final int createPlanErrorAttempts;
+  final Object? createLineError;
+  final int createLineErrorAttempts;
   int detailCalls = 0;
   int updateCalls = 0;
   int createCalls = 0;
+  final planOperationIds = <String>[];
   int createLineCalls = 0;
   StaffingPlanLineInput? lastLineInput;
+  String? lastLineOperationId;
+  final lineOperationIds = <String>[];
 
   @override
   Future<StaffingPlanListResult> listPlans({
@@ -109,6 +120,10 @@ class _StaffingPlanClientFake implements StaffingPlanClient {
     required String periodEnd,
   }) async {
     createCalls++;
+    planOperationIds.add(operationId);
+    if (createPlanError != null && createCalls <= createPlanErrorAttempts) {
+      throw createPlanError!;
+    }
     return StaffingPlanDetailResult(
       plan: initialDetail ?? plans.first,
     );
@@ -139,6 +154,11 @@ class _StaffingPlanClientFake implements StaffingPlanClient {
   }) async {
     createLineCalls++;
     lastLineInput = input;
+    lastLineOperationId = operationId;
+    lineOperationIds.add(operationId);
+    if (createLineError != null && createLineCalls <= createLineErrorAttempts) {
+      throw createLineError!;
+    }
     return StaffingPlanDetailResult(
       plan: initialDetail ?? plans.first,
     );
@@ -351,6 +371,25 @@ void main() {
     expect(find.text('125.50 USD'), findsOneWidget);
     expect(find.text('2500000 LBP'), findsOneWidget);
     expect(find.text('2500125.50'), findsNothing);
+    expect(
+      find.textContaining('Additional planned seats: 3'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('labels line inputs as additional planned seats', (tester) async {
+    final plan = _plan(canCreateLine: true);
+    final client = _StaffingPlanClientFake(
+      plans: [plan],
+      initialDetail: plan,
+    );
+    await tester.pumpWidget(_app(client));
+    await tester.pumpAndSettle();
+
+    await _openAddLine(tester, departmentName: 'Engineering');
+
+    expect(find.text('Additional planned seats'), findsOneWidget);
+    expect(find.text('Vacant employee count'), findsNothing);
   });
 
   testWidgets('shows an empty state when no plans are available', (
@@ -402,6 +441,43 @@ void main() {
     expect(client.createCalls, 0);
   });
 
+  testWidgets('reuses an operation ID when plan creation is retried', (
+    tester,
+  ) async {
+    final plan = _plan();
+    final client = _StaffingPlanClientFake(
+      plans: [plan],
+      initialDetail: plan,
+      canCreate: true,
+      createPlanError: const HostError(ApiFailure.unavailable),
+      createPlanErrorAttempts: 1,
+    );
+    await tester.pumpWidget(_app(client));
+    await tester.pumpAndSettle();
+
+    Future<void> createSamePlan() async {
+      await tester.tap(find.text('New plan'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextFormField).at(0), '2032-01-01');
+      await tester.enterText(find.byType(TextFormField).at(1), '2032-12-31');
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+    }
+
+    await createSamePlan();
+    expect(client.createCalls, 1);
+    expect(
+      find.text('The plan could not be loaded or the change could not be saved.'),
+      findsOneWidget,
+    );
+
+    await createSamePlan();
+
+    expect(client.createCalls, 2);
+    expect(client.planOperationIds, hasLength(2));
+    expect(client.planOperationIds[0], client.planOperationIds[1]);
+  });
+
   testWidgets('refreshes plan detail after a stale-version conflict', (
     tester,
   ) async {
@@ -432,6 +508,63 @@ void main() {
     expect(client.updateCalls, 1);
     expect(client.detailCalls, 2);
     expect(find.text('2031-02-01 – 2032-12-31'), findsOneWidget);
+  });
+
+  testWidgets('refreshes line budget after a server conflict', (tester) async {
+    final plan = _plan(canCreateLine: true);
+    final refreshed = _plan(
+      version: 5,
+      budgets: const [
+        StaffingPlanBudgetTotal(currency: 'USD', amount: '100.00'),
+      ],
+    );
+    final client = _StaffingPlanClientFake(
+      plans: [plan],
+      initialDetail: plan,
+      refreshedDetail: refreshed,
+      createLineError: const HostError(ApiFailure.conflict),
+      createLineErrorAttempts: 1,
+    );
+    await tester.pumpWidget(_app(client));
+    await tester.pumpAndSettle();
+    await _openAddLine(tester, departmentName: 'Engineering');
+    await _fillAndSaveLine(tester, amount: '1000.00');
+
+    expect(client.createLineCalls, 1);
+    expect(client.lastLineOperationId, isNotEmpty);
+    expect(client.detailCalls, 2);
+    expect(find.text('100.00 USD'), findsOneWidget);
+    expect(
+      find.text('The plan or its status changed. Refresh and retry.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('reuses an operation ID when a line save is retried', (
+    tester,
+  ) async {
+    final plan = _plan(canCreateLine: true);
+    final client = _StaffingPlanClientFake(
+      plans: [plan],
+      initialDetail: plan,
+      createLineError: const HostError(ApiFailure.unavailable),
+      createLineErrorAttempts: 1,
+    );
+    await tester.pumpWidget(_app(client));
+    await tester.pumpAndSettle();
+    await _openAddLine(tester, departmentName: 'Engineering');
+    await _fillAndSaveLine(tester, headcount: '2', amount: '500.00');
+
+    expect(client.createLineCalls, 1);
+    expect(find.text('Retry'), findsOneWidget);
+    await tester.tap(find.text('Retry'));
+    await tester.pumpAndSettle();
+    await _openAddLine(tester, departmentName: 'Engineering');
+    await _fillAndSaveLine(tester, headcount: '2', amount: '500.00');
+
+    expect(client.createLineCalls, 2);
+    expect(client.lineOperationIds, hasLength(2));
+    expect(client.lineOperationIds[0], client.lineOperationIds[1]);
   });
   testWidgets('keeps line creation hidden when only header edit is allowed', (
     tester,

@@ -2,6 +2,8 @@ import 'dart:io';
 
 import 'package:test/test.dart';
 
+import '../lib/src/application/leave_balance_configuration.dart';
+
 String sourceSection(String source, String start, String end) {
   final startAt = source.indexOf(start);
   if (startAt < 0) throw StateError('Missing source start: $start');
@@ -38,6 +40,9 @@ void main() {
           .readAsStringSync();
   final schema = File('../db/migrations/160_leave_consumption_ledger.sql')
       .readAsStringSync();
+  final compatibilityMigration =
+      File('../db/migrations/171_leave_balance_policy_consumption_compatibility.sql')
+          .readAsStringSync();
 
   final decision = sourceSection(
     leaves,
@@ -66,6 +71,37 @@ void main() {
   );
 
   group('T050 atomic leave approval source contract (NOT RUN)', () {
+    test('legacy and explicit consumption policy shapes parse as intended', () {
+      expect(
+        LeaveBalanceRule.parse({'schema_version': 1, 'rules': []}),
+        isEmpty,
+      );
+      expect(
+        () => LeaveBalanceRule.parse({
+          'schema_version': 1,
+          'rules': [],
+          'unexpected': true,
+        }),
+        throwsA(isA<LeaveBalanceConfiguration>()),
+      );
+      expect(
+        LeaveBalanceRule.parse({
+          'schema_version': 1,
+          'consumes_balance': false,
+          'rules': [],
+        }),
+        isEmpty,
+      );
+      expect(
+        () => LeaveBalanceRule.parse({
+          'schema_version': 1,
+          'consumes_balance': true,
+          'rules': [],
+        }),
+        throwsA(isA<LeaveBalanceConfiguration>()),
+      );
+    });
+
     test('approval is one idempotent transaction with a pending row lock', () {
       expect(decision, contains('return operations.apply('));
       expect(decision, contains('mutate: (tx) async {'));
@@ -210,7 +246,8 @@ void main() {
 
     test('each leave type requires an explicit balance policy, independent of pay', () {
       expect(policyConfiguration, contains("'consumes_balance'"));
-      expect(policyConfiguration, contains("configuration['consumes_balance'] is! bool"));
+      expect(policyConfiguration, contains("final value = configuration['consumes_balance']"));
+      expect(policyConfiguration, contains('if (value is! bool)'));
       expect(policyConfiguration, contains('throw const LeaveBalanceConfiguration()'));
       expect(policyPage, contains("'consumes_balance': _consumesBalance"));
       expect(policyPage, contains("value: true,"));
@@ -245,11 +282,11 @@ void main() {
     });
 
     test('unknown policy and missing request policy fail closed before approval', () {
-      expect(policyConfiguration, contains("configuration['consumes_balance'] is! bool"));
-      expect(policyConfiguration, contains('static bool consumesBalance('));
+      expect(policyConfiguration, contains('static bool? consumesBalance('));
+      expect(policyConfiguration, contains('if (value is! bool)'));
       expect(leaveRequest, contains('LeaveBalanceRule.parse(configuration)'));
       expect(
-        leaveRequest,
+        leaves,
         contains('validateConsumptionPolicyWithinTransaction('),
       );
       expect(consumptionPolicyValidation, contains('_policies(tx, company, employee, leaveType)'));
@@ -259,11 +296,55 @@ void main() {
       expect(consumptionPolicyValidation, isNot(contains('previewConsumptionWithinTransaction(')));
       expect(consumptionPolicyValidation, isNot(contains('readScheduleTimelines(')));
       expect(consumptionPolicyValidation, isNot(contains('hr.attendance_period_is_open(')));
-      expectInOrder(leaveRequest, [
+      expectInOrder(leaves, [
         'validateConsumptionPolicyWithinTransaction(',
         'final id = _uuidV4()',
         'INSERT INTO hr.employee_leave',
       ]);
+    });
+
+    test('legacy policy reads remain available but never imply consumption', () {
+      // Policies written before consumes_balance was introduced remain
+      // readable. Their absent flag is UNKNOWN, so approval cannot infer a
+      // debit or silently treat the leave as non-consuming.
+      expect(policyConfiguration, contains('static bool? consumesBalance('));
+      expect(policyConfiguration, contains("final hasExplicitDecision = configuration.containsKey('consumes_balance')"));
+      expect(policyConfiguration, contains("? {'schema_version', 'consumes_balance', 'rules'}"));
+      expect(policyConfiguration, contains(": {'schema_version', 'rules'};"));
+      expect(policyConfiguration, contains('if (!hasExplicitDecision) return null;'));
+      expect(policyConfiguration, contains('return null;'));
+      expect(leaveRequest, contains('LeaveBalanceRule.parse(configuration)'));
+      expect(consumptionPolicyValidation, contains('if (consumesBalance == null) throw const LeaveBalanceUnresolved()'));
+      expect(decision, contains('if (policyFlag is! bool) throw const LeaveBalanceUnresolved()'));
+    });
+
+    test('new policy writes require an explicit boolean consumption decision', () {
+      expect(policyConfiguration, contains('static bool? consumesBalance('));
+      expect(leaves, contains('if (LeaveBalanceRule.consumesBalance(configuration) == null)'));
+      expect(policyConfiguration, contains('if (value is! bool)'));
+      expect(policyConfiguration, contains('throw const LeaveBalanceConfiguration()'));
+    });
+
+    test('171 preserves legacy rows and enforces explicit new policy shape', () {
+      expect(compatibilityMigration, contains('ADD CONSTRAINT company_leave_balance_policy_consumption_explicit'));
+      expect(compatibilityMigration, contains("configuration ?& ARRAY['schema_version','rules','consumes_balance']"));
+      expect(compatibilityMigration, contains("configuration - ARRAY['schema_version','rules','consumes_balance'] = '{}'::jsonb"));
+      expect(compatibilityMigration, contains('CASE\n      WHEN jsonb_typeof(configuration) = \'object\''));
+      expect(compatibilityMigration, contains("WHEN jsonb_typeof(configuration) = 'object' THEN\n        CASE"));
+      expect(compatibilityMigration, contains("WHEN jsonb_typeof(configuration->'rules') = 'array'"));
+      expect(compatibilityMigration, contains("jsonb_typeof(configuration->'consumes_balance') = 'boolean'"));
+      expect(compatibilityMigration, contains("CASE configuration->>'consumes_balance'"));
+      expect(compatibilityMigration, contains("WHEN 'true' THEN jsonb_array_length(configuration->'rules') > 0"));
+      expect(compatibilityMigration, contains("jsonb_array_length(configuration->'rules') > 0"));
+      expect(compatibilityMigration, contains("jsonb_array_length(configuration->'rules') = 0"));
+      expect(compatibilityMigration, contains('END) IS TRUE'));
+      expect(compatibilityMigration, isNot(contains('jsonb_object_length')));
+      expect(compatibilityMigration, contains(') NOT VALID;'));
+      expect(compatibilityMigration, contains('reserved migration 179'));
+      expect(compatibilityMigration, contains('before T052 migration 163 is merged'));
+      expect(compatibilityMigration, contains('does not replace or relax that validator'));
+      expect(compatibilityMigration, isNot(contains('GRANT')));
+      expect(compatibilityMigration, isNot(contains('FROM PUBLIC')));
     });
   });
 }

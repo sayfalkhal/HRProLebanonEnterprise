@@ -206,6 +206,15 @@ class _LeaveBalancePolicyPageState
       });
       return;
     }
+    if (_consumesBalance == true && _rules.isEmpty) {
+      setState(() => _error = _balancePolicyText(
+            context,
+            'أضف قاعدة رصيد واحدة على الأقل لهذا النوع.',
+            'Add at least one balance rule for this leave type.',
+            'Ajoutez au moins une règle de solde pour ce type de congé.',
+          ));
+      return;
+    }
     final token = ref.read(sessionProvider);
     if (token == null ||
         _leaveType == null ||
@@ -261,15 +270,23 @@ class _LeaveBalancePolicyPageState
       _pendingConfiguration = null;
       _pendingIdempotencyKey = null;
       await _load();
-    } catch (_) {
+    } catch (error) {
       if (mounted) {
         setState(
-          () => _error = _balancePolicyText(
-            context,
-            'تعذّر حفظ نسخة السياسة. تحقق من الصلاحيات وتاريخ السريان.',
-            'Could not save the policy version. Check access and effective date.',
-            'Impossible d’enregistrer la version. Vérifiez les droits et la date d’effet.',
-          ),
+          () => _error = error is HostError &&
+                  error.reason == ApiFailure.conflict
+              ? _balancePolicyText(
+                  context,
+                  'تعارضت نسخة السياسة مع سجل النسخ. حدّث السجل واختر تاريخ سريان غير متعارض.',
+                  'This policy version conflicts with its history. Refresh the history and choose a non-conflicting effective date.',
+                  'Cette version entre en conflit avec l’historique. Actualisez l’historique et choisissez une date d’effet sans conflit.',
+                )
+              : _balancePolicyText(
+                  context,
+                  'تعذّر حفظ نسخة السياسة. تحقق من الصلاحيات وتاريخ السريان.',
+                  'Could not save the policy version. Check access and effective date.',
+                  'Impossible d’enregistrer la version. Vérifiez les droits et la date d’effet.',
+                ),
         );
       }
     } finally {
@@ -1180,8 +1197,8 @@ class _LeaveBalancePolicyPageState
                     ),
                     const SizedBox(height: 12),
                     DropdownButtonFormField<bool>(
-                      key: const ValueKey(
-                        'leave-balance-policy-consumes-balance',
+                      key: ValueKey(
+                        'leave-balance-policy-consumes-balance-${_leaveType ?? 'none'}',
                       ),
                       initialValue: _consumesBalance,
                       decoration: InputDecoration(
@@ -1240,7 +1257,6 @@ class _LeaveBalancePolicyPageState
                           : null,
                     ),
                     if (_consumesBalance == true) ...[
-                    const SizedBox(height: 12),
                     Row(
                       children: [
                         Expanded(
@@ -1296,14 +1312,12 @@ class _LeaveBalancePolicyPageState
                     if (_consumesBalance == false)
                       Padding(
                         padding: const EdgeInsets.only(top: 12),
-                        child: Text(
-                          _balancePolicyText(
-                            context,
-                            'لن يُسجل خصم أو تخصيص رصيد لهذا النوع. سياسة الأجر تُدار منفصلة.',
-                            'No balance debit or allocation will be recorded for this type. Pay policy is configured separately.',
-                            'Aucune déduction ni affectation de solde ne sera enregistrée pour ce type. La rémunération est configurée séparément.',
-                          ),
-                        ),
+                        child: Text(_balancePolicyText(
+                          context,
+                          'لن يُسجل خصم أو تخصيص رصيد لهذا النوع. سياسة الأجر تُدار منفصلة.',
+                          'No balance debit or allocation will be recorded for this type. Pay policy is configured separately.',
+                          'Aucune déduction ni affectation de solde ne sera enregistrée pour ce type. La rémunération est configurée séparément.',
+                        )),
                       ),
                     const SizedBox(height: 16),
                     Align(
