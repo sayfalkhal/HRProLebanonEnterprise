@@ -29,12 +29,16 @@ class EmployeeLoansDialog extends ConsumerStatefulWidget {
     required this.company,
     required this.employee,
     required this.canManage,
+    this.canRecordPayrollCollection = false,
+    this.canApprovePayrollCollection = false,
     super.key,
   });
 
   final Company company;
   final EmployeeRecord employee;
   final bool canManage;
+  final bool canRecordPayrollCollection;
+  final bool canApprovePayrollCollection;
 
   @override
   ConsumerState<EmployeeLoansDialog> createState() =>
@@ -164,6 +168,44 @@ class _EmployeeLoansDialogState extends ConsumerState<EmployeeLoansDialog> {
       ),
     );
     if (paid == true && mounted) await _load();
+  }
+
+  Future<void> _recordPayrollEvidence(
+    Map<String, dynamic> loan,
+    Map<String, dynamic> installment,
+  ) async {
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (_) => _PayrollCollectionEvidenceDialog(
+        company: widget.company,
+        employee: widget.employee,
+        loan: loan,
+        installment: installment,
+      ),
+    );
+    if (saved == true && mounted) await _load();
+  }
+
+  Future<void> _approvePayrollEvidence() async {
+    final approved = await showDialog<bool>(
+      context: context,
+      builder: (_) => _PayrollCollectionDecisionDialog(
+        company: widget.company,
+        approve: true,
+      ),
+    );
+    if (approved == true && mounted) await _load();
+  }
+
+  Future<void> _reversePayrollEvidence() async {
+    final reversed = await showDialog<bool>(
+      context: context,
+      builder: (_) => _PayrollCollectionDecisionDialog(
+        company: widget.company,
+        approve: false,
+      ),
+    );
+    if (reversed == true && mounted) await _load();
   }
 
   Future<void> _history(Map<String, dynamic> loan) async {
@@ -314,8 +356,16 @@ class _EmployeeLoansDialogState extends ConsumerState<EmployeeLoansDialog> {
                     itemBuilder: (context, index) => _LoanCard(
                       loan: _items[index],
                       canManage: widget.canManage,
+                      canRecordPayrollCollection:
+                          widget.canRecordPayrollCollection,
+                      canApprovePayrollCollection:
+                          widget.canApprovePayrollCollection,
                       onStatus: (status) => _status(_items[index], status),
                       onPay: () => _pay(_items[index]),
+                      onRecordCollection: (installment) =>
+                          _recordPayrollEvidence(_items[index], installment),
+                      onApproveCollection: _approvePayrollEvidence,
+                      onReverseCollection: _reversePayrollEvidence,
                       onHistory: () => _history(_items[index]),
                     ),
                   ),
@@ -356,15 +406,25 @@ class _LoanCard extends StatelessWidget {
   const _LoanCard({
     required this.loan,
     required this.canManage,
+    required this.canRecordPayrollCollection,
+    required this.canApprovePayrollCollection,
     required this.onStatus,
     required this.onPay,
+    required this.onRecordCollection,
+    required this.onApproveCollection,
+    required this.onReverseCollection,
     required this.onHistory,
   });
 
   final Map<String, dynamic> loan;
   final bool canManage;
+  final bool canRecordPayrollCollection;
+  final bool canApprovePayrollCollection;
   final ValueChanged<String> onStatus;
   final VoidCallback onPay;
+  final ValueChanged<Map<String, dynamic>> onRecordCollection;
+  final VoidCallback onApproveCollection;
+  final VoidCallback onReverseCollection;
   final VoidCallback onHistory;
 
   @override
@@ -456,6 +516,20 @@ class _LoanCard extends StatelessWidget {
                       '${_loanText(context, 'المتبقي', 'Remaining', 'Restant')}: $currency ${item['remaining']}',
                       textDirection: TextDirection.ltr,
                     ),
+                    trailing: canRecordPayrollCollection &&
+                            status == 'approved' &&
+                            item['remaining'] == item['amount']
+                        ? IconButton(
+                            tooltip: _loanText(
+                              context,
+                              'إثبات التحصيل من مسير الرواتب',
+                              'Record payroll collection evidence',
+                              'Enregistrer la preuve de retenue',
+                            ),
+                            onPressed: () => onRecordCollection(item),
+                            icon: const Icon(Icons.receipt_long_outlined),
+                          )
+                        : null,
                   ),
                 for (final item in payments)
                   ListTile(
@@ -511,6 +585,32 @@ class _LoanCard extends StatelessWidget {
                       ),
                     ),
                   ),
+                if (canApprovePayrollCollection)
+                  OutlinedButton.icon(
+                    onPressed: onApproveCollection,
+                    icon: const Icon(Icons.verified_outlined),
+                    label: Text(
+                      _loanText(
+                        context,
+                        'مطابقة واعتماد إثبات التحصيل',
+                        'Match and approve collection evidence',
+                        'Vérifier et approuver la preuve',
+                      ),
+                    ),
+                  ),
+                if (canApprovePayrollCollection)
+                  TextButton.icon(
+                    onPressed: onReverseCollection,
+                    icon: const Icon(Icons.undo),
+                    label: Text(
+                      _loanText(
+                        context,
+                        'عكس تحصيل معتمد',
+                        'Reverse approved collection',
+                        'Annuler un recouvrement approuvé',
+                      ),
+                    ),
+                  ),
               ],
             ),
           ],
@@ -521,6 +621,12 @@ class _LoanCard extends StatelessWidget {
 
   String _paymentMethod(BuildContext context, String method) =>
       switch (method) {
+        'payroll' => _loanText(
+          context,
+          'تحصيل عبر مسير الرواتب',
+          'Payroll collection',
+          'Retenue sur paie',
+        ),
         'cash' => _loanText(context, 'نقداً', 'Cash', 'Espèces'),
         'bank' => _loanText(
           context,
@@ -530,6 +636,293 @@ class _LoanCard extends StatelessWidget {
         ),
         _ => _loanText(context, 'أخرى', 'Other', 'Autre'),
       };
+}
+
+class _PayrollCollectionEvidenceDialog extends ConsumerStatefulWidget {
+  const _PayrollCollectionEvidenceDialog({
+    required this.company,
+    required this.employee,
+    required this.loan,
+    required this.installment,
+  });
+
+  final Company company;
+  final EmployeeRecord employee;
+  final Map<String, dynamic> loan;
+  final Map<String, dynamic> installment;
+
+  @override
+  ConsumerState<_PayrollCollectionEvidenceDialog> createState() =>
+      _PayrollCollectionEvidenceDialogState();
+}
+
+class _PayrollCollectionEvidenceDialogState
+    extends ConsumerState<_PayrollCollectionEvidenceDialog> {
+  final _run = TextEditingController();
+  final _line = TextEditingController();
+  final _payment = TextEditingController();
+  final _reference = TextEditingController();
+  bool _saving = false;
+
+  @override
+  void dispose() {
+    _run.dispose();
+    _line.dispose();
+    _payment.dispose();
+    _reference.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final token = ref.read(sessionProvider);
+    final lineNo = int.tryParse(_line.text.trim());
+    final run = _run.text.trim();
+    final payment = _payment.text.trim();
+    final reference = _reference.text.trim();
+    if (token == null ||
+        lineNo == null ||
+        lineNo < 1 ||
+        run.isEmpty ||
+        payment.isEmpty ||
+        reference.isEmpty) {
+      return;
+    }
+    setState(() => _saving = true);
+    try {
+      await ref.read(hostProvider).recordPayrollLoanCollectionEvidence(
+        token,
+        widget.company.id,
+        run,
+        widget.employee.id,
+        widget.loan['id'] as String,
+        widget.installment['id'] as String,
+        lineNo,
+        payment,
+        widget.loan['currency'] as String,
+        widget.installment['amount'] as String,
+        reference,
+        newOperationId(),
+      );
+      if (mounted) Navigator.pop(context, true);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              _loanText(
+                context,
+                'تعذر حفظ إثبات التحصيل. تحقق من المسير والقسط والدفعة والصلاحية.',
+                'Could not record evidence. Check the run, installment, payment and access.',
+                'Impossible d’enregistrer la preuve. Vérifiez le bulletin, l’échéance, le paiement et l’accès.',
+              ),
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text(
+      _loanText(
+        context,
+        'تسجيل إثبات تحصيل القسط',
+        'Record installment collection evidence',
+        'Enregistrer la preuve de recouvrement',
+      ),
+    ),
+    content: SizedBox(
+      width: 480,
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              '${widget.loan['currency']} ${widget.installment['amount']} · ${widget.installment['due_on']}',
+              textDirection: TextDirection.ltr,
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _run,
+              decoration: InputDecoration(
+                labelText: _loanText(context, 'معرف مسير الرواتب', 'Payroll run ID', 'ID du bulletin'),
+              ),
+            ),
+            TextField(
+              controller: _line,
+              keyboardType: TextInputType.number,
+              decoration: InputDecoration(
+                labelText: _loanText(context, 'رقم بند الراتب المجمد', 'Frozen payroll line number', 'Numéro de ligne figée'),
+              ),
+            ),
+            TextField(
+              controller: _payment,
+              decoration: InputDecoration(
+                labelText: _loanText(context, 'معرف دفعة الرواتب', 'Payroll payment ID', 'ID du paiement'),
+              ),
+            ),
+            TextField(
+              controller: _reference,
+              decoration: InputDecoration(
+                labelText: _loanText(context, 'مرجع إثبات التحصيل', 'Collection evidence reference', 'Référence de preuve'),
+                helperText: _loanText(
+                  context,
+                  'سيُحفظ بصمة SHA-256 للمرجع.',
+                  'Only a SHA-256 fingerprint of the reference is stored.',
+                  'Seule l’empreinte SHA-256 de la référence est conservée.',
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: _saving ? null : () => Navigator.pop(context, false),
+        child: Text(_loanText(context, 'إلغاء', 'Cancel', 'Annuler')),
+      ),
+      FilledButton(
+        onPressed: _saving ? null : _save,
+        child: Text(_loanText(context, 'تسجيل', 'Record', 'Enregistrer')),
+      ),
+    ],
+  );
+}
+
+class _PayrollCollectionDecisionDialog extends ConsumerStatefulWidget {
+  const _PayrollCollectionDecisionDialog({
+    required this.company,
+    required this.approve,
+  });
+
+  final Company company;
+  final bool approve;
+
+  @override
+  ConsumerState<_PayrollCollectionDecisionDialog> createState() =>
+      _PayrollCollectionDecisionDialogState();
+}
+
+class _PayrollCollectionDecisionDialogState
+    extends ConsumerState<_PayrollCollectionDecisionDialog> {
+  final _run = TextEditingController();
+  final _evidence = TextEditingController();
+  final _reason = TextEditingController();
+  bool _saving = false;
+
+  @override
+  void dispose() {
+    _run.dispose();
+    _evidence.dispose();
+    _reason.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    final token = ref.read(sessionProvider);
+    final run = _run.text.trim();
+    final evidence = _evidence.text.trim();
+    final reason = _reason.text.trim();
+    if (token == null || run.isEmpty || evidence.isEmpty ||
+        (!widget.approve && reason.isEmpty)) {
+      return;
+    }
+    setState(() => _saving = true);
+    try {
+      final host = ref.read(hostProvider);
+      if (widget.approve) {
+        await host.approvePayrollLoanCollectionEvidence(
+          token,
+          widget.company.id,
+          run,
+          evidence,
+          newOperationId(),
+        );
+      } else {
+        await host.reversePayrollLoanCollection(
+          token,
+          widget.company.id,
+          run,
+          evidence,
+          reason,
+          newOperationId(),
+        );
+      }
+      if (mounted) Navigator.pop(context, true);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              _loanText(
+                context,
+                'تعذر إتمام الإجراء. تحقق من معرف الإثبات والمسير والصلاحية.',
+                'The action failed. Check the evidence ID, run and permission.',
+                'Échec de l’opération. Vérifiez la preuve, le bulletin et l’accès.',
+              ),
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text(
+      widget.approve
+          ? _loanText(context, 'مطابقة واعتماد التحصيل', 'Match and approve collection', 'Vérifier et approuver le recouvrement')
+          : _loanText(context, 'عكس التحصيل', 'Reverse collection', 'Annuler le recouvrement'),
+    ),
+    content: SizedBox(
+      width: 480,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          TextField(
+            controller: _run,
+            decoration: InputDecoration(
+              labelText: _loanText(context, 'معرف مسير الرواتب', 'Payroll run ID', 'ID du bulletin'),
+            ),
+          ),
+          TextField(
+            controller: _evidence,
+            decoration: InputDecoration(
+              labelText: _loanText(context, 'معرف إثبات التحصيل', 'Evidence ID', 'ID de preuve'),
+            ),
+          ),
+          if (!widget.approve)
+            TextField(
+              controller: _reason,
+              maxLines: 3,
+              decoration: InputDecoration(
+                labelText: _loanText(context, 'سبب العكس المدقق', 'Audited reversal reason', 'Motif d’annulation audité'),
+              ),
+            ),
+        ],
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: _saving ? null : () => Navigator.pop(context, false),
+        child: Text(_loanText(context, 'إلغاء', 'Cancel', 'Annuler')),
+      ),
+      FilledButton(
+        onPressed: _saving ? null : _submit,
+        child: Text(
+          widget.approve
+              ? _loanText(context, 'مطابقة واعتماد', 'Match and approve', 'Vérifier et approuver')
+              : _loanText(context, 'عكس', 'Reverse', 'Annuler'),
+        ),
+      ),
+    ],
+  );
 }
 
 class _LoanRequestDialog extends ConsumerStatefulWidget {

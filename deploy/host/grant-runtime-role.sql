@@ -431,3 +431,31 @@ GRANT EXECUTE ON FUNCTION
   hr.recruitment_offer_access(uuid,uuid,text),
   hr.recruitment_offer_lifecycle_enabled() TO hrpro_api;
 
+-- T076 payroll loan collection evidence (migration 181). Evidence and
+-- approvals are append-only; only the active settlement projection can be
+-- removed, and the database requires an audited reversal before deletion.
+DO $$
+BEGIN
+  IF to_regclass('hr.employee_loan_installment') IS NOT NULL THEN
+    EXECUTE 'GRANT SELECT, INSERT ON hr.employee_loan_installment TO hrpro_api';
+    EXECUTE 'REVOKE UPDATE, DELETE ON hr.employee_loan_installment FROM hrpro_api';
+  END IF;
+  IF to_regclass('hr.payroll_loan_collection_evidence') IS NOT NULL THEN
+    EXECUTE 'GRANT SELECT, INSERT ON hr.payroll_loan_collection_evidence TO hrpro_api';
+    EXECUTE 'REVOKE UPDATE, DELETE ON hr.payroll_loan_collection_evidence FROM hrpro_api';
+  END IF;
+  IF to_regclass('hr.payroll_loan_collection_approval') IS NOT NULL THEN
+    EXECUTE 'GRANT SELECT, INSERT ON hr.payroll_loan_collection_approval TO hrpro_api';
+    EXECUTE 'REVOKE UPDATE, DELETE ON hr.payroll_loan_collection_approval FROM hrpro_api';
+  END IF;
+  IF to_regclass('hr.payroll_loan_collection_settlement') IS NOT NULL THEN
+    EXECUTE 'GRANT SELECT, INSERT, DELETE ON hr.payroll_loan_collection_settlement TO hrpro_api';
+    EXECUTE 'REVOKE UPDATE ON hr.payroll_loan_collection_settlement FROM hrpro_api';
+  END IF;
+  IF to_regclass('hr.payroll_loan_collection_reversal') IS NOT NULL THEN
+    EXECUTE 'GRANT SELECT, INSERT ON hr.payroll_loan_collection_reversal TO hrpro_api';
+    EXECUTE 'REVOKE UPDATE, DELETE ON hr.payroll_loan_collection_reversal FROM hrpro_api';
+  END IF;
+END
+$$;
+

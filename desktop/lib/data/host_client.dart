@@ -4878,6 +4878,74 @@ class HostClient {
         .toList();
   }
 
+  Future<Map<String, dynamic>> recordPayrollLoanCollectionEvidence(
+    String token,
+    String company,
+    String run,
+    String employeeId,
+    String loanId,
+    String installmentId,
+    int lineNo,
+    String paymentId,
+    String currency,
+    String amount,
+    String evidenceReference,
+    String operation,
+  ) async {
+    final body = await _request(
+      'POST',
+      '/v1/companies/$company/payroll/runs/$run/loan-collections',
+      token: token,
+      body: {
+        'employee_id': employeeId,
+        'loan_id': loanId,
+        'installment_id': installmentId,
+        'line_no': lineNo,
+        'payment_id': paymentId,
+        'currency': currency,
+        'amount': amount,
+        'evidence_reference': evidenceReference,
+      },
+      headers: {'x-operation-id': operation},
+    );
+    return Map<String, dynamic>.from(body['evidence'] as Map);
+  }
+
+  Future<Map<String, dynamic>> approvePayrollLoanCollectionEvidence(
+    String token,
+    String company,
+    String run,
+    String evidenceId,
+    String operation,
+  ) async {
+    final body = await _request(
+      'POST',
+      '/v1/companies/$company/payroll/runs/$run/loan-collections/$evidenceId/approve',
+      token: token,
+      body: const <String, Object?>{},
+      headers: {'x-operation-id': operation},
+    );
+    return Map<String, dynamic>.from(body['settlement'] as Map);
+  }
+
+  Future<Map<String, dynamic>> reversePayrollLoanCollection(
+    String token,
+    String company,
+    String run,
+    String evidenceId,
+    String reason,
+    String operation,
+  ) async {
+    final body = await _request(
+      'POST',
+      '/v1/companies/$company/payroll/runs/$run/loan-collections/$evidenceId/reverse',
+      token: token,
+      body: {'reason': reason},
+      headers: {'x-operation-id': operation},
+    );
+    return Map<String, dynamic>.from(body['reversal'] as Map);
+  }
+
   Future<EmployeeExpenseClaimsDirectory> employeeExpenseClaims(
     String token,
     String company,
