@@ -31,16 +31,6 @@ GRANT EXECUTE ON FUNCTION hr.leave_balance_policies_for_employee(
 REVOKE UPDATE, DELETE ON hr.employee_leave_balance_ledger,
   hr.employee_leave_balance_opening_request,
   hr.employee_leave_balance_opening_review FROM hrpro_api;
--- T048/T051 append-only leave consumption and reversal records.
-GRANT SELECT, INSERT ON hr.employee_leave_consumption_ledger,
-  hr.employee_leave_balance_debit_link,
-  hr.employee_leave_balance_lot_allocation_reversal TO hrpro_api;
-GRANT SELECT ON hr.employee_leave_balance_lot_allocation_net TO hrpro_api;
-GRANT EXECUTE ON FUNCTION hr.leave_approval_is_non_consuming(
-  uuid,uuid,uuid,integer) TO hrpro_api;
-REVOKE UPDATE, DELETE ON hr.employee_leave_consumption_ledger,
-  hr.employee_leave_balance_debit_link,
-  hr.employee_leave_balance_lot_allocation_reversal FROM hrpro_api;
 GRANT SELECT,INSERT ON hr.expense_claim,hr.expense_claim_revision,
   hr.expense_claim_event TO hrpro_api;
 GRANT UPDATE(status,version,current_revision,updated_at) ON hr.expense_claim
@@ -165,6 +155,40 @@ GRANT SELECT, INSERT ON hr.company_nssf_deduction_policy TO hrpro_api;
 GRANT SELECT, INSERT ON hr.company_payroll_income_tax_policy,
   hr.company_payroll_tax_fx_rate TO hrpro_api;
 GRANT SELECT, INSERT ON hr.payroll_run_income_tax_snapshot TO hrpro_api;
+-- T064 input snapshots are optional on databases predating migration 164.
+DO $$
+BEGIN
+  IF to_regclass('hr.payroll_run_input_snapshot') IS NOT NULL THEN
+    EXECUTE 'GRANT SELECT, INSERT ON hr.payroll_run_input_snapshot TO hrpro_api';
+    EXECUTE 'REVOKE UPDATE, DELETE ON hr.payroll_run_input_snapshot FROM hrpro_api';
+  END IF;
+END
+$$;
+-- T051 reversal records are optional until migration 161 is applied. Bootstrap
+-- roles are created after migrations, so apply the same least-privilege grants
+-- here for fresh installations.
+DO $$
+BEGIN
+  IF to_regclass('hr.employee_leave_consumption_ledger') IS NOT NULL THEN
+    EXECUTE 'GRANT SELECT, INSERT ON hr.employee_leave_consumption_ledger TO hrpro_api';
+    EXECUTE 'REVOKE UPDATE, DELETE ON hr.employee_leave_consumption_ledger FROM hrpro_api';
+  END IF;
+  IF to_regclass('hr.employee_leave_balance_debit_link') IS NOT NULL THEN
+    EXECUTE 'GRANT SELECT, INSERT ON hr.employee_leave_balance_debit_link TO hrpro_api';
+    EXECUTE 'REVOKE UPDATE, DELETE ON hr.employee_leave_balance_debit_link FROM hrpro_api';
+  END IF;
+  IF to_regclass('hr.employee_leave_balance_lot_allocation_reversal') IS NOT NULL THEN
+    EXECUTE 'GRANT SELECT, INSERT ON hr.employee_leave_balance_lot_allocation_reversal TO hrpro_api';
+    EXECUTE 'REVOKE UPDATE, DELETE ON hr.employee_leave_balance_lot_allocation_reversal FROM hrpro_api';
+  END IF;
+  IF to_regclass('hr.employee_leave_balance_lot_allocation_net') IS NOT NULL THEN
+    EXECUTE 'GRANT SELECT ON hr.employee_leave_balance_lot_allocation_net TO hrpro_api';
+  END IF;
+  IF to_regprocedure('hr.leave_approval_is_non_consuming(uuid,uuid,uuid,integer)') IS NOT NULL THEN
+    EXECUTE 'GRANT EXECUTE ON FUNCTION hr.leave_approval_is_non_consuming(uuid,uuid,uuid,integer) TO hrpro_api';
+  END IF;
+END
+$$;
 GRANT SELECT, INSERT ON hr.payroll_run_correction TO hrpro_api;
 GRANT UPDATE(status,decided_by,decision_operation,decided_at,corrective_run_id)
   ON hr.payroll_run_correction TO hrpro_api;
@@ -347,4 +371,42 @@ GRANT EXECUTE ON FUNCTION hr.employee_shift_user_has_scope_permission(uuid,uuid,
   hr.employee_shift_request_apply_allowed(uuid,uuid),
   hr.complete_employee_shift_request_apply(uuid,uuid),
   hr.end_employee_shift_request_apply(uuid,uuid) TO hrpro_api;
+
+-- F14 onboarding templates and progress (migrations 173/177).
+-- Keep status updates column-scoped; task/event history remains append-only.
+GRANT SELECT, INSERT ON hr.employee_onboarding_template TO hrpro_api;
+REVOKE UPDATE ON hr.employee_onboarding_template FROM hrpro_api;
+GRANT UPDATE(name,status,version,updated_by,updated_at,archived_at)
+  ON hr.employee_onboarding_template TO hrpro_api;
+GRANT SELECT, INSERT ON hr.employee_onboarding_template_step,
+  hr.employee_onboarding, hr.employee_onboarding_task TO hrpro_api;
+REVOKE UPDATE ON hr.employee_onboarding, hr.employee_onboarding_task
+  FROM hrpro_api;
+GRANT UPDATE(status,version,updated_at)
+  ON hr.employee_onboarding, hr.employee_onboarding_task TO hrpro_api;
+GRANT SELECT ON hr.employee_onboarding_event TO hrpro_api;
+REVOKE INSERT, UPDATE, DELETE ON hr.employee_onboarding_event FROM hrpro_api;
+REVOKE UPDATE, DELETE ON hr.employee_onboarding_template_step FROM hrpro_api;
+REVOKE DELETE ON hr.employee_onboarding_template,
+  hr.employee_onboarding, hr.employee_onboarding_task FROM hrpro_api;
+
+-- F12 internal offer workflow (migrations 149/151/153/168).
+-- Keep terms mutable only through the versioned workflow columns. The
+-- lifecycle gate remains inaccessible; this grants only its read helper.
+GRANT SELECT, UPDATE(status) ON hr.recruitment_request TO hrpro_api;
+GRANT SELECT ON hr.recruitment_candidate_invitation TO hrpro_api;
+GRANT SELECT, INSERT ON hr.recruitment_offer TO hrpro_api;
+REVOKE UPDATE, DELETE ON hr.recruitment_offer FROM hrpro_api;
+GRANT UPDATE(salary_amount,salary_currency,pay_period,expected_start_date,
+  expires_at,status,approved_by,approved_at,version,last_change_kind,
+  last_changed_by,last_operation,updated_at)
+  ON hr.recruitment_offer TO hrpro_api;
+GRANT SELECT, INSERT ON hr.recruitment_offer_event TO hrpro_api;
+REVOKE UPDATE, DELETE ON hr.recruitment_offer_event FROM hrpro_api;
+GRANT EXECUTE ON FUNCTION
+  hr.recruitment_request_has_access(uuid,uuid,text),
+  hr.recruitment_request_branch_scope(uuid,uuid,text),
+  hr.recruitment_candidate_invitation_access(uuid,uuid,text),
+  hr.recruitment_offer_access(uuid,uuid,text),
+  hr.recruitment_offer_lifecycle_enabled() TO hrpro_api;
 

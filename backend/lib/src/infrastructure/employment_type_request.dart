@@ -128,6 +128,7 @@ final class EmploymentTypeRequest {
         return true;
       }
       final body = await _body(request);
+      _expectKeys(body, const {'employment_type_id', 'effective_from'});
       final employmentType = body['employment_type_id'];
       if (employmentType is! String ||
           !RegExp('^$directoryUuid$', caseSensitive: false).hasMatch(employmentType)) {
@@ -169,6 +170,13 @@ final class EmploymentTypeRequest {
 
   Future<Map<String, String>> _fields(HttpRequest request) async {
     final body = await _body(request);
+    _expectKeys(body, const {
+      'code',
+      'classification',
+      'name_ar',
+      'name_en',
+      'name_fr',
+    });
     String text(String key, int max) {
       final value = body[key];
       if (value is! String ||
@@ -200,6 +208,13 @@ final class EmploymentTypeRequest {
       'name_en': text('name_en', 160),
       'name_fr': text('name_fr', 160),
     };
+  }
+
+  void _expectKeys(Map<String, dynamic> body, Set<String> expected) {
+    if (body.keys.toSet().difference(expected).isNotEmpty ||
+        expected.difference(body.keys.toSet()).isNotEmpty) {
+      throw const FormatException('Unexpected request fields');
+    }
   }
 
   String _date(Object? value) {

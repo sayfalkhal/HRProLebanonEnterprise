@@ -517,9 +517,9 @@ class _ShiftReviewQueueTabState extends ConsumerState<_ShiftReviewQueueTab> {
     padding: const EdgeInsets.all(16),
     children: [
       Text(_shiftApprovalText(context,
-        'تعرض هذه القائمة الخطوة التالية المخصصة لك فقط. تتبع الموافقات ترتيب الفروع ثم ترتيب الخطوات داخل كل فرع؛ لا يطبق الجدول قبل اكتمالها جميعاً.',
-        'This queue shows only your next assigned step. Reviews follow branch order, then step order within each branch; schedules apply only after every required approval.',
-        'Cette file affiche uniquement votre prochaine étape. Les révisions suivent l’ordre des succursales puis celui des étapes dans chaque succursale ; le planning ne s’applique qu’après toutes les approbations.',
+        'تعرض هذه القائمة الخطوة التالية المخصصة لك فقط، ولا تعرض الطلبات المرتبطة بهويتك كموظف. تتبع الموافقات ترتيب الفروع ثم ترتيب الخطوات داخل كل فرع؛ لا يطبق الجدول قبل اكتمالها جميعاً.',
+        'This queue shows only your next assigned step and excludes requests involving your employee identity. Reviews follow branch order, then step order within each branch; schedules apply only after every required approval.',
+        'Cette file affiche uniquement votre prochaine étape et exclut les demandes liées à votre identité d’employé. Les révisions suivent l’ordre des succursales puis celui des étapes dans chaque succursale ; le planning ne s’applique qu’après toutes les approbations.',
       )),
       const SizedBox(height: 12),
       Align(

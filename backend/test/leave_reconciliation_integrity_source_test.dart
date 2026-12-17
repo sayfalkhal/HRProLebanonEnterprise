@@ -30,10 +30,19 @@ void main() {
   final reversalMigration = File('../db/migrations/161_leave_reversal_workflow.sql')
       .readAsStringSync();
   final reconciliationMigration =
-      File('../db/migrations/162_leave_carryover_reconciliation.sql')
+      File('../db/migrations/178_leave_carryover_reconciliation.sql')
           .readAsStringSync();
   final policyValidationMigration =
-      File('../db/migrations/163_leave_balance_policy_validation.sql')
+      File('../db/migrations/179_leave_balance_policy_validation.sql')
+          .readAsStringSync();
+  final explicitPolicyMigration =
+      File('../db/migrations/171_leave_balance_policy_consumption_compatibility.sql')
+          .readAsStringSync();
+  final archivedReconciliationMigration =
+      File('../docs/consolidation/archive/branch-cleanup-2026-12-17/superseded-migrations/162_leave_carryover_reconciliation.sql')
+          .readAsStringSync();
+  final archivedPolicyValidationMigration =
+      File('../docs/consolidation/archive/branch-cleanup-2026-12-17/superseded-migrations/163_leave_balance_policy_validation.sql')
           .readAsStringSync();
   final balance = section(
     engine,
@@ -62,6 +71,36 @@ void main() {
   );
 
   group('F28 leave reconciliation source contract', () {
+    test('T050 interim non-consuming receipts require exact history and no accounting rows', () {
+      final nonConsumingProof = section(
+        reconciliationMigration,
+        'CREATE OR REPLACE FUNCTION hr.leave_approval_is_non_consuming(',
+        'REVOKE ALL ON FUNCTION hr.leave_approval_is_non_consuming(uuid,uuid,uuid,integer)',
+      );
+      expect(nonConsumingProof, contains('LANGUAGE plpgsql STABLE SECURITY DEFINER'));
+      expect(nonConsumingProof, contains('SET search_path=pg_catalog,hr'));
+      expect(nonConsumingProof, contains("hr.employee_has_access(p_company,p_employee,'employee.manage')"));
+      expect(nonConsumingProof, contains("hr.employee_has_access(p_company,p_employee,'employee.read_sensitive')"));
+      expect(nonConsumingProof, contains('(h.company_id,h.employee_id,h.leave_id,h.version)='));
+      expect(nonConsumingProof, contains('receipt.company_id=h.company_id AND receipt.user_id=h.user_id'));
+      expect(nonConsumingProof, contains("receipt.permission='employee.manage'"));
+      expect(nonConsumingProof, contains('receipt.received_at=h.occurred_at'));
+      expect(nonConsumingProof, contains("lower(receipt.response->>'id')=h.leave_id::text"));
+      expect(nonConsumingProof, contains("receipt.response->>'version'=h.version::text"));
+      expect(nonConsumingProof, contains("jsonb_typeof(receipt.response->'consumes_balance')='boolean'"));
+      expect(nonConsumingProof, contains("receipt.response->>'consumes_balance'='false'"));
+      expect(nonConsumingProof, contains("jsonb_typeof("));
+      expect(nonConsumingProof, contains("receipt.response#>>'{consumption_preview,consumes_balance}'='false'"));
+      expect(nonConsumingProof, contains("NOT (receipt.response ?| ARRAY['consumption_id','balance_ledger_version'])"));
+      expect(nonConsumingProof, contains('NOT EXISTS ('));
+      expect(nonConsumingProof, contains('FROM hr.employee_leave_balance_debit_link debit'));
+      expect(nonConsumingProof, contains('FROM hr.employee_leave_consumption_ledger consumption'));
+      expect(nonConsumingProof, contains("receipt.response#>>'{consumption_preview,quantity}' ~ '^0(\\.0+)?$'"));
+      expect(reconciliationMigration, contains(
+        'REVOKE ALL ON FUNCTION hr.leave_approval_is_non_consuming(uuid,uuid,uuid,integer)',
+      ));
+    });
+
     test('T021 group-dated policy and T047 consumption facts remain in the leave path', () {
       expect(engine, contains('FROM hr.employee_group_assignment'));
       expect(engine, contains('memberOfGroup(rule.selectorId!, date)'));
@@ -177,6 +216,12 @@ void main() {
       expect(reconciliationMigration, contains('sum(a.amount)'));
       expect(reconciliationMigration, isNot(contains(
         'leave reversal crosses an unresolved carryover reset')));
+      expect(reconciliationMigration, contains('expected exactly one T051 restored_amount IN (0,amount) check'));
+      expect(reconciliationMigration, contains('pg_get_constraintdef(c.oid)'));
+      expect(reconciliationMigration, contains('EXECUTE format('));
+      expect(reconciliationMigration, isNot(contains(
+        'DROP CONSTRAINT employee_leave_balance_lot_allocation_reversal_restored_amount_check,',
+      )));
     });
 
     test('a reset with no reduction is allowed only under the dated accrual cap', () {
@@ -229,7 +274,10 @@ void main() {
       expect(policyValidationMigration, contains("'rule_id'"));
       expect(policyValidationMigration, contains('jsonb_typeof'));
       expect(policyValidationMigration, contains('> 256'));
-      expect(policyValidationMigration, contains('jsonb_object_length(p_value) = cardinality(p_keys)'));
+      expect(policyValidationMigration, contains('LANGUAGE plpgsql'));
+      expect(policyValidationMigration, contains("jsonb_typeof(p_value) IS DISTINCT FROM 'object'"));
+      expect(policyValidationMigration, contains('FROM jsonb_object_keys(p_value)'));
+      expect(policyValidationMigration, isNot(contains('jsonb_object_length')));
       expect(policyValidationMigration, contains("p_value - p_keys = '{}'::jsonb"));
       expect(policyValidationMigration, contains('v_rule_id = ANY(v_ids)'));
       expect(policyValidationMigration, contains('v_number::numeric > 1000000'));
@@ -247,6 +295,22 @@ void main() {
         'company_leave_balance_policy_configuration_canonical',
       ));
       expect(policyValidationMigration, contains('NOT VALID'));
+      expect(policyValidationMigration, contains("v_has_consumption_decision := p_configuration ? 'consumes_balance'"));
+      expect(policyValidationMigration, contains("ARRAY['schema_version','consumes_balance','rules']"));
+      expect(policyValidationMigration, contains("ARRAY['schema_version','rules']"));
+      expect(policyValidationMigration, contains("jsonb_typeof(p_configuration->'consumes_balance')"));
+      expect(policyValidationMigration, contains("p_configuration->>'consumes_balance' = 'true'"));
+      expect(policyValidationMigration, contains("p_configuration->>'consumes_balance' = 'false'"));
+      expect(explicitPolicyMigration, contains("configuration ?& ARRAY['schema_version','rules','consumes_balance']"));
+      expect(explicitPolicyMigration, contains(') NOT VALID;'));
+      expect(archivedReconciliationMigration, contains(
+        'DROP CONSTRAINT employee_leave_balance_lot_allocation_reversal_restored_amount_check,',
+      ));
+      expect(archivedPolicyValidationMigration, contains('jsonb_object_length(p_value)'));
+      expect(File('../db/migrations/162_leave_carryover_reconciliation.sql').existsSync(),
+          isFalse);
+      expect(File('../db/migrations/163_leave_balance_policy_validation.sql').existsSync(),
+          isFalse);
       expect(policyValidationMigration, matches(RegExp(
         r'CHECK\s*\(\s*hr\.leave_balance_policy_is_canonical\s*\(\s*configuration\s*,\s*effective_from\s*\)\s*\)',
         caseSensitive: false,

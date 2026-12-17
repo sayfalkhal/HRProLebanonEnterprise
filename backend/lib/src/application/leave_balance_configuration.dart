@@ -58,16 +58,38 @@ final class LeaveBalanceRule {
   static final _decimalPattern = RegExp(r'^(?:0|[1-9][0-9]{0,17})(?:\.[0-9]{1,6})?$');
   static final _signedDecimalPattern = RegExp(r'^-?(?:0|[1-9][0-9]{0,17})(?:\.[0-9]{1,6})?$');
 
+  /// Returns an explicit balance decision, or null for readable legacy data.
+  /// Absence is intentionally unresolved; it must never imply consumption.
+  static bool? consumesBalance(Map<String, dynamic> configuration) {
+    if (configuration.isEmpty) return null;
+    final hasExplicitDecision = configuration.containsKey('consumes_balance');
+    final expectedKeys = hasExplicitDecision
+        ? {'schema_version', 'consumes_balance', 'rules'}
+        : {'schema_version', 'rules'};
+    if (!_keys(configuration, expectedKeys) ||
+        configuration['schema_version'] != 1 ||
+        configuration['rules'] is! List) {
+      throw const LeaveBalanceConfiguration();
+    }
+    if (!hasExplicitDecision) return null;
+    final value = configuration['consumes_balance'];
+    if (value is! bool) throw const LeaveBalanceConfiguration();
+    return value;
+  }
+
   static List<LeaveBalanceRule> parse(Object? value) {
     if (value is! Map<String, dynamic>) throw const LeaveBalanceConfiguration();
     if (value.isEmpty) return const [];
-    if (!_keys(value, {'schema_version', 'rules'}) ||
-        value['schema_version'] != 1 ||
-        value['rules'] is! List) {
+    final consumes = consumesBalance(value);
+    if (value['rules'] is! List) {
       throw const LeaveBalanceConfiguration();
     }
     final rawRules = value['rules'] as List;
-    if (rawRules.length > 256) throw const LeaveBalanceConfiguration();
+    if (rawRules.length > 256 ||
+        (consumes == true && rawRules.isEmpty) ||
+        (consumes == false && rawRules.isNotEmpty)) {
+      throw const LeaveBalanceConfiguration();
+    }
     final ids = <String>{};
     return [
       for (final raw in rawRules)
@@ -298,12 +320,15 @@ final class LeaveBalanceRule {
     List<LeaveBalanceRule> rules, {
     String? priorAnchor,
   }) {
-    final date = DateTime.tryParse('${effectiveFrom}T00:00:00Z');
+    final date = _date(effectiveFrom);
     if (date == null) throw const LeaveBalanceConfiguration();
     final anchor = priorAnchor == null
         ? null
-        : DateTime.tryParse('${priorAnchor}T00:00:00Z');
+        : _date(priorAnchor);
     if (priorAnchor != null && anchor == null) {
+      throw const LeaveBalanceConfiguration();
+    }
+    if (anchor != null && !date.isAfter(anchor)) {
       throw const LeaveBalanceConfiguration();
     }
     for (final rule in rules) {
@@ -317,6 +342,18 @@ final class LeaveBalanceRule {
         throw const LeaveBalanceConfiguration();
       }
     }
+  }
+
+  static DateTime? _date(String value) {
+    if (!RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(value)) return null;
+    final date = DateTime.tryParse('${value}T00:00:00Z');
+    if (date == null ||
+        date.year.toString().padLeft(4, '0') != value.substring(0, 4) ||
+        date.month.toString().padLeft(2, '0') != value.substring(5, 7) ||
+        date.day.toString().padLeft(2, '0') != value.substring(8, 10)) {
+      return null;
+    }
+    return date;
   }
 
   static String _uuid(Object? value) {

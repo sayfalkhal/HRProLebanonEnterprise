@@ -11,6 +11,7 @@ void main() {
       .readAsStringSync();
   final data = File('lib/src/data/leave_consumption_ledger.dart')
       .readAsStringSync();
+  final leaves = File('lib/src/data/employee_leaves.dart').readAsStringSync();
   final sql = _compact(migration);
   final source = _compact(data);
 
@@ -78,11 +79,18 @@ void main() {
       expect(source, contains('cancelledleaveversion'));
     });
 
-    test('replays remain idempotent and reversals reference an earlier consumption', () {
+    test('approval receipts are idempotent and cancellation owns the reversal receipt', () {
+      final cancellation = leaves.substring(
+        leaves.indexOf('Future<Map<String, dynamic>> cancel({'),
+        leaves.indexOf('Future<void> _linkApprovalDebit('),
+      );
+      final reversal = data.substring(
+        data.indexOf('Future<Map<String, dynamic>> reverseConsumption({'),
+        data.indexOf('Future<List<Map<String, dynamic>>> history('),
+      );
       expect(data, contains('IdempotentOperations'));
       expect(source, contains('operations.apply('));
       expect(source, contains("'employee.leave.consumption'"));
-      expect(source, contains("'employee.leave.consumption.reverse'"));
       expect(source, contains('reverses_id'));
       expect(source, contains('event_type'));
       expect(source, contains("'consumption'"));
@@ -94,6 +102,15 @@ void main() {
       expect(source, contains('consumption.isempty'));
       expect(source, contains('reversal_effective_on.compareto(consumedon)<0'));
       expect(source, contains('session?withtransaction'));
+      expect(cancellation, contains("'employee.leave.cancel'"));
+      expect(cancellation, contains('operations.apply('));
+      expect(cancellation, contains('operation: operation'));
+      expect(cancellation, contains('withinTransaction: tx'));
+      expect(cancellation, contains('reverseApprovedLeaveWithinTransaction('));
+      expect(reversal, contains('required Session withinTransaction'));
+      expect(reversal, contains('final tx = withinTransaction'));
+      expect(reversal, isNot(contains('operations.apply(')));
+      expect(reversal, isNot(contains("'employee.leave.consumption.reverse'")));
     });
 
     test('amounts stay decimal strings at the bounded ledger precision', () {

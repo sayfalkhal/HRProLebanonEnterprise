@@ -5,8 +5,20 @@ import 'package:test/test.dart';
 void main() {
   final engine = File('lib/src/data/employee_leave_balance_engine.dart')
       .readAsStringSync();
+  final leaveRequest = File('lib/src/infrastructure/employee_leave_request.dart')
+      .readAsStringSync();
 
   group('F28 contract eligibility source contract (NOT RUN)', () {
+    test('new policy API writes require an explicit balance decision', () {
+      final start = leaveRequest.indexOf("if (request.method == 'POST') {");
+      final end = leaveRequest.indexOf("jsonReply(request.response, 201", start);
+      expect(start, isNonNegative);
+      expect(end, greaterThan(start));
+      final create = leaveRequest.substring(start, end);
+      expect(create, contains('LeaveBalanceRule.consumesBalance(configuration) == null'));
+      expect(create, contains('LeaveBalanceRule.parse(configuration)'));
+    });
+
     test('resolves only this employee contract history as of the accrual date', () {
       final start = engine.indexOf('Future<Map<String, bool?>> _contractEligibilityAsOf(');
       final end = engine.indexOf('Future<_HistoryContext> _readHistory(', start);

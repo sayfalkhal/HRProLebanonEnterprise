@@ -50,6 +50,9 @@ class _LeaveBalancePolicyPageState
   String? _pendingEffectiveFrom;
   String? _pendingIdempotencyKey;
   List<Map<String, dynamic>> _policies = const [];
+  List<EmployeeGroupRecord> _employeeGroups = const [];
+  bool _employeeGroupsUnavailable = false;
+  bool? _consumesBalance;
   var _loadGeneration = 0;
   bool _loading = true;
   bool _saving = false;
@@ -138,10 +141,40 @@ class _LeaveBalancePolicyPageState
           ),
         );
       }
-    } finally {
-      if (mounted && generation == _loadGeneration) {
-        setState(() => _loading = false);
+    }
+    if (_canWrite) {
+      try {
+        final groups = await ref
+            .read(hostProvider)
+            .employeeGroups(token, widget.company.id);
+        if (mounted &&
+            generation == _loadGeneration &&
+            ref.read(sessionProvider) == token) {
+          setState(() {
+            _employeeGroups = groups.items
+                .where((group) => !group.archived)
+                .toList();
+            _employeeGroupsUnavailable = false;
+          });
+        }
+      } catch (_) {
+        if (mounted &&
+            generation == _loadGeneration &&
+            ref.read(sessionProvider) == token) {
+          setState(() {
+            _employeeGroups = const [];
+            _employeeGroupsUnavailable = true;
+          });
+        }
       }
+    } else if (mounted && generation == _loadGeneration) {
+      setState(() {
+        _employeeGroups = const [];
+        _employeeGroupsUnavailable = false;
+      });
+    }
+    if (mounted && generation == _loadGeneration) {
+      setState(() => _loading = false);
     }
   }
 
@@ -173,14 +206,25 @@ class _LeaveBalancePolicyPageState
       });
       return;
     }
+    if (_consumesBalance == true && _rules.isEmpty) {
+      setState(() => _error = _balancePolicyText(
+            context,
+            'أضف قاعدة رصيد واحدة على الأقل لهذا النوع.',
+            'Add at least one balance rule for this leave type.',
+            'Ajoutez au moins une règle de solde pour ce type de congé.',
+          ));
+      return;
+    }
     final token = ref.read(sessionProvider);
     if (token == null ||
         _leaveType == null ||
-        _effectiveFrom == null) {
+        _effectiveFrom == null ||
+        _consumesBalance == null) {
       return;
     }
     final configuration = {
       'schema_version': 1,
+      'consumes_balance': _consumesBalance,
       'rules': [for (final rule in _rules) rule.toJson()],
     };
     final effectiveFrom = _date(_effectiveFrom!);
@@ -218,6 +262,7 @@ class _LeaveBalancePolicyPageState
       _rules.clear();
       _eligibleStateErrors.clear();
       _leaveType = null;
+      _consumesBalance = null;
       _effectiveFrom = null;
       _effectiveDateController.clear();
       _pendingLeaveType = null;
@@ -225,15 +270,23 @@ class _LeaveBalancePolicyPageState
       _pendingConfiguration = null;
       _pendingIdempotencyKey = null;
       await _load();
-    } catch (_) {
+    } catch (error) {
       if (mounted) {
         setState(
-          () => _error = _balancePolicyText(
-            context,
-            'تعذّر حفظ نسخة السياسة. تحقق من الصلاحيات وتاريخ السريان.',
-            'Could not save the policy version. Check access and effective date.',
-            'Impossible d’enregistrer la version. Vérifiez les droits et la date d’effet.',
-          ),
+          () => _error = error is HostError &&
+                  error.reason == ApiFailure.conflict
+              ? _balancePolicyText(
+                  context,
+                  'تعارضت نسخة السياسة مع سجل النسخ. حدّث السجل واختر تاريخ سريان غير متعارض.',
+                  'This policy version conflicts with its history. Refresh the history and choose a non-conflicting effective date.',
+                  'Cette version entre en conflit avec l’historique. Actualisez l’historique et choisissez une date d’effet sans conflit.',
+                )
+              : _balancePolicyText(
+                  context,
+                  'تعذّر حفظ نسخة السياسة. تحقق من الصلاحيات وتاريخ السريان.',
+                  'Could not save the policy version. Check access and effective date.',
+                  'Impossible d’enregistrer la version. Vérifiez les droits et la date d’effet.',
+                ),
         );
       }
     } finally {
@@ -267,6 +320,12 @@ class _LeaveBalancePolicyPageState
       'نوع التوظيف',
       'Employment type',
       'Type d’emploi',
+    ),
+    'employee_group' => _balancePolicyText(
+      context,
+      'مجموعة موظفين',
+      'Employee group',
+      'Groupe de salariés',
     ),
     'days' => _balancePolicyText(context, 'أيام', 'Days', 'Jours'),
     'hours' => _balancePolicyText(context, 'ساعات', 'Hours', 'Heures'),
@@ -549,6 +608,7 @@ class _LeaveBalancePolicyPageState
                 'contract',
                 'grade',
                 'employment_type',
+                'employee_group',
               ],
               onChanged: (value) => setState(() {
                 rule.selectorKind = value;
@@ -557,31 +617,81 @@ class _LeaveBalancePolicyPageState
             ),
             if (selectorKind != null && selectorKind != 'company') ...[
               gap,
-              _ruleTextField(
-                context,
-                key: 'leave-balance-rule-selector-id-${rule.ruleId}',
-                label: _balancePolicyText(
+              if (selectorKind == 'employee_group')
+                DropdownButtonFormField<String>(
+                  key: ValueKey('leave-balance-rule-group-${rule.ruleId}'),
+                  initialValue: _employeeGroups.any(
+                    (group) => group.id == rule.selectorIdController.text,
+                  )
+                      ? rule.selectorIdController.text
+                      : null,
+                  isExpanded: true,
+                  decoration: InputDecoration(
+                    labelText: _balancePolicyText(
+                      context,
+                      'مجموعة الموظفين *',
+                      'Employee group *',
+                      'Groupe de salariés *',
+                    ),
+                    helperText: _employeeGroupsUnavailable
+                        ? _balancePolicyText(
+                            context,
+                            'تعذّر تحميل مجموعات الشركة.',
+                            'Could not load company employee groups.',
+                            'Impossible de charger les groupes de salariés.',
+                          )
+                        : null,
+                  ),
+                  items: [
+                    for (final group in _employeeGroups)
+                      DropdownMenuItem(
+                        value: group.id,
+                        child: Text(
+                          group.name(Localizations.localeOf(context).languageCode),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                  ],
+                  validator: (value) => value == null
+                      ? _balancePolicyText(
+                          context,
+                          'اختر مجموعة موظفين.',
+                          'Select an employee group.',
+                          'Sélectionnez un groupe de salariés.',
+                        )
+                      : null,
+                  onChanged: _saving
+                      ? null
+                      : (value) => setState(() {
+                          rule.selectorIdController.text = value ?? '';
+                        }),
+                )
+              else
+                _ruleTextField(
                   context,
-                  contractTarget ? 'معرّف العقد UUID *' : 'معرّف الهدف UUID *',
-                  contractTarget ? 'Contract UUID *' : 'Target UUID *',
-                  contractTarget ? 'UUID du contrat *' : 'UUID de la cible *',
+                  key: 'leave-balance-rule-selector-id-${rule.ruleId}',
+                  label: _balancePolicyText(
+                    context,
+                    contractTarget ? 'معرّف العقد UUID *' : 'معرّف الهدف UUID *',
+                    contractTarget ? 'Contract UUID *' : 'Target UUID *',
+                    contractTarget ? 'UUID du contrat *' : 'UUID de la cible *',
+                  ),
+                  controller: rule.selectorIdController,
+                  maxLength: 36,
+                  helperText: _balancePolicyText(
+                    context,
+                    contractTarget
+                        ? 'أدخل UUID لعقد موجود. تُحسم الأهلية من أحداث صريحة مؤرخة؛ ولا تُستنتج من حالة العقد.'
+                        : 'يجب أن يكون المعرّف تابعاً للشركة نفسها.',
+                    contractTarget
+                        ? 'Enter an existing contract UUID. Eligibility uses explicit dated events; contract status is not inferred.'
+                        : 'The ID must belong to this company.',
+                    contractTarget
+                        ? 'Saisissez l’UUID d’un contrat existant. L’admissibilité repose sur des événements datés explicites ; le statut du contrat n’est pas déduit.'
+                        : 'L’identifiant doit appartenir à cette entreprise.',
+                  ),
+                  validator: (value) => _uuidValidation(context, value),
                 ),
-                controller: rule.selectorIdController,
-                maxLength: 36,
-                helperText: _balancePolicyText(
-                  context,
-                  contractTarget
-                      ? 'أدخل UUID لعقد موجود. تُحسم الأهلية من أحداث صريحة مؤرخة؛ ولا تُستنتج من حالة العقد.'
-                      : 'يجب أن يكون المعرّف تابعاً للشركة نفسها.',
-                  contractTarget
-                      ? 'Enter an existing contract UUID. Eligibility uses explicit dated events; contract status is not inferred.'
-                      : 'The ID must belong to this company.',
-                  contractTarget
-                      ? 'Saisissez l’UUID d’un contrat existant. L’admissibilité repose sur des événements datés explicites ; le statut du contrat n’est pas déduit.'
-                      : 'L’identifiant doit appartenir à cette entreprise.',
-                ),
-                validator: (value) => _uuidValidation(context, value),
-              ),
             ],
             gap,
             _ruleTextField(
@@ -1039,7 +1149,17 @@ class _LeaveBalancePolicyPageState
                       ],
                       onChanged: _saving
                           ? null
-                          : (value) => setState(() => _leaveType = value),
+                          : (value) => setState(() {
+                              if (_leaveType != value) {
+                                for (final rule in _rules) {
+                                  rule.dispose();
+                                }
+                                _rules.clear();
+                                _eligibleStateErrors.clear();
+                                _consumesBalance = null;
+                              }
+                              _leaveType = value;
+                            }),
                       validator: (value) => value == null
                           ? _balancePolicyText(
                               context,
@@ -1076,6 +1196,67 @@ class _LeaveBalancePolicyPageState
                           : null,
                     ),
                     const SizedBox(height: 12),
+                    DropdownButtonFormField<bool>(
+                      key: ValueKey(
+                        'leave-balance-policy-consumes-balance-${_leaveType ?? 'none'}',
+                      ),
+                      initialValue: _consumesBalance,
+                      decoration: InputDecoration(
+                        labelText: _balancePolicyText(
+                          context,
+                          'هل يستهلك هذا النوع رصيد الإجازات؟ *',
+                          'Does this leave type consume leave balance? *',
+                          'Ce type de congé consomme-t-il le solde ? *',
+                        ),
+                        helperText: _balancePolicyText(
+                          context,
+                          'اختر سياسة الرصيد صراحةً. سياسة الأجر منفصلة ولا تحدد الخصم.',
+                          'Choose the balance policy explicitly. Pay policy is separate and does not determine deductions.',
+                          'Choisissez explicitement la règle de solde. La rémunération est séparée et ne détermine pas la déduction.',
+                        ),
+                      ),
+                      items: [
+                        DropdownMenuItem(
+                          value: true,
+                          child: Text(_balancePolicyText(
+                            context,
+                            'نعم، يستهلك الرصيد',
+                            'Yes, consume balance',
+                            'Oui, consommer le solde',
+                          )),
+                        ),
+                        DropdownMenuItem(
+                          value: false,
+                          child: Text(_balancePolicyText(
+                            context,
+                            'لا، لا يستهلك الرصيد',
+                            'No, do not consume balance',
+                            'Non, ne pas consommer le solde',
+                          )),
+                        ),
+                      ],
+                      onChanged: _saving
+                          ? null
+                          : (value) => setState(() {
+                              if (value == false) {
+                                for (final rule in _rules) {
+                                  rule.dispose();
+                                }
+                                _rules.clear();
+                                _eligibleStateErrors.clear();
+                              }
+                              _consumesBalance = value;
+                            }),
+                      validator: (value) => value == null
+                          ? _balancePolicyText(
+                              context,
+                              'اختر صراحةً هل يستهلك النوع الرصيد.',
+                              'Explicitly choose whether this type consumes balance.',
+                              'Indiquez explicitement si ce type consomme le solde.',
+                            )
+                          : null,
+                    ),
+                    if (_consumesBalance == true) ...[
                     Row(
                       children: [
                         Expanded(
@@ -1127,6 +1308,17 @@ class _LeaveBalancePolicyPageState
                         ),
                       ),
                     for (final rule in _rules) _ruleEditor(context, rule),
+                    ],
+                    if (_consumesBalance == false)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 12),
+                        child: Text(_balancePolicyText(
+                          context,
+                          'لن يُسجل خصم أو تخصيص رصيد لهذا النوع. سياسة الأجر تُدار منفصلة.',
+                          'No balance debit or allocation will be recorded for this type. Pay policy is configured separately.',
+                          'Aucune déduction ni affectation de solde ne sera enregistrée pour ce type. La rémunération est configurée séparément.',
+                        )),
+                      ),
                     const SizedBox(height: 16),
                     Align(
                       alignment: AlignmentDirectional.centerEnd,

@@ -7,6 +7,7 @@ import '../data/branch_record.dart';
 import '../data/attendance_import.dart';
 import '../data/host_client.dart';
 import '../l10n/generated/app_localizations.dart';
+import 'attendance_device_management.dart';
 import 'overtime_decimal.dart';
 
 String _attendanceText(BuildContext context, String ar, String en, String fr) =>
@@ -40,6 +41,20 @@ class _CalendarImportSource {
   final String name;
 }
 
+class _PendingAttendanceDeviceSyncSettings {
+  const _PendingAttendanceDeviceSyncSettings({
+    required this.operationId,
+    required this.automaticSync,
+    required this.intervalMinutes,
+    required this.retryDelaysSeconds,
+  });
+
+  final String operationId;
+  final bool automaticSync;
+  final int intervalMinutes;
+  final List<int> retryDelaysSeconds;
+}
+
 class AttendancePage extends ConsumerStatefulWidget {
   const AttendancePage({required this.company, super.key});
   final Company company;
@@ -55,6 +70,8 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
   List<BranchRecord> _branches = [];
   List<EmploymentTypeRecord> _employmentTypes = [];
   bool _employmentTypesUnavailable = false;
+  List<EmployeeGroupRecord> _employeeGroups = [];
+  bool _employeeGroupsUnavailable = false;
   Map<String, EmployeeBranchCapabilities> _employeeBranchCapabilities = {};
   List<Map<String, dynamic>> _events = [];
   var _eventsHasMore = false;
@@ -79,6 +96,8 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
   List<Map<String, dynamic>> _nightWindows = [];
   final Map<String, List<Map<String, dynamic>>> _deviceMappings = {};
   final Map<String, List<Map<String, dynamic>>> _deviceLogs = {};
+  final Map<String, _PendingAttendanceDeviceSyncSettings>
+  _pendingDeviceSyncSettings = {};
   String? _loadingMappingsFor;
   String? _loadingDeviceLogsFor;
   List<Map<String, dynamic>> _unmapped = [];
@@ -129,7 +148,8 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
   bool get _canShowHolidayCalendar =>
       _canReadSensitive ||
       _holidayRuleBranches.isNotEmpty ||
-      _holidayRuleEmployees.isNotEmpty;
+      _holidayRuleEmployees.isNotEmpty ||
+      _holidayRuleEmployeeGroups.isNotEmpty;
 
   bool get _canManageHolidayRuleContext {
     if (_holidayContext == 'employment_type') {
@@ -137,6 +157,13 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
           _canReadSensitive &&
           _holidayRuleEmploymentTypes.any(
             (type) => type.id == _holidayContextTargetId,
+          );
+    }
+    if (_holidayContext == 'employee_group') {
+      return _canManage &&
+          _canReadSensitive &&
+          _holidayRuleEmployeeGroups.any(
+            (group) => group.id == _holidayContextTargetId,
           );
     }
     if (_holidayContext == 'branch') {
@@ -159,6 +186,16 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
               (type) =>
                   type.companyId == widget.company.id && !type.archived,
             )
+            .toList()
+      : const [];
+
+  List<EmployeeGroupRecord> get _holidayRuleEmployeeGroups =>
+      _canManage && _canReadSensitive
+      ? _employeeGroups
+            .where((group) =>
+                (group.companyId.isEmpty ||
+                    group.companyId == widget.company.id) &&
+                !group.archived)
             .toList()
       : const [];
 
@@ -375,6 +412,8 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
           _branches = [];
           _employmentTypes = [];
           _employmentTypesUnavailable = false;
+          _employeeGroups = [];
+          _employeeGroupsUnavailable = false;
           _employeeBranchCapabilities = {};
           _events = [];
           _eventsHasMore = false;
@@ -433,6 +472,10 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
       _error = null;
       _employees = [];
       _branches = [];
+      _employmentTypes = [];
+      _employmentTypesUnavailable = false;
+      _employeeGroups = [];
+      _employeeGroupsUnavailable = false;
       _employeeBranchCapabilities = {};
       _events = [];
       _eventsHasMore = false;
@@ -479,6 +522,8 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
       final branches = branchDirectory.items.where((b) => !b.archived).toList();
       var employmentTypes = <EmploymentTypeRecord>[];
       var employmentTypesUnavailable = false;
+      var employeeGroups = <EmployeeGroupRecord>[];
+      var employeeGroupsUnavailable = false;
       if (directory.canManage && directory.canReadSensitive) {
         try {
           final typeDirectory = await host.employmentTypes(
@@ -489,6 +534,16 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
         } catch (_) {
           employmentTypes = [];
           employmentTypesUnavailable = true;
+        }
+        try {
+          final groupDirectory = await host.employeeGroups(
+            token,
+            widget.company.id,
+          );
+          employeeGroups = groupDirectory.items;
+        } catch (_) {
+          employeeGroups = [];
+          employeeGroupsUnavailable = true;
         }
       }
       final branchOnly = !directory.canReadSensitive;
@@ -567,6 +622,8 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
           _branches = branches;
           _employmentTypes = employmentTypes;
           _employmentTypesUnavailable = employmentTypesUnavailable;
+          _employeeGroups = employeeGroups;
+          _employeeGroupsUnavailable = employeeGroupsUnavailable;
           _employeeBranchCapabilities = directory.branchCapabilities;
           _reportEmployeeId = reportEmployee;
           _reportBranchId = reportBranch;
@@ -704,6 +761,41 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
         }
         return;
       }
+    } else if (selectedContext == 'employee_group') {
+      if (selectedTargetId == null) {
+        if (mounted) {
+          setState(() {
+            _holidays = [];
+            _holidayLoading = false;
+            _holidayLoadIssue = null;
+          });
+        }
+        return;
+      }
+      if (_employeeGroupsUnavailable) {
+        if (mounted) {
+          setState(() {
+            _holidays = [];
+            _holidayLoading = false;
+            _holidayLoadIssue = null;
+          });
+        }
+        return;
+      }
+      if (!_canManage ||
+          !_canReadSensitive ||
+          !_holidayRuleEmployeeGroups.any(
+            (group) => group.id == selectedTargetId,
+          )) {
+        if (mounted) {
+          setState(() {
+            _holidays = [];
+            _holidayLoading = false;
+            _holidayLoadIssue = _HolidayContextIssue.denied;
+          });
+        }
+        return;
+      }
     } else if (selectedContext == 'branch') {
       if (selectedTargetId == null) {
         if (mounted) {
@@ -775,6 +867,9 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
             branchId: branchId,
             employeeId: employeeId,
             employmentTypeId: selectedContext == 'employment_type'
+                ? selectedTargetId
+                : null,
+            employeeGroupId: selectedContext == 'employee_group'
                 ? selectedTargetId
                 : null,
           );
@@ -1641,6 +1736,183 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
     }
   }
 
+  Future<void> _openAttendanceDeviceMonitor() async {
+    final devices = _devices.where(_deviceCanRead).toList();
+    if (devices.isEmpty) return;
+    final syncSettings = <String, Map<String, dynamic>>{};
+    final syncRuns = <String, List<Map<String, dynamic>>>{};
+    final token = ref.read(sessionProvider);
+    for (final device in devices) {
+      final deviceId = device['id'] as String?;
+      if (deviceId == null) continue;
+      if (!_deviceLogs.containsKey(deviceId)) await _loadDeviceLogs(deviceId);
+      if (token != null) {
+        try {
+          syncSettings[deviceId] = await ref
+              .read(hostProvider)
+              .attendanceDeviceSyncSettings(
+                token,
+                widget.company.id,
+                deviceId,
+              );
+        } catch (_) {
+          // Keep the existing attendance-device snapshot if sync settings
+          // are unavailable; it still contains the saved automatic-sync flag.
+        }
+        try {
+          syncRuns[deviceId] = await ref
+              .read(hostProvider)
+              .attendanceDeviceSyncRuns(
+                token,
+                widget.company.id,
+                deviceId,
+              );
+        } catch (_) {
+          // Run history is supplemental; keep the existing device/log summary.
+        }
+      }
+    }
+    if (!mounted) return;
+
+    final records = devices.map((device) {
+      final deviceId = device['id'] as String? ?? '';
+      final savedSettings = syncSettings[deviceId];
+      final branch = _branches
+          .where((value) => value.id == device['branch_id'])
+          .firstOrNull;
+      final rawLogs = _deviceLogs[deviceId] ?? const <Map<String, dynamic>>[];
+      return AttendanceDeviceRecord(
+        id: deviceId,
+        name: device['name'] as String? ?? '',
+        manufacturer: [device['manufacturer'], device['model']]
+            .whereType<String>()
+            .where((part) => part.isNotEmpty)
+            .join(' '),
+        connectionStatus: device['connection_status'] as String? ?? 'unknown',
+        branchName: branch?.code,
+        lastConnectionTestAt: _deviceDateTime(
+          device['last_connection_test_at'],
+        ),
+        lastSyncAt: _deviceDateTime(device['last_sync_at']),
+        automaticSync: savedSettings == null
+            ? device['automatic_sync'] == true
+            : savedSettings['automatic_sync'] == true,
+        syncIntervalMinutes:
+            syncSettings[deviceId]?['interval_minutes'] is int
+            ? syncSettings[deviceId]!['interval_minutes'] as int
+            : null,
+        retryDelaysSeconds: _deviceIntList(
+          syncSettings[deviceId]?['retry_delays_seconds'],
+        ),
+        syncExecutionEnabled:
+            savedSettings?['execution_enabled'] == true,
+        syncSettingsLoaded: savedSettings != null,
+        canManage: _deviceCanManage(device),
+        logs: [
+          for (final log in rawLogs)
+            AttendanceDeviceLogEntry(
+              operation: log['operation'] as String? ?? 'unknown',
+              outcome: log['outcome'] as String? ?? 'unknown',
+              errorCode: log['error_code'] as String?,
+              createdAt: _deviceDateTime(log['created_at']),
+            ),
+        ],
+        syncRuns: [
+          for (final run in syncRuns[deviceId] ?? const [])
+            AttendanceDeviceSyncRunEntry(
+              status: run['status'] as String? ?? 'unknown',
+              scheduledAt: _deviceDateTime(run['scheduled_at']),
+              attemptCount: _deviceNonNegativeInt(run['attempt_count']),
+              attempts: [
+                if (run['attempts'] is List)
+                  for (final attempt in (run['attempts'] as List)
+                      .whereType<Map>())
+                    AttendanceDeviceSyncAttemptEntry(
+                      attemptNumber: _deviceNonNegativeInt(
+                        attempt['attempt_number'],
+                      ),
+                      outcome: attempt['outcome'] as String? ?? 'unknown',
+                      errorCode: attempt['error_code'] as String?,
+                      recordsSeen: _deviceNonNegativeInt(
+                        attempt['records_seen'],
+                      ),
+                      recordsImported: _deviceNonNegativeInt(
+                        attempt['records_imported'],
+                      ),
+                      recordsDuplicates: _deviceNonNegativeInt(
+                        attempt['records_duplicates'],
+                      ),
+                      recordsUnmapped: _deviceNonNegativeInt(
+                        attempt['records_unmapped'],
+                      ),
+                      createdAt: _deviceDateTime(attempt['created_at']),
+                    ),
+              ],
+            ),
+        ],
+      );
+    }).toList(growable: false);
+
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => AttendanceDeviceManagement(
+          devices: records,
+          // The route only receives devices the current user's scoped read
+          // permissions allow them to see.
+          canReadSensitive: true,
+          canManage: false,
+          onSaveScheduleSettings: (
+            device,
+            automaticSync,
+            intervalMinutes,
+            retryDelaysSeconds,
+          ) async {
+            final sessionToken = ref.read(sessionProvider);
+            if (sessionToken == null) throw StateError('Session expired.');
+            var pending = _pendingDeviceSyncSettings[device.id];
+            if (pending == null ||
+                pending.automaticSync != automaticSync ||
+                pending.intervalMinutes != intervalMinutes ||
+                pending.retryDelaysSeconds.join(',') !=
+                    retryDelaysSeconds.join(',')) {
+              pending = _PendingAttendanceDeviceSyncSettings(
+                operationId: newOperationId(),
+                automaticSync: automaticSync,
+                intervalMinutes: intervalMinutes,
+                retryDelaysSeconds: List<int>.unmodifiable(retryDelaysSeconds),
+              );
+              _pendingDeviceSyncSettings[device.id] = pending;
+            }
+            final saved = await ref
+                .read(hostProvider)
+                .updateAttendanceDeviceSyncSettings(
+                  sessionToken,
+                  widget.company.id,
+                  device.id,
+                  pending.operationId,
+                  automaticSync: automaticSync,
+                  intervalMinutes: intervalMinutes,
+                  retryDelaysSeconds: retryDelaysSeconds,
+                );
+            _pendingDeviceSyncSettings.remove(device.id);
+            await _load();
+            return saved;
+          },
+        ),
+      ),
+    );
+  }
+
+  DateTime? _deviceDateTime(Object? value) =>
+      value is String ? DateTime.tryParse(value)?.toLocal() : null;
+
+  List<int> _deviceIntList(Object? value) => value is List
+      ? value.whereType<int>().toList(growable: false)
+      : const [];
+
+  int _deviceNonNegativeInt(Object? value) =>
+      value is int && value >= 0 ? value : 0;
+
   Future<void> _mapDeviceEmployee(String deviceId) async {
     final device = _devices.where((item) => item['id'] == deviceId).firstOrNull;
     final employees = _employees.where((employee) {
@@ -1772,6 +2044,9 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
     final employmentTypeId = selectedContext == 'employment_type'
         ? selectedTargetId
         : null;
+    final employeeGroupId = selectedContext == 'employee_group'
+        ? selectedTargetId
+        : null;
     final pendingDraft = _pendingHolidayRuleDraft;
     final isRetryOfSameRequest =
         _pendingHolidayRuleDraftKey == contextKey &&
@@ -1799,6 +2074,7 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
             branchId: branchId,
             employeeId: employeeId,
             employmentTypeId: employmentTypeId,
+            employeeGroupId: employeeGroupId,
             effectiveFrom: value.effectiveFrom,
             applicability: value.applicability,
             reason: value.reason,
@@ -2756,11 +3032,31 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
           Text(
             _attendanceText(
               context,
-              'إعداد الاتصال لا يتصل بالجهاز. اختبار TCP يبدأ فقط عند ضغطك، ويفحص المنفذ داخل LAN من دون تسجيل دخول أو تحقق بروتوكول المصنّع. المزامنة الآلية معطلة؛ الاستيراد اليدوي متاح.',
-              'Saving communication settings does not contact a device. A TCP probe runs only when you click it and checks LAN port reachability without login or vendor-protocol validation. Automatic sync stays disabled; manual import is available.',
-              'L’enregistrement ne contacte pas l’appareil. Le test TCP démarre uniquement sur clic et vérifie le port LAN, sans authentification ni validation du protocole. La synchro automatique reste désactivée ; l’import manuel est disponible.',
+              'إعداد الاتصال لا يتصل بالجهاز. اختبار TCP يبدأ فقط عند ضغطك، ويفحص المنفذ داخل LAN من دون تسجيل دخول أو تحقق بروتوكول المصنّع. حفظ إعدادات الجدولة يخزنها فقط؛ التنفيذ الآلي معطل، والاستيراد اليدوي متاح.',
+              'Saving communication settings does not contact a device. A TCP probe runs only when you click it and checks LAN port reachability without login or vendor-protocol validation. Saving schedule settings stores configuration only; scheduled execution is disabled, and manual import is available.',
+              'L’enregistrement des paramètres de connexion ne contacte pas l’appareil. Le test TCP démarre uniquement sur clic et vérifie le port LAN, sans authentification ni validation du protocole. Les paramètres de planification sont stockés uniquement ; l’exécution reste désactivée et l’import manuel est disponible.',
             ),
           ),
+          if (_devices.any(_deviceCanRead))
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: OutlinedButton.icon(
+                  key: const ValueKey('attendance-device-monitor'),
+                  onPressed: _openAttendanceDeviceMonitor,
+                  icon: const Icon(Icons.monitor_heart_outlined),
+                  label: Text(
+                    _attendanceText(
+                      context,
+                      'ملخص مراقبة الأجهزة',
+                      'Device monitoring summary',
+                      'Résumé de suivi des appareils',
+                    ),
+                  ),
+                ),
+              ),
+            ),
           if (_devices.isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 16),
@@ -3095,6 +3391,18 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
       'Employee rule',
       'Règle de l’employé',
     ),
+    'employee_group_rule' => _attendanceText(
+      context,
+      'قاعدة مجموعة الموظفين',
+      'Employee group rule',
+      'Règle du groupe de salariés',
+    ),
+    'employment_type_rule' => _attendanceText(
+      context,
+      'قاعدة نوع التوظيف',
+      'Employment type rule',
+      'Règle du type d’emploi',
+    ),
     _ => _attendanceText(
       context,
       'سجل الانطباق',
@@ -3102,6 +3410,20 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
       'Historique d’applicabilité',
     ),
   };
+
+  String _employeeGroupNameOrId(String id) => _employeeGroups
+      .where((group) => group.id == id)
+      .firstOrNull
+      ?.name(Localizations.localeOf(context).languageCode) ?? id;
+
+  List<Map<String, dynamic>> _employeeGroupCloseMemberships(Object? value) =>
+      value is List
+      ? [
+          for (final item in value)
+            if (item is Map && item['employee_group_id'] is String)
+              Map<String, dynamic>.from(item),
+        ]
+      : const [];
 
   Widget _holidayHistoryExpansion(
     Map<String, dynamic> holiday,
@@ -3117,6 +3439,28 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
       ),
     ),
     children: [
+      for (final membership in _employeeGroupCloseMemberships(
+        holiday['employee_group_memberships_at_close'],
+      ))
+        ListTile(
+          key: ValueKey(
+            'attendance-holiday-group-close-${holiday['id']}-${membership['employee_group_id']}',
+          ),
+          dense: true,
+          leading: const Icon(Icons.groups_outlined),
+          title: Text(
+            '${_attendanceText(context, 'مجموعة الإغلاق', 'Group at close', 'Groupe à la clôture')}: ${_employeeGroupNameOrId(membership['employee_group_id'] as String)}',
+          ),
+          subtitle: Text(
+            [
+              '${_attendanceText(context, 'معرّف المجموعة المحفوظ', 'Stored group ID', 'Identifiant du groupe enregistré')}: ${membership['employee_group_id']}',
+              if (membership['assignment_id'] is String)
+                '${_attendanceText(context, 'حدث العضوية المحفوظ', 'Stored membership event', 'Événement d’adhésion enregistré')}: ${membership['assignment_id']}',
+              if (membership['effective_from'] is String)
+                '${_attendanceText(context, 'عضوية سارية من', 'Membership effective from', 'Adhésion en vigueur depuis')} ${membership['effective_from']}',
+            ].join(' · '),
+          ),
+        ),
       for (final entry in history)
         ListTile(
           dense: true,
@@ -3130,6 +3474,14 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
                 '${_attendanceText(context, 'ساري من', 'Effective from', 'En vigueur le')} ${entry['effective_from']}',
               if (entry['created_at'] is String)
                 '${_attendanceText(context, 'سُجّل', 'Recorded', 'Enregistré')} ${entry['created_at']}',
+              if (entry['employee_group_name'] is String)
+                '${_attendanceText(context, 'المجموعة', 'Group', 'Groupe')}: ${entry['employee_group_name']}',
+              if (entry['employee_group_id'] is String)
+                '${_attendanceText(context, 'المجموعة', 'Group', 'Groupe')}: ${_employeeGroupNameOrId(entry['employee_group_id'] as String)} · ${entry['employee_group_id']}',
+              if (entry['employee_group_code'] is String)
+                '${_attendanceText(context, 'رمز المجموعة', 'Group code', 'Code du groupe')}: ${entry['employee_group_code']}',
+              if (entry['employment_type_name'] is String)
+                '${_attendanceText(context, 'نوع التوظيف', 'Employment type', 'Type d’emploi')}: ${entry['employment_type_name']}',
               if (entry['reason'] is String &&
                   (entry['reason'] as String).trim().isNotEmpty)
                 '${_attendanceText(context, 'السبب', 'Reason', 'Motif')}: ${entry['reason']}',
@@ -3170,6 +3522,7 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
     final ruleBranches = _holidayRuleBranches;
     final ruleEmployees = _holidayRuleEmployees;
     final ruleEmploymentTypes = _holidayRuleEmploymentTypes;
+    final ruleEmployeeGroups = _holidayRuleEmployeeGroups;
     final contextItems = <DropdownMenuItem<String>>[
       if (_canReadSensitive)
         DropdownMenuItem(
@@ -3196,6 +3549,13 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
               'Employment type',
               'Type d’emploi',
             ),
+          ),
+        ),
+      if (ruleEmployeeGroups.isNotEmpty)
+        DropdownMenuItem(
+          value: 'employee_group',
+          child: Text(
+            _attendanceText(context, 'مجموعة موظفين', 'Employee group', 'Groupe de salariés'),
           ),
         ),
     ];
@@ -3393,6 +3753,35 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
               ),
             ),
           ],
+          if (_holidayContext == 'employee_group') ...[
+            const SizedBox(height: 8),
+            KeyedSubtree(
+              key: const ValueKey('attendance-holiday-target-employee-group'),
+              child: DropdownButtonFormField<String>(
+                key: const ValueKey('attendance-holiday-context-target'),
+                initialValue: ruleEmployeeGroups.any(
+                  (group) => group.id == _holidayContextTargetId,
+                )
+                    ? _holidayContextTargetId
+                    : null,
+                isExpanded: true,
+                decoration: InputDecoration(
+                  labelText: _attendanceText(context, 'مجموعة الموظفين', 'Employee group', 'Groupe de salariés'),
+                ),
+                items: [
+                  for (final group in ruleEmployeeGroups)
+                    DropdownMenuItem(
+                      value: group.id,
+                      child: Text(
+                        group.name(Localizations.localeOf(context).languageCode),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                ],
+                onChanged: _working ? null : _selectHolidayContextTarget,
+              ),
+            ),
+          ],
           if (_holidayContext != 'company' && contextValue != null)
             Padding(
               padding: const EdgeInsets.only(top: 6),
@@ -3433,6 +3822,19 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
                 style: TextStyle(color: Theme.of(context).colorScheme.error),
               ),
             ),
+          if (_employeeGroupsUnavailable && _canManage && _canReadSensitive)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Text(
+                _attendanceText(
+                  context,
+                  'تعذّر تحميل مجموعات الموظفين. يبقى تقويم الشركة متاحاً.',
+                  'Could not load employee groups. The company calendar remains available.',
+                  'Impossible de charger les groupes de salariés. Le calendrier de l’entreprise reste disponible.',
+                ),
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+            ),
           if (_holidayContext != 'company' &&
               contextValue != null &&
               _holidayContextTargetId == null)
@@ -3445,6 +3847,13 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
                         'اختر فرعاً لعرض قواعده.',
                         'Select a branch to view its rules.',
                         'Sélectionnez une succursale pour afficher ses règles.',
+                      )
+                    : _holidayContext == 'employee_group'
+                    ? _attendanceText(
+                        context,
+                        'اختر مجموعة موظفين لعرض قواعدها.',
+                        'Select an employee group to view its rules.',
+                        'Sélectionnez un groupe de salariés pour afficher ses règles.',
                       )
                     : _holidayContext == 'employment_type'
                     ? _attendanceText(
