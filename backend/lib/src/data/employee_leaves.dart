@@ -354,6 +354,183 @@ final class EmployeeLeaves {
     ];
   });
 
+  /// Reads the latest explicit compensatory-leave expiry policy effective on
+  /// [onDate]. An empty result is deliberately reported as unconfigured.
+  Future<Map<String, dynamic>> compensatoryLeavePolicy({
+    required String actor,
+    required String company,
+    required String onDate,
+  }) => pool.runTx((tx) async {
+    await _actor(tx, actor);
+    await _requireSensitive(tx, company);
+    final rows = await tx.execute(
+      Sql.named('''
+        SELECT version,effective_from::text,expiry_mode,expiry_days,
+          created_by::text,created_at::text
+        FROM hr.company_compensatory_leave_policy
+        WHERE company_id=CAST(@company AS uuid)
+          AND effective_from<=CAST(@on_date AS date)
+        ORDER BY effective_from DESC,version DESC LIMIT 1
+      '''),
+      parameters: {'company': company, 'on_date': onDate},
+    );
+    if (rows.isEmpty) return {'configured': false, 'policy': null};
+    final row = rows.single;
+    return {
+      'configured': true,
+      'policy': {
+        'version': row[0],
+        'effective_from': row[1],
+        'expiry_mode': row[2],
+        'expiry_days': row[3],
+        'created_by': row[4],
+        'created_at': row[5],
+      },
+    };
+  });
+
+  /// Appends an explicit company expiry policy; no duration is inferred.
+  Future<Map<String, dynamic>> setCompensatoryLeavePolicy({
+    required String actor,
+    required String company,
+    required String operation,
+    required String effectiveFrom,
+    required String expiryMode,
+    required int? expiryDays,
+  }) {
+    final date = DateTime.tryParse(effectiveFrom);
+    if (effectiveFrom.length != 10 ||
+        date == null ||
+        date.toIso8601String().substring(0, 10) != effectiveFrom ||
+        !{'none', 'after_days'}.contains(expiryMode) ||
+        (expiryMode == 'none' && expiryDays != null) ||
+        (expiryMode == 'after_days' &&
+            (expiryDays == null || expiryDays < 1 || expiryDays > 36500))) {
+      throw const LeaveBalanceConfiguration();
+    }
+    return operations.apply(
+      actor: actor,
+      company: company,
+      operation: operation,
+      permission: 'employee.manage',
+      scopePermissions: const ['employee.manage', 'employee.read_sensitive'],
+      canonicalInput: jsonEncode([
+        'company.compensatory_leave.policy.create',
+        effectiveFrom,
+        expiryMode,
+        expiryDays,
+      ]),
+      mutate: (tx) async {
+        await _requireSensitive(tx, company);
+        await tx.execute(
+          Sql.named('''
+            SELECT pg_advisory_xact_lock(hashtextextended(
+              CAST(@company AS text) || ':compensatory-leave-policy',0))
+          '''),
+          parameters: {'company': company},
+        );
+        final latest = await tx.execute(
+          Sql.named('''
+            SELECT COALESCE(MAX(version),0)+1,MAX(effective_from)::text
+            FROM hr.company_compensatory_leave_policy
+            WHERE company_id=CAST(@company AS uuid)
+          '''),
+          parameters: {'company': company},
+        );
+        final version = latest.single[0] as int;
+        final latestEffective = latest.single[1] as String?;
+        if (latestEffective != null && effectiveFrom.compareTo(latestEffective) <= 0) {
+          throw const OperationConflict();
+        }
+        await tx.execute(
+          Sql.named('''
+            INSERT INTO hr.company_compensatory_leave_policy(
+              company_id,version,effective_from,expiry_mode,expiry_days,created_by)
+            VALUES(CAST(@company AS uuid),@version,CAST(@effective_from AS date),
+              @expiry_mode,@expiry_days,CAST(@actor AS uuid))
+          '''),
+          parameters: {
+            'company': company,
+            'version': version,
+            'effective_from': effectiveFrom,
+            'expiry_mode': expiryMode,
+            'expiry_days': expiryDays,
+            'actor': actor,
+          },
+        );
+        await tx.execute(
+          Sql.named('''
+            INSERT INTO hr.audit_event(company_id,user_id,action,details)
+            VALUES(CAST(@company AS uuid),CAST(@actor AS uuid),
+              'company.compensatory_leave_policy_created',CAST(@details AS jsonb))
+          '''),
+          parameters: {
+            'company': company,
+            'actor': actor,
+            'details': jsonEncode({
+              'version': version,
+              'effective_from': effectiveFrom,
+              'expiry_mode': expiryMode,
+              'expiry_days': expiryDays,
+            }),
+          },
+        );
+        return {
+          'version': version,
+          'effective_from': effectiveFrom,
+          'expiry_mode': expiryMode,
+          'expiry_days': expiryDays,
+        };
+      },
+    );
+  }
+
+  Future<Map<String, dynamic>> compensatoryLeaveBalance({
+    required String actor,
+    required String company,
+    required String employee,
+  }) => pool.runTx((tx) async {
+    await _actor(tx, actor);
+    await _requireSensitive(tx, company, employee);
+    final rows = await tx.execute(
+      Sql.named('''
+        SELECT COALESCE((SELECT balance_minutes
+            FROM hr.employee_compensatory_leave_balance
+            WHERE company_id=CAST(@company AS uuid)
+              AND employee_id=CAST(@employee AS uuid)),0)::bigint,
+          (SELECT count(*)::bigint FROM hr.employee_compensatory_leave_ledger
+            WHERE company_id=CAST(@company AS uuid)
+              AND employee_id=CAST(@employee AS uuid)),
+          current_date::text
+      '''),
+      parameters: {'company': company, 'employee': employee},
+    );
+    final policy = await tx.execute(
+      Sql.named('''
+        SELECT version,effective_from::text,expiry_mode,expiry_days
+        FROM hr.company_compensatory_leave_policy
+        WHERE company_id=CAST(@company AS uuid)
+          AND effective_from<=current_date
+        ORDER BY effective_from DESC,version DESC LIMIT 1
+      '''),
+      parameters: {'company': company},
+    );
+    final policyRow = policy.isEmpty ? null : policy.single;
+    return {
+      'leave_type': 'compensatory',
+      'balance': (rows.single[0] as int).toString(),
+      'unit': 'minutes',
+      'as_of': rows.single[2],
+      'policy_version': policyRow?[0],
+      'policy_effective_from': policyRow?[1],
+      'expiry_mode': policyRow?[2],
+      'expiry_days': policyRow?[3],
+      'ledger_version': (rows.single[1] as int).toString(),
+      'company_id': company,
+      'employee_id': employee,
+    };
+  });
+
   Future<List<Map<String, dynamic>>> leaveBalancePolicies({
     required String actor,
     required String company,
@@ -629,6 +806,7 @@ final class EmployeeLeaves {
     required String startsOn,
     required String endsOn,
     required Map<String, dynamic> details,
+    int? requestedMinutes,
   }) => operations.apply(
     actor: actor,
     company: company,
@@ -643,12 +821,18 @@ final class EmployeeLeaves {
       leaveType,
       startsOn,
       endsOn,
+      requestedMinutes,
       cipher.fingerprint(jsonEncode(details)),
     ]),
     mutate: (tx) async {
-      // Internal callers must use the supported note-only details shape.
-      // The HTTP request parser controls its own accepted payload fields.
-      if (details.keys.any((key) => key != 'note')) {
+      if (leaveType == 'compensatory'
+          ? requestedMinutes == null ||
+                requestedMinutes < 1 ||
+                requestedMinutes > 2147483647 ||
+                details.keys.any((key) => !{'note', 'requested_minutes'}.contains(key)) ||
+                details['requested_minutes'] != requestedMinutes
+          : requestedMinutes != null ||
+                details.keys.any((key) => key != 'note')) {
         throw const FormatException('Unsupported leave details');
       }
       await _requireSensitive(tx, company, employee);
@@ -686,17 +870,24 @@ final class EmployeeLeaves {
       // A leave request must carry an explicit, consistent effective balance
       // policy even while pending. This policy-only check does not require
       // attendance or schedule facts before the request is submitted.
-      await EmployeeLeaveBalanceEngine(
-        pool,
-        cipher,
-      ).validateConsumptionPolicyWithinTransaction(
-        tx,
-        company: company,
-        employee: employee,
-        leaveType: leaveType,
-        startsOn: startsOn,
-        endsOn: endsOn,
-      );
+      if (leaveType == 'compensatory') {
+        // Compensatory credit validity is determined by the explicit company
+        // expiry policy attached to each overtime decision. A leave request
+        // does not invent an accrual rate or convert its requested minutes.
+        if (requestedMinutes == null) throw const OperationConflict();
+      } else {
+        await EmployeeLeaveBalanceEngine(
+          pool,
+          cipher,
+        ).validateConsumptionPolicyWithinTransaction(
+          tx,
+          company: company,
+          employee: employee,
+          leaveType: leaveType,
+          startsOn: startsOn,
+          endsOn: endsOn,
+        );
+      }
 
       final id = _uuidV4();
       final encrypted = await cipher.encrypt(
@@ -804,23 +995,50 @@ final class EmployeeLeaves {
           company: company,
           employee: employee,
         );
+        final leaveType = rows.single[0] as String;
         if (status == 'approved' &&
-            details.keys.any((key) => key != 'note')) {
+            details.keys.any((key) => leaveType == 'compensatory'
+                ? !{'note', 'requested_minutes'}.contains(key)
+                : key != 'note')) {
           throw const FormatException('Unsupported leave details');
         }
-        final consumptionPreview = status == 'approved'
-            ? await EmployeeLeaveBalanceEngine(
-                pool,
-                cipher,
-              ).previewConsumptionWithinTransaction(
+        final requestedMinutes = leaveType == 'compensatory'
+            ? details['requested_minutes']
+            : null;
+        if (leaveType == 'compensatory' &&
+            (requestedMinutes is! int || requestedMinutes < 1 ||
+                requestedMinutes > 2147483647)) {
+          throw const OperationConflict();
+        }
+        final leaveBalanceEngine = EmployeeLeaveBalanceEngine(pool, cipher);
+        if (status == 'approved' && leaveType == 'compensatory') {
+          await leaveBalanceEngine.validateCompensatoryApprovalWithinTransaction(
+            tx,
+            company: company,
+            employee: employee,
+            startsOn: rows.single[1] as String,
+            endsOn: rows.single[2] as String,
+          );
+        }
+        final consumptionPreview = status != 'approved'
+            ? null
+            : leaveType == 'compensatory'
+            ? await leaveBalanceEngine.previewCompensatoryMinutesWithinTransaction(
                 tx,
                 company: company,
                 employee: employee,
-                leaveType: rows.single[0] as String,
                 startsOn: rows.single[1] as String,
                 endsOn: rows.single[2] as String,
+                requestedMinutes: requestedMinutes as int,
               )
-            : null;
+            : await leaveBalanceEngine.previewConsumptionWithinTransaction(
+                tx,
+                company: company,
+                employee: employee,
+                leaveType: leaveType,
+                startsOn: rows.single[1] as String,
+                endsOn: rows.single[2] as String,
+              );
         String? consumptionQuantity;
         String? consumptionUnit;
         String? selectedPolicyId;
@@ -840,42 +1058,45 @@ final class EmployeeLeaves {
             final unit = consumptionPreview['unit'];
             final facts = consumptionPreview['daily_facts'];
             if (quantity is! String ||
-                !RegExp(r'^(?:0|[1-9][0-9]{0,8})(?:\.[0-9]{1,6})?$')
-                    .hasMatch(quantity) ||
+                !(leaveType == 'compensatory'
+                    ? RegExp(r'^[1-9][0-9]{0,9}$').hasMatch(quantity)
+                    : RegExp(r'^(?:0|[1-9][0-9]{0,8})(?:\.[0-9]{1,6})?$')
+                        .hasMatch(quantity)) ||
                 unit is! String ||
-                !{'days', 'hours'}.contains(unit) ||
+                !(leaveType == 'compensatory'
+                    ? unit == 'minutes'
+                    : {'days', 'hours'}.contains(unit)) ||
                 facts is! List ||
-                facts.isEmpty ||
-                facts.first is! Map) {
+                (leaveType != 'compensatory' &&
+                    (facts.isEmpty || facts.first is! Map))) {
               throw const LeaveBalanceUnresolved();
             }
-            final firstFact = Map<String, dynamic>.from(facts.first as Map);
-            final policyId = firstFact['policy_id'];
-            final policyVersion = firstFact['policy_version'];
-            final ruleId = firstFact['rule_id'];
-            if (policyId is! String ||
-                policyVersion is! int ||
-                ruleId is! String) {
-              throw const LeaveBalanceUnresolved();
-            }
-            // The current consumption ledger stores one dated event per leave.
-            // A request crossing a policy or rule boundary cannot be represented
-            // by one balance debit and must be split before approval.
-            for (final rawFact in facts) {
-              if (rawFact is! Map) throw const LeaveBalanceUnresolved();
-              final fact = Map<String, dynamic>.from(rawFact);
-              if (fact['policy_id'] != policyId ||
-                  fact['policy_version'] != policyVersion ||
-                  fact['rule_id'] != ruleId ||
-                  fact['unit'] != unit) {
+            if (leaveType != 'compensatory') {
+              final firstFact = Map<String, dynamic>.from(facts.first as Map);
+              final policyId = firstFact['policy_id'];
+              final policyVersion = firstFact['policy_version'];
+              final ruleId = firstFact['rule_id'];
+              if (policyId is! String ||
+                  policyVersion is! int ||
+                  ruleId is! String) {
                 throw const LeaveBalanceUnresolved();
               }
+              for (final rawFact in facts) {
+                if (rawFact is! Map) throw const LeaveBalanceUnresolved();
+                final fact = Map<String, dynamic>.from(rawFact);
+                if (fact['policy_id'] != policyId ||
+                    fact['policy_version'] != policyVersion ||
+                    fact['rule_id'] != ruleId ||
+                    fact['unit'] != unit) {
+                  throw const LeaveBalanceUnresolved();
+                }
+              }
+              selectedPolicyId = policyId;
+              selectedPolicyVersion = policyVersion;
+              selectedRuleId = ruleId;
             }
             consumptionQuantity = quantity;
             consumptionUnit = unit;
-            selectedPolicyId = policyId;
-            selectedPolicyVersion = policyVersion;
-            selectedRuleId = ruleId;
           }
         }
         final nextVersion = version + 1;
@@ -920,7 +1141,20 @@ final class EmployeeLeaves {
         Map<String, dynamic>? consumptionRecord;
         if (consumptionQuantity != null &&
             !RegExp(r'^0(?:\.0+)?$').hasMatch(consumptionQuantity)) {
-          final leaveType = rows.single[0] as String;
+          if (leaveType == 'compensatory') {
+            consumptionRecord = await _consumeCompensatoryMinutes(
+              tx,
+              actor: actor,
+              company: company,
+              employee: employee,
+              leave: leave,
+              leaveVersion: nextVersion,
+              operation: operation,
+              effectiveOn: rows.single[1] as String,
+              endsOn: rows.single[2] as String,
+              minutes: int.parse(consumptionQuantity),
+            );
+          } else {
           // The ledger records one aggregate event at the request start date.
           // Policy and rule boundaries were rejected
           // above because they require separate dated events.
@@ -994,6 +1228,7 @@ final class EmployeeLeaves {
             consumption: consumptionRecord['id'] as String,
             debitLedger: debit['id'] as String,
           );
+          }
         }
         return {
           'id': leave,
@@ -1016,6 +1251,8 @@ final class EmployeeLeaves {
             'balance_ledger_version': balanceAdjustment['ledger_version'],
           if (consumptionRecord != null)
             'consumption_id': consumptionRecord['id'],
+          if (leaveType == 'compensatory' && consumptionRecord != null)
+            'balance_minutes': consumptionRecord['balance_minutes'],
         };
       },
     );
@@ -1026,6 +1263,114 @@ final class EmployeeLeaves {
       Sql.named("SELECT set_config('hr.actor_id',@actor,true)"),
       parameters: {'actor': actor},
     );
+  }
+
+  /// Consumes exact caller-requested minutes from explicit credit lots.
+  /// The employee lock and credit allocations make concurrent approvals
+  /// serialize; the ledger trigger is the final no-negative-balance guard.
+  Future<Map<String, dynamic>> _consumeCompensatoryMinutes(
+    Session tx, {
+    required String actor,
+    required String company,
+    required String employee,
+    required String leave,
+    required int leaveVersion,
+    required String operation,
+    required String effectiveOn,
+    required String endsOn,
+    required int minutes,
+  }) async {
+    if (minutes <= 0) throw const OperationConflict();
+    final employees = await tx.execute(
+      Sql.named('''
+        SELECT id FROM hr.employee
+        WHERE company_id=CAST(@company AS uuid)
+          AND id=CAST(@employee AS uuid) FOR UPDATE
+      '''),
+      parameters: {'company': company, 'employee': employee},
+    );
+    if (employees.length != 1) throw const OperationConflict();
+    final credits = await tx.execute(
+      Sql.named('''
+        SELECT c.id::text,c.expires_on::text,
+          (c.minutes_delta+COALESCE(sum(e.minutes_delta),0))::bigint
+        FROM hr.employee_compensatory_leave_ledger c
+        LEFT JOIN hr.employee_compensatory_leave_ledger e
+          ON e.company_id=c.company_id AND e.credit_entry_id=c.id
+        WHERE c.company_id=CAST(@company AS uuid)
+          AND c.employee_id=CAST(@employee AS uuid)
+          AND c.event_type='credit'
+          AND c.effective_on<=CAST(@effective_on AS date)
+          AND (c.expires_on IS NULL OR c.expires_on>CAST(@ends_on AS date))
+        GROUP BY c.id,c.expires_on,c.minutes_delta,c.effective_on,c.created_at
+        HAVING c.minutes_delta+COALESCE(sum(e.minutes_delta),0)>0
+        ORDER BY c.expires_on NULLS LAST,c.effective_on,c.created_at,c.id
+      '''),
+      parameters: {
+        'company': company,
+        'employee': employee,
+        'effective_on': effectiveOn,
+        'ends_on': endsOn,
+      },
+    );
+    var remaining = minutes;
+    final allocations = <Map<String, dynamic>>[];
+    for (final credit in credits) {
+      if (remaining == 0) break;
+      final available = credit[2] as int;
+      if (available <= 0) continue;
+      final allocated = available < remaining ? available : remaining;
+      allocations.add({'credit_entry_id': credit[0], 'minutes': allocated});
+      remaining -= allocated;
+    }
+    if (remaining != 0) throw const OperationConflict();
+    final consumptionEntries = await EmployeeLeaveBalanceEngine(
+      pool,
+      cipher,
+    ).consumeCompensatoryWithinTransaction(
+      tx: tx,
+      actor: actor,
+      company: company,
+      employee: employee,
+      leave: leave,
+      leaveVersion: leaveVersion,
+      effectiveOn: effectiveOn,
+      operation: operation,
+      requestedMinutes: minutes,
+      allocations: allocations,
+    );
+    final balance = await tx.execute(
+      Sql.named('''
+        SELECT COALESCE((SELECT balance_minutes
+          FROM hr.employee_compensatory_leave_balance
+          WHERE company_id=CAST(@company AS uuid)
+            AND employee_id=CAST(@employee AS uuid)),0)::bigint
+      '''),
+      parameters: {'company': company, 'employee': employee},
+    );
+    return {
+      'id': (consumptionEntries.first as Map)['id'],
+      'entries': consumptionEntries,
+      'minutes': minutes,
+      'balance_minutes': balance.single[0],
+    };
+  }
+
+  Future<int> _compensatoryBalanceWithinTransaction(
+    Session tx, {
+    required String company,
+    required String employee,
+  }) async {
+    final rows = await tx.execute(
+      Sql.named('''
+        SELECT COALESCE((SELECT balance_minutes
+          FROM hr.employee_compensatory_leave_balance
+          WHERE company_id=CAST(@company AS uuid)
+            AND employee_id=CAST(@employee AS uuid)),0)::bigint
+      '''),
+      parameters: {'company': company, 'employee': employee},
+    );
+    return rows.single[0] as int;
   }
 
   Future<Map<String, dynamic>> cancel({
@@ -1121,20 +1466,47 @@ final class EmployeeLeaves {
             reasonCiphertext: reasonCiphertext,
           ),
         );
-        final reversal = await EmployeeLeaveBalanceEngine(
-          pool,
-          cipher,
-        ).reverseApprovedLeaveWithinTransaction(
-          tx,
-          actor: actor,
-          company: company,
-          employee: employee,
-          leave: leave,
-          leaveType: leaveType,
-          cancelledLeaveVersion: nextVersion,
-          operation: operation,
-          effectiveOn: effectiveOn,
-        );
+        final Map<String, dynamic>? reversal;
+        if (leaveType == 'compensatory') {
+          final reversed = await EmployeeLeaveBalanceEngine(
+            pool,
+            cipher,
+          ).reverseCompensatoryConsumptionWithinTransaction(
+            tx: tx,
+            actor: actor,
+            company: company,
+            employee: employee,
+            leave: leave,
+            cancelledLeaveVersion: nextVersion,
+            operation: operation,
+            effectiveOn: effectiveOn,
+          );
+          reversal = {
+            'consumption_reversal_ids': reversed
+                .map((entry) => entry['id'])
+                .toList(growable: false),
+            'balance_minutes': await _compensatoryBalanceWithinTransaction(
+              tx,
+              company: company,
+              employee: employee,
+            ),
+          };
+        } else {
+          reversal = await EmployeeLeaveBalanceEngine(
+            pool,
+            cipher,
+          ).reverseApprovedLeaveWithinTransaction(
+            tx,
+            actor: actor,
+            company: company,
+            employee: employee,
+            leave: leave,
+            leaveType: leaveType,
+            cancelledLeaveVersion: nextVersion,
+            operation: operation,
+            effectiveOn: effectiveOn,
+          );
+        }
         await _audit(
           tx,
           actor: actor,
@@ -1157,8 +1529,14 @@ final class EmployeeLeaves {
           'version': nextVersion,
           'effective_on': effectiveOn,
           if (reversal != null) ...{
-            'balance_ledger_version': reversal['balance_ledger_version'],
-            'consumption_reversal_id': reversal['consumption_reversal_id'],
+            if (reversal['balance_ledger_version'] != null)
+              'balance_ledger_version': reversal['balance_ledger_version'],
+            if (reversal['consumption_reversal_id'] != null)
+              'consumption_reversal_id': reversal['consumption_reversal_id'],
+            if (reversal['consumption_reversal_ids'] != null)
+              'consumption_reversal_ids': reversal['consumption_reversal_ids'],
+            if (reversal['balance_minutes'] != null)
+              'balance_minutes': reversal['balance_minutes'],
           },
         };
       },

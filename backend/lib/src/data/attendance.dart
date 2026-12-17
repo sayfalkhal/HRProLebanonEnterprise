@@ -2132,12 +2132,15 @@ final class Attendance {
         Sql.named('''
           SELECT r.id::text,r.work_date::text,r.potential_minutes,
             r.requested_minutes,r.reason_ciphertext,d.decision,d.approved_minutes,
-            d.id::text,d.reason_ciphertext
+            d.settlement_method,d.reason_ciphertext,d.id::text
           FROM hr.attendance_overtime_request r
           LEFT JOIN hr.attendance_overtime_decision d
             ON d.company_id=r.company_id AND d.request_id=r.id
+          LEFT JOIN hr.attendance_overtime_decision_cancellation c
+            ON c.company_id=d.company_id AND c.decision_id=d.id
           WHERE r.company_id=CAST(@company AS uuid)
             AND r.employee_id=CAST(@employee AS uuid)
+            AND c.id IS NULL
             AND r.work_date BETWEEN CAST(@from AS date) AND CAST(@to AS date)
           ORDER BY r.work_date,r.created_at,r.id
         '''),
@@ -2191,14 +2194,18 @@ final class Attendance {
             continue;
           }
           approvedForDay += approvedMinutes;
-          final decisionReason = request[7] == null
+          final decisionReason = request[8] == null
               ? <String, dynamic>{}
               : await cipher.decrypt(
                   request[8] as List<int>,
                   company: company,
                   employee: 'attendance-overtime-decision:$requestId',
                 );
-          final settlementMethod = decisionReason['settlement_method'];
+          // New decisions have an authoritative, queryable discriminator.
+          // Keep the encrypted snapshot as a read-only fallback for historical
+          // rows whose settlement_method remains NULL after migration.
+          final settlementMethod = request[7] ??
+              decisionReason['settlement_method'];
           if (settlementMethod == 'compensatoryLeave' ||
               settlementMethod == 'compensatory_leave') {
             final compensatoryLeaveMinutes =
@@ -2210,7 +2217,7 @@ final class Attendance {
             }
             compensatoryLeaveEntitlements.add({
               'request_id': requestId,
-              'overtime_decision_id': request[7],
+              'decision_id': request[9],
               'company_id': company,
               'employee_id': employee[0],
               'work_date': date,
@@ -3087,11 +3094,14 @@ final class Attendance {
           r.potential_minutes,r.requested_minutes,r.reason_ciphertext,
           r.requested_by::text,r.created_at::text,d.decision,d.approved_minutes,
           d.reason_ciphertext,d.decided_by::text,d.created_at::text,
-          e.branch_id::text
+          e.branch_id::text,d.settlement_method,d.id::text
+          ,c.id::text,c.effective_on::text,c.cancelled_at::text
         FROM hr.attendance_overtime_request r
         JOIN hr.employee e ON e.company_id=r.company_id AND e.id=r.employee_id
         LEFT JOIN hr.attendance_overtime_decision d
           ON d.company_id=r.company_id AND d.request_id=r.id
+        LEFT JOIN hr.attendance_overtime_decision_cancellation c
+          ON c.company_id=d.company_id AND c.decision_id=d.id
         WHERE r.company_id=CAST(@company AS uuid)
           AND r.employee_id=CAST(@employee AS uuid)
           AND r.work_date BETWEEN CAST(@from AS date) AND CAST(@to AS date)
@@ -3126,7 +3136,8 @@ final class Attendance {
       );
       final requestedMinutes = row[5] as int;
       final approvedMinutes = row[10] as int?;
-      final storedSettlementMethod = decisionReason?['settlement_method'];
+      final storedSettlementMethod = row[15] ??
+          decisionReason?['settlement_method'];
       final storedLeaveMinutes = decisionReason?['compensatory_leave_minutes'];
       final isCompensatoryLeave =
           (storedSettlementMethod == 'compensatoryLeave' ||
@@ -3160,7 +3171,11 @@ final class Attendance {
         'reason': reason['reason'],
         'requested_by': requester,
         'created_at': row[8],
-        'status': decision ?? 'pending',
+        'status': row[17] == null ? decision ?? 'pending' : 'cancelled',
+        'decision_id': row[16],
+        if (row[17] != null) 'cancellation_id': row[17],
+        if (row[18] != null) 'cancellation_effective_on': row[18],
+        if (row[19] != null) 'cancelled_at': row[19],
         'approved_minutes': approvedMinutes,
         'weighted_approved_minutes':
             approvedMinutes == null ||
@@ -3178,6 +3193,9 @@ final class Attendance {
         'decided_at': row[13],
         'can_decide':
             allowed.single[0] == true && decision == null && requester != actor,
+        'can_cancel': allowed.single[0] == true &&
+            row[17] == null && decision == 'approved' &&
+            storedSettlementMethod == 'compensatory_leave',
         'can_request': false,
       });
     }
@@ -3338,6 +3356,10 @@ final class Attendance {
       cipher.fingerprint(reason),
     ]),
     mutate: (tx) async {
+        await tx.execute(
+          Sql.named("SELECT set_config('hr.operation_id',@operation,true)"),
+          parameters: {'operation': operation},
+        );
       await lockAttendanceCompany(tx, company);
       if (decision != 'approved' && decision != 'rejected') {
         throw const FormatException('Invalid overtime decision.');
@@ -3457,10 +3479,10 @@ final class Attendance {
       await tx.execute(
         Sql.named('''
           INSERT INTO hr.attendance_overtime_decision(
-            id,company_id,request_id,decision,approved_minutes,
+            id,company_id,request_id,decision,approved_minutes,settlement_method,
             reason_ciphertext,decided_by)
           VALUES(CAST(@id AS uuid),CAST(@company AS uuid),CAST(@request AS uuid),
-            @decision,@minutes,@reason,CAST(@actor AS uuid))
+            @decision,@minutes,@settlement,@reason,CAST(@actor AS uuid))
         '''),
         parameters: {
           'id': id,
@@ -3468,10 +3490,64 @@ final class Attendance {
           'request': request,
           'decision': decision,
           'minutes': approvedMinutes,
+          'settlement': decision == 'approved'
+              ? normalizedSettlementMethod
+              : null,
           'reason': encryptedReason,
           'actor': actor,
         },
       );
+      if (decision == 'approved' && settlement!.isCompensatoryLeave) {
+        final policy = await tx.execute(
+          Sql.named('''
+            SELECT version,expiry_mode,expiry_days
+            FROM hr.company_compensatory_leave_policy
+            WHERE company_id=CAST(@company AS uuid)
+              AND effective_from<=CAST(@effective AS date)
+            ORDER BY effective_from DESC,version DESC
+            LIMIT 1 FOR SHARE
+          '''),
+          parameters: {'company': company, 'effective': workDate},
+        );
+        if (policy.isEmpty) throw const OperationConflict();
+        final expiryMode = policy.single[1] as String;
+        final expiryDays = policy.single[2] as int?;
+        if ((expiryMode == 'none' && expiryDays != null) ||
+            (expiryMode == 'after_days' &&
+                (expiryDays == null || expiryDays < 1))) {
+          throw const OperationConflict();
+        }
+        final entryId = _uuidV4();
+        await tx.execute(
+          Sql.named('''
+            INSERT INTO hr.employee_compensatory_leave_ledger(
+              id,company_id,employee_id,event_type,minutes_delta,decision_id,
+              request_id,policy_version,effective_on,expires_on,idempotency_key,
+              operation_id,created_by)
+            VALUES(CAST(@id AS uuid),CAST(@company AS uuid),CAST(@employee AS uuid),
+              'credit',@minutes,CAST(@decision AS uuid),CAST(@request AS uuid),
+              @policy_version,CAST(@effective AS date),
+              CASE WHEN @expiry_mode='after_days'
+              THEN CAST(@effective AS date)+CAST(@expiry_days AS int) ELSE NULL END,
+              @idempotency,CAST(@operation AS uuid),CAST(@actor AS uuid))
+          '''),
+          parameters: {
+            'id': entryId,
+            'company': company,
+            'employee': employee,
+            'minutes': approvedMinutes,
+            'decision': id,
+            'request': request,
+            'policy_version': policy.single[0],
+            'effective': workDate,
+            'expiry_mode': expiryMode,
+            'expiry_days': expiryDays,
+            'idempotency': 'compensatory-leave:v1:$company:$id',
+            'operation': operation,
+            'actor': actor,
+          },
+        );
+      }
       await _audit(
         tx,
         actor,
@@ -3492,11 +3568,223 @@ final class Attendance {
             normalizedSettlementMethod == 'compensatory_leave')
           ...{
             'compensatory_leave_minutes': approvedMinutes,
-            'compensatory_leave_credit_state': 'pending',
+          'compensatory_leave_credit_state': 'posted',
           },
       };
     },
   );
+
+  Future<Map<String, dynamic>> cancelOvertimeDecision({
+    required String actor,
+    required String company,
+    required String request,
+    required String operation,
+    required String effectiveOn,
+    required String reason,
+  }) {
+    final date = DateTime.tryParse(effectiveOn);
+    final normalizedReason = reason.trim();
+    if (effectiveOn.length != 10 ||
+        date == null ||
+        date.toIso8601String().substring(0, 10) != effectiveOn ||
+        normalizedReason.isEmpty ||
+        normalizedReason.contains('\u0000') ||
+        normalizedReason.runes.length > 1000) {
+      throw const FormatException('Invalid overtime cancellation details.');
+    }
+    return operations.apply(
+      actor: actor,
+      company: company,
+      operation: operation,
+      permission: 'employee.manage',
+      resolveScopeBranches: (tx) => _resolveOvertimeScope(tx, company, request),
+      scopePermissions: const ['employee.manage', 'employee.read_sensitive'],
+      requireActiveBranches: true,
+      canonicalInput: jsonEncode([
+        'attendance.overtime.cancel',
+        request,
+        effectiveOn,
+        cipher.fingerprint(normalizedReason),
+      ]),
+      mutate: (tx) async {
+        await tx.execute(
+          Sql.named("SELECT set_config('hr.operation_id',@operation,true)"),
+          parameters: {'operation': operation},
+        );
+        await lockAttendanceCompany(tx, company);
+        final rows = await tx.execute(
+          Sql.named('''
+            SELECT r.employee_id::text,r.work_date::text,d.id::text,
+              d.decision,d.approved_minutes,d.settlement_method
+            FROM hr.attendance_overtime_request r
+            JOIN hr.attendance_overtime_decision d
+              ON d.company_id=r.company_id AND d.request_id=r.id
+            LEFT JOIN hr.attendance_overtime_decision_cancellation c
+              ON c.company_id=d.company_id AND c.decision_id=d.id
+            WHERE r.company_id=CAST(@company AS uuid)
+              AND r.id=CAST(@request AS uuid) AND c.id IS NULL
+            FOR UPDATE OF r,d
+          '''),
+          parameters: {'company': company, 'request': request},
+        );
+        if (rows.isEmpty ||
+            rows.single[3] != 'approved' ||
+            rows.single[5] != 'compensatory_leave') {
+          throw const OperationConflict();
+        }
+        final employee = rows.single[0] as String;
+        final localStart = await tx.execute(
+          Sql.named(
+            "SELECT CAST(@day AS date)::timestamp AT TIME ZONE 'Asia/Beirut'",
+          ),
+          parameters: {'day': effectiveOn},
+        );
+        await _requireOpenPeriodForEmployee(
+          tx,
+          company,
+          employee,
+          localStart.single[0] as DateTime,
+        );
+        await tx.execute(
+          Sql.named('''
+            SELECT pg_advisory_xact_lock(hashtextextended(
+              CAST(@company AS text)||':'||CAST(@employee AS text)||':compensatory',0))
+          '''),
+          parameters: {'company': company, 'employee': employee},
+        );
+        final employeeLock = await tx.execute(
+          Sql.named('''
+            SELECT id FROM hr.employee
+            WHERE company_id=CAST(@company AS uuid)
+              AND id=CAST(@employee AS uuid) AND archived_at IS NULL
+            FOR UPDATE
+          '''),
+          parameters: {'company': company, 'employee': employee},
+        );
+        if (employeeLock.length != 1) throw const OperationConflict();
+        final decision = rows.single[2] as String;
+        final credits = await tx.execute(
+          Sql.named('''
+            SELECT id::text,minutes_delta
+            FROM hr.employee_compensatory_leave_ledger
+            WHERE company_id=CAST(@company AS uuid)
+              AND employee_id=CAST(@employee AS uuid)
+              AND decision_id=CAST(@decision AS uuid) AND event_type='credit'
+            FOR UPDATE
+          '''),
+          parameters: {
+            'company': company,
+            'employee': employee,
+            'decision': decision,
+          },
+        );
+        if (credits.length != 1) throw const OperationConflict();
+        final creditId = credits.single[0] as String;
+        final consumption = await tx.execute(
+          Sql.named('''
+            SELECT 1 FROM hr.employee_compensatory_leave_ledger
+            WHERE company_id=CAST(@company AS uuid)
+              AND employee_id=CAST(@employee AS uuid)
+              AND credit_entry_id=CAST(@credit AS uuid)
+              AND event_type='consumption'
+            LIMIT 1
+          '''),
+          parameters: {
+            'company': company,
+            'employee': employee,
+            'credit': creditId,
+          },
+        );
+        if (consumption.isNotEmpty) throw const OperationConflict();
+        final reasonCiphertext = await cipher.encrypt(
+          {'reason': normalizedReason},
+          company: company,
+          employee: 'attendance-overtime-decision:$request',
+        );
+        await tx.execute(
+          Sql.named('''
+            INSERT INTO hr.attendance_overtime_decision_cancellation(
+              id,company_id,decision_id,request_id,employee_id,operation_id,
+              idempotency_key,cancelled_by,effective_on,reason_ciphertext)
+            VALUES(CAST(@id AS uuid),CAST(@company AS uuid),CAST(@decision AS uuid),
+              CAST(@request AS uuid),CAST(@employee AS uuid),
+              CAST(@operation AS uuid),@idempotency,CAST(@actor AS uuid),
+              CAST(@effective AS date),@reason)
+          '''),
+          parameters: {
+            'id': _uuidV4(),
+            'company': company,
+            'request': request,
+            'decision': decision,
+            'employee': employee,
+            'effective': effectiveOn,
+            'reason': reasonCiphertext,
+            'idempotency': 'compensatory-leave-cancel:v1:$company:$decision',
+            'operation': operation,
+            'actor': actor,
+          },
+        );
+        final balance = await tx.execute(
+          Sql.named('''
+            SELECT COALESCE(sum(minutes_delta),0)::bigint
+            FROM hr.employee_compensatory_leave_ledger
+            WHERE company_id=CAST(@company AS uuid)
+              AND employee_id=CAST(@employee AS uuid)
+              AND credit_entry_id=CAST(@credit AS uuid)
+          '''),
+          parameters: {
+            'company': company,
+            'employee': employee,
+            'credit': creditId,
+          },
+        );
+        final availableMinutes = balance.single[0] as int;
+        if (availableMinutes < 0) throw const OperationConflict();
+        if (availableMinutes > 0) {
+          await tx.execute(
+            Sql.named('''
+              INSERT INTO hr.employee_compensatory_leave_ledger(
+                company_id,employee_id,event_type,minutes_delta,
+                credit_entry_id,reverses_entry_id,effective_on,
+                idempotency_key,operation_id,created_by)
+              VALUES(CAST(@company AS uuid),CAST(@employee AS uuid),'reversal',
+                -@minutes,CAST(@credit AS uuid),CAST(@credit AS uuid),
+                CAST(@effective AS date),@idempotency,CAST(@operation AS uuid),
+                CAST(@actor AS uuid))
+            '''),
+            parameters: {
+              'company': company,
+              'employee': employee,
+              'minutes': availableMinutes,
+              'decision': decision,
+              'request': request,
+              'credit': creditId,
+              'effective': effectiveOn,
+              'idempotency':
+                  'compensatory-leave-cancel:v1:$company:$decision',
+              'operation': operation,
+              'actor': actor,
+            },
+          );
+        }
+        await _audit(
+          tx,
+          actor,
+          company,
+          request,
+          'attendance.overtime_cancelled',
+          'decision:$decision',
+        );
+        return {
+          'id': request,
+          'decision_id': decision,
+          'status': 'cancelled',
+          'compensatory_leave_reversed_minutes': availableMinutes,
+          'effective_on': effectiveOn,
+        };
+      },
+    );
+  }
 
   Future<Map<String, dynamic>> corrections({
     required String actor,

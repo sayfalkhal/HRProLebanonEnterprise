@@ -164,6 +164,27 @@ BEGIN
   END IF;
 END
 $$;
+-- T056 compensatory minute balances are append-only. The application may
+-- insert policy versions and ledger events, but cannot rewrite their history.
+DO $$
+BEGIN
+  IF to_regclass('hr.company_compensatory_leave_policy') IS NOT NULL THEN
+    EXECUTE 'GRANT SELECT, INSERT ON hr.company_compensatory_leave_policy TO hrpro_api';
+    EXECUTE 'REVOKE UPDATE, DELETE ON hr.company_compensatory_leave_policy FROM hrpro_api';
+  END IF;
+  IF to_regclass('hr.employee_compensatory_leave_ledger') IS NOT NULL THEN
+    EXECUTE 'GRANT SELECT, INSERT ON hr.employee_compensatory_leave_ledger TO hrpro_api';
+    EXECUTE 'REVOKE UPDATE, DELETE ON hr.employee_compensatory_leave_ledger FROM hrpro_api';
+  END IF;
+  IF to_regclass('hr.attendance_overtime_decision_cancellation') IS NOT NULL THEN
+    EXECUTE 'GRANT SELECT, INSERT ON hr.attendance_overtime_decision_cancellation TO hrpro_api';
+    EXECUTE 'REVOKE UPDATE, DELETE ON hr.attendance_overtime_decision_cancellation FROM hrpro_api';
+  END IF;
+  IF to_regclass('hr.employee_compensatory_leave_balance') IS NOT NULL THEN
+    EXECUTE 'GRANT SELECT ON hr.employee_compensatory_leave_balance TO hrpro_api';
+  END IF;
+END
+$$;
 -- T051 reversal records are optional until migration 161 is applied. Bootstrap
 -- roles are created after migrations, so apply the same least-privilege grants
 -- here for fresh installations.

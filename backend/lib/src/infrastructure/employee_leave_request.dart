@@ -27,6 +27,10 @@ final class EmployeeLeaveRequest {
     '/v1/companies/($directoryUuid)/leaves/balance-policies\$',
     caseSensitive: false,
   );
+  static final _compensatoryPolicyRoute = RegExp(
+    '/v1/companies/($directoryUuid)/leaves/compensatory-policy\$',
+    caseSensitive: false,
+  );
   static final _companyRoute = RegExp(
     '/v1/companies/($directoryUuid)/leaves\$',
     caseSensitive: false,
@@ -35,7 +39,18 @@ final class EmployeeLeaveRequest {
     '/v1/companies/($directoryUuid)/employees/($directoryUuid)/leaves(?:/($directoryUuid)(?:/(status|cancel))?)?\$',
     caseSensitive: false,
   );
-  static const _types = {'annual', 'sick', 'unpaid', 'personal', 'other'};
+  static final _compensatoryBalanceRoute = RegExp(
+    '/v1/companies/($directoryUuid)/employees/($directoryUuid)/compensatory-leave-balance\$',
+    caseSensitive: false,
+  );
+  static const _types = {
+    'annual',
+    'sick',
+    'unpaid',
+    'personal',
+    'other',
+    'compensatory',
+  };
   static const _statuses = {'all', 'pending', 'approved', 'rejected', 'cancelled'};
 
   Future<bool> handle(HttpRequest request) async {
@@ -44,7 +59,13 @@ final class EmployeeLeaveRequest {
     final balancePolicyMatch = _leaveBalancePolicyRoute.matchAsPrefix(
       request.uri.path,
     );
+    final compensatoryPolicyMatch = _compensatoryPolicyRoute.matchAsPrefix(
+      request.uri.path,
+    );
     final companyMatch = _companyRoute.matchAsPrefix(request.uri.path);
+    final compensatoryBalanceMatch = _compensatoryBalanceRoute.matchAsPrefix(
+      request.uri.path,
+    );
     final match = _route.matchAsPrefix(request.uri.path);
     if ((calendarMatch == null ||
             calendarMatch.end != request.uri.path.length) &&
@@ -52,7 +73,11 @@ final class EmployeeLeaveRequest {
             payPolicyMatch.end != request.uri.path.length) &&
         (balancePolicyMatch == null ||
             balancePolicyMatch.end != request.uri.path.length) &&
+        (compensatoryPolicyMatch == null ||
+            compensatoryPolicyMatch.end != request.uri.path.length) &&
         (companyMatch == null || companyMatch.end != request.uri.path.length) &&
+        (compensatoryBalanceMatch == null ||
+            compensatoryBalanceMatch.end != request.uri.path.length) &&
         (match == null || match.end != request.uri.path.length)) {
       return false;
     }
@@ -62,9 +87,104 @@ final class EmployeeLeaveRequest {
         (calendarMatch?.group(1) ??
                 payPolicyMatch?.group(1) ??
                 balancePolicyMatch?.group(1) ??
+                compensatoryPolicyMatch?.group(1) ??
                 companyMatch?.group(1) ??
+                compensatoryBalanceMatch?.group(1) ??
                 match!.group(1)!)
             .toLowerCase();
+    if (compensatoryBalanceMatch != null) {
+      if (request.method != 'GET' || request.uri.hasQuery) {
+        jsonReply(request.response, 405, {'error': 'method_not_allowed'});
+        return true;
+      }
+      final token = bearerToken(request);
+      final actor = token == null ? null : await store.sessionUser(token);
+      if (actor == null) {
+        jsonReply(request.response, 401, {'error': 'unauthorized'});
+        return true;
+      }
+      try {
+        jsonReply(request.response, 200, {
+          'balance': await leaves.compensatoryLeaveBalance(
+            actor: actor,
+            company: company,
+            employee: compensatoryBalanceMatch.group(2)!.toLowerCase(),
+          ),
+        });
+      } on OperationDenied {
+        jsonReply(request.response, 403, {'error': 'forbidden'});
+      }
+      return true;
+    }
+    if (compensatoryPolicyMatch != null) {
+      final token = bearerToken(request);
+      final actor = token == null ? null : await store.sessionUser(token);
+      if (actor == null) {
+        jsonReply(request.response, 401, {'error': 'unauthorized'});
+        return true;
+      }
+      try {
+        if (request.method == 'GET') {
+          final query = request.uri.queryParametersAll;
+          if (query.keys.any((key) => key != 'on') ||
+              query['on']?.length != 1 || query['on']?.single == null) {
+            throw const FormatException('Invalid compensatory policy query');
+          }
+          jsonReply(request.response, 200, {
+            'result': await leaves.compensatoryLeavePolicy(
+              actor: actor,
+              company: company,
+              onDate: _date(query['on']!.single, 'policy date'),
+            ),
+          });
+          return true;
+        }
+        if (request.method == 'POST') {
+          final body = await _body(request);
+          if (body.keys.any(
+            (key) => !{'effective_from', 'expiry_mode', 'expiry_days'}
+                .contains(key),
+          )) {
+            throw const FormatException('Invalid compensatory policy');
+          }
+          final effectiveFrom = _date(body['effective_from'], 'effective_from');
+          final expiryMode = body['expiry_mode'];
+          final expiryDays = body['expiry_days'];
+          if (expiryMode is! String ||
+              (body.containsKey('expiry_days') && expiryDays is! int)) {
+            throw const FormatException('Invalid compensatory policy');
+          }
+          jsonReply(request.response, 201, {
+            'policy': await leaves.setCompensatoryLeavePolicy(
+              actor: actor,
+              company: company,
+              operation: operationId(request),
+              effectiveFrom: effectiveFrom,
+              expiryMode: expiryMode,
+              expiryDays: expiryDays as int?,
+            ),
+          });
+          return true;
+        }
+        jsonReply(request.response, 405, {'error': 'method_not_allowed'});
+      } on OperationDenied {
+        jsonReply(request.response, 403, {'error': 'forbidden'});
+      } on OperationConflict {
+        jsonReply(request.response, 409, {'error': 'employee_conflict'});
+      } on FormatException {
+        jsonReply(request.response, 400, {'error': 'invalid_compensatory_policy'});
+      } on ServerException catch (error) {
+        if (error.code == '23505' || error.code == 'P0409') {
+          jsonReply(request.response, 409, {'error': 'employee_conflict'});
+        } else if (error.code == '23514' || error.code == '22023' ||
+            error.code == '22P02' || error.code == '22007') {
+          jsonReply(request.response, 400, {'error': 'invalid_compensatory_policy'});
+        } else {
+          rethrow;
+        }
+      }
+      return true;
+    }
     if (balancePolicyMatch != null) {
       final token = bearerToken(request);
       final actor = token == null ? null : await store.sessionUser(token);
@@ -381,6 +501,10 @@ final class EmployeeLeaveRequest {
         if (ends.compareTo(starts) < 0) {
           throw const FormatException('Invalid leave date order');
         }
+        final details = _details(
+          body['details'],
+          compensatory: type == 'compensatory',
+        );
         final created = await leaves.request(
           actor: actor,
           company: company,
@@ -390,7 +514,10 @@ final class EmployeeLeaveRequest {
           leaveType: type,
           startsOn: starts,
           endsOn: ends,
-          details: _details(body['details']),
+          details: details,
+          requestedMinutes: type == 'compensatory'
+              ? details['requested_minutes'] as int
+              : null,
         );
         jsonReply(request.response, 201, {'leave': created});
         return true;
@@ -440,8 +567,11 @@ final class EmployeeLeaveRequest {
       }
       jsonReply(request.response, 405, {'error': 'method_not_allowed'});
     } on FormatException {
-      if (action != 'cancel') rethrow;
-      jsonReply(request.response, 400, {'error': 'invalid_leave_cancellation'});
+      jsonReply(request.response, 400, {
+        'error': action == 'cancel'
+            ? 'invalid_leave_cancellation'
+            : 'invalid_leave',
+      });
     } on OperationDenied {
       jsonReply(request.response, 403, {'error': 'forbidden'});
     } on OperationConflict {
@@ -480,15 +610,29 @@ final class EmployeeLeaveRequest {
     return value;
   }
 
-  Map<String, dynamic> _details(Object? value) {
+  Map<String, dynamic> _details(
+    Object? value, {
+    bool compensatory = false,
+  }) {
     if (value is! Map<String, dynamic>) {
       throw const FormatException('Invalid leave details');
     }
     final note = value['note'] ?? '';
-    if (note is! String || note.trim().length > 1000) {
+    final requestedMinutes = value['requested_minutes'];
+    if (note is! String || note.trim().length > 1000 ||
+        value.keys.any((key) => compensatory
+            ? !{'note', 'requested_minutes'}.contains(key)
+            : key != 'note') ||
+        (compensatory &&
+            (requestedMinutes is! int || requestedMinutes < 1 ||
+                requestedMinutes > 2147483647)) ||
+        (!compensatory && requestedMinutes != null)) {
       throw const FormatException('Invalid leave note');
     }
-    return {'note': note.trim()};
+    return {
+      'note': note.trim(),
+      if (compensatory) 'requested_minutes': requestedMinutes,
+    };
   }
 
   Future<Map<String, dynamic>> _body(HttpRequest request) async {
