@@ -31,10 +31,8 @@ final class LeaveConsumptionLedger {
   /// The caller supplies an exact positive decimal quantity and its unit; this
   /// method does not derive legal or policy quantities from dates. A unique
   /// database constraint and operation receipt prevent duplicate consumption
-  /// records. This method does not debit the leave balance or allocate balance
-  /// lots. A caller must include this call in the same transaction as the
-  /// matching balance reduction and lot allocations; a standalone call only
-  /// records consumption and is not a balance deduction.
+  /// records. The approval transaction must also write the matching balance
+  /// debit, its lot allocations, and the link between the two ledgers.
   Future<Map<String, dynamic>> recordConsumption({
     required String actor,
     required String company,
@@ -51,6 +49,7 @@ final class LeaveConsumptionLedger {
     _validateUnit(unit);
     _validateDate(effectiveOn);
     if (leaveVersion < 1) throw const FormatException('Invalid leave version');
+    if (withinTransaction == null) throw const OperationConflict();
 
     return operations.apply(
       actor: actor,
@@ -152,10 +151,10 @@ final class LeaveConsumptionLedger {
     );
   }
 
-  /// Appends a reversal for one prior consumption after an explicit
-  /// cancellation transition. Integration must perform that transition in
-  /// [withinTransaction]; the current T021 decision flow has no cancellation
-  /// state and therefore cannot call this successfully yet.
+  /// Appends a reversal inside the authorized cancellation transaction.
+  ///
+  /// This uses the cancellation's operation ID. Its outer receipt covers this
+  /// insert together with the balance compensation and original-lot restorations.
   Future<Map<String, dynamic>> reverseConsumption({
     required String actor,
     required String company,
@@ -165,136 +164,119 @@ final class LeaveConsumptionLedger {
     required String consumptionId,
     required String operation,
     required String reversalEffectiveOn,
-    Session? withinTransaction,
-  }) {
+    required Session withinTransaction,
+  }) async {
+    final tx = withinTransaction;
     _validateDate(reversalEffectiveOn);
     if (cancelledLeaveVersion < 1) {
       throw const FormatException('Invalid leave version');
     }
 
-    return operations.apply(
-      actor: actor,
-      company: company,
-      operation: operation,
-      permission: 'employee.manage',
-      scopeEmployee: employee,
-      scopePermissions: _scopePermissions,
-      withinTransaction: withinTransaction,
-      canonicalInput: jsonEncode([
-        'employee.leave.consumption.reverse',
-        employee,
-        leave,
-        cancelledLeaveVersion,
-        consumptionId,
-        reversalEffectiveOn,
-      ]),
-      mutate: (tx) async {
-        final request = await tx.execute(
-          Sql.named('''
-            SELECT status,version
-            FROM hr.employee_leave
-            WHERE company_id=CAST(@company AS uuid)
-              AND employee_id=CAST(@employee AS uuid)
-              AND id=CAST(@leave AS uuid)
-            FOR UPDATE
-          '''),
-          parameters: {
-            'company': company,
-            'employee': employee,
-            'leave': leave,
-          },
-        );
-        if (request.isEmpty ||
-            request.single[0] != 'cancelled' ||
-            request.single[1] != cancelledLeaveVersion) {
-          throw const OperationConflict();
-        }
-
-        final consumption = await tx.execute(
-          Sql.named('''
-            SELECT amount::text,unit,effective_on::text
-            FROM hr.employee_leave_consumption_ledger
-            WHERE company_id=CAST(@company AS uuid)
-              AND employee_id=CAST(@employee AS uuid)
-              AND leave_id=CAST(@leave AS uuid)
-              AND id=CAST(@consumption AS uuid)
-              AND event_type='consumption'
-            FOR UPDATE
-          '''),
-          parameters: {
-            'company': company,
-            'employee': employee,
-            'leave': leave,
-            'consumption': consumptionId,
-          },
-        );
-        if (consumption.isEmpty) throw const OperationConflict();
-        final amount = consumption.single[0] as String;
-        final unit = consumption.single[1] as String;
-        final consumedOn = consumption.single[2] as String;
-        if (reversalEffectiveOn.compareTo(consumedOn) < 0) {
-          throw const OperationConflict();
-        }
-        await _requireOpenPayrollPeriod(
-          tx,
-          company: company,
-          effectiveOn: reversalEffectiveOn,
-        );
-
-        try {
-          final inserted = await tx.execute(
-            Sql.named('''
-              INSERT INTO hr.employee_leave_consumption_ledger(
-                company_id,employee_id,leave_id,event_type,amount,unit,
-                effective_on,operation_id,reverses_id,created_by)
-              VALUES(CAST(@company AS uuid),CAST(@employee AS uuid),
-                CAST(@leave AS uuid),'reversal',-CAST(@amount AS numeric),
-                @unit,CAST(@effective_on AS date),CAST(@operation AS uuid),
-                CAST(@reverses_id AS uuid),CAST(@actor AS uuid))
-              RETURNING id::text
-            '''),
-            parameters: {
-              'company': company,
-              'employee': employee,
-              'leave': leave,
-              'amount': amount,
-              'unit': unit,
-              'effective_on': reversalEffectiveOn,
-              'operation': operation,
-              'reverses_id': consumptionId,
-              'actor': actor,
-            },
-          );
-          final id = inserted.single[0] as String;
-          await _audit(
-            tx,
-            actor: actor,
-            company: company,
-            employee: employee,
-            action: 'employee.leave_consumption_reversed',
-            details: {
-              'ledger_id': id,
-              'reverses_id': consumptionId,
-              'leave_id': leave,
-            },
-          );
-          return {
-            'id': id,
-            'leave_id': leave,
-            'event_type': 'reversal',
-            'amount': '-$amount',
-            'unit': unit,
-            'effective_on': reversalEffectiveOn,
-            'reverses_id': consumptionId,
-          };
-        } on ServerException catch (error) {
-          if (error.code == '23505' || error.code == 'P0409') {
-            throw const OperationConflict();
-          }
-          rethrow;
-        }
+    final request = await tx.execute(
+      Sql.named('''
+        SELECT status,version,starts_on::text,ends_on::text
+        FROM hr.employee_leave
+        WHERE company_id=CAST(@company AS uuid)
+          AND employee_id=CAST(@employee AS uuid)
+          AND id=CAST(@leave AS uuid)
+        FOR UPDATE
+      '''),
+      parameters: {
+        'company': company,
+        'employee': employee,
+        'leave': leave,
       },
     );
+    if (request.isEmpty ||
+        request.single[0] != 'cancelled' ||
+        request.single[1] != cancelledLeaveVersion) {
+      throw const OperationConflict();
+    }
+
+    final consumption = await tx.execute(
+      Sql.named('''
+        SELECT amount::text,unit,effective_on::text
+        FROM hr.employee_leave_consumption_ledger
+        WHERE company_id=CAST(@company AS uuid)
+          AND employee_id=CAST(@employee AS uuid)
+          AND leave_id=CAST(@leave AS uuid)
+          AND id=CAST(@consumption AS uuid)
+          AND event_type='consumption'
+      '''),
+      parameters: {
+        'company': company,
+        'employee': employee,
+        'leave': leave,
+        'consumption': consumptionId,
+      },
+    );
+    if (consumption.isEmpty) throw const OperationConflict();
+    final amount = consumption.single[0] as String;
+    final unit = consumption.single[1] as String;
+    final consumedOn = consumption.single[2] as String;
+    if (reversalEffectiveOn.compareTo(consumedOn) < 0) {
+      throw const OperationConflict();
+    }
+    await _requireOpenPayrollPeriod(
+      tx,
+      company: company,
+      effectiveOn: reversalEffectiveOn,
+      startsOn: request.single[2] as String,
+      endsOn: request.single[3] as String,
+    );
+
+    try {
+      final inserted = await tx.execute(
+        Sql.named('''
+          INSERT INTO hr.employee_leave_consumption_ledger(
+            company_id,employee_id,leave_id,event_type,amount,unit,
+            effective_on,operation_id,reverses_id,created_by)
+          VALUES(CAST(@company AS uuid),CAST(@employee AS uuid),
+            CAST(@leave AS uuid),'reversal',-CAST(@amount AS numeric),
+            @unit,CAST(@effective_on AS date),CAST(@operation AS uuid),
+            CAST(@reverses_id AS uuid),CAST(@actor AS uuid))
+          RETURNING id::text
+        '''),
+        parameters: {
+          'company': company,
+          'employee': employee,
+          'leave': leave,
+          'amount': amount,
+          'unit': unit,
+          'effective_on': reversalEffectiveOn,
+          'operation': operation,
+          'reverses_id': consumptionId,
+          'actor': actor,
+        },
+      );
+      final id = inserted.single[0] as String;
+      await _audit(
+        tx,
+        actor: actor,
+        company: company,
+        employee: employee,
+        action: 'employee.leave_consumption_reversed',
+        details: {
+          'ledger_id': id,
+          'reverses_id': consumptionId,
+          'leave_id': leave,
+        },
+      );
+      return {
+        'id': id,
+        'leave_id': leave,
+        'event_type': 'reversal',
+        'amount': '-$amount',
+        'unit': unit,
+        'effective_on': reversalEffectiveOn,
+        'reverses_id': consumptionId,
+      };
+    } on ServerException catch (error) {
+      if (error.code == '23505' || error.code == 'P0409') {
+        throw const OperationConflict();
+      }
+      rethrow;
+    }
   }
 
   /// Reads the immutable history for a single employee leave request.
@@ -352,6 +334,8 @@ final class LeaveConsumptionLedger {
     Session tx, {
     required String company,
     required String effectiveOn,
+    String? startsOn,
+    String? endsOn,
   }) async {
     final rows = await tx.execute(
       Sql.named('''
@@ -361,11 +345,20 @@ final class LeaveConsumptionLedger {
           JOIN hr.payroll_run r ON r.company_id=p.company_id
             AND r.period_id=p.id
           WHERE p.company_id=CAST(@company AS uuid)
-            AND CAST(@effective_on AS date) BETWEEN p.starts_on AND p.ends_on
+            AND (
+              CAST(@effective_on AS date) BETWEEN p.starts_on AND p.ends_on
+              OR (p.starts_on<=CAST(@ends_on AS date)
+                AND p.ends_on>=CAST(@starts_on AS date))
+            )
             AND r.status IN ('locked','paid','accounting_exported')
         )
       '''),
-      parameters: {'company': company, 'effective_on': effectiveOn},
+      parameters: {
+        'company': company,
+        'effective_on': effectiveOn,
+        'starts_on': startsOn,
+        'ends_on': endsOn,
+      },
     );
     if (rows.single[0] == true) throw const OperationConflict();
   }
@@ -425,4 +418,3 @@ final class LeaveConsumptionLedger {
     }
   }
 }
-

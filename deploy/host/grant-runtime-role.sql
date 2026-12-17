@@ -164,6 +164,31 @@ BEGIN
   END IF;
 END
 $$;
+-- T051 reversal records are optional until migration 161 is applied. Bootstrap
+-- roles are created after migrations, so apply the same least-privilege grants
+-- here for fresh installations.
+DO $$
+BEGIN
+  IF to_regclass('hr.employee_leave_consumption_ledger') IS NOT NULL THEN
+    EXECUTE 'GRANT SELECT, INSERT ON hr.employee_leave_consumption_ledger TO hrpro_api';
+    EXECUTE 'REVOKE UPDATE, DELETE ON hr.employee_leave_consumption_ledger FROM hrpro_api';
+  END IF;
+  IF to_regclass('hr.employee_leave_balance_debit_link') IS NOT NULL THEN
+    EXECUTE 'GRANT SELECT, INSERT ON hr.employee_leave_balance_debit_link TO hrpro_api';
+    EXECUTE 'REVOKE UPDATE, DELETE ON hr.employee_leave_balance_debit_link FROM hrpro_api';
+  END IF;
+  IF to_regclass('hr.employee_leave_balance_lot_allocation_reversal') IS NOT NULL THEN
+    EXECUTE 'GRANT SELECT, INSERT ON hr.employee_leave_balance_lot_allocation_reversal TO hrpro_api';
+    EXECUTE 'REVOKE UPDATE, DELETE ON hr.employee_leave_balance_lot_allocation_reversal FROM hrpro_api';
+  END IF;
+  IF to_regclass('hr.employee_leave_balance_lot_allocation_net') IS NOT NULL THEN
+    EXECUTE 'GRANT SELECT ON hr.employee_leave_balance_lot_allocation_net TO hrpro_api';
+  END IF;
+  IF to_regprocedure('hr.leave_approval_is_non_consuming(uuid,uuid,uuid,integer)') IS NOT NULL THEN
+    EXECUTE 'GRANT EXECUTE ON FUNCTION hr.leave_approval_is_non_consuming(uuid,uuid,uuid,integer) TO hrpro_api';
+  END IF;
+END
+$$;
 GRANT SELECT, INSERT ON hr.payroll_run_correction TO hrpro_api;
 GRANT UPDATE(status,decided_by,decision_operation,decided_at,corrective_run_id)
   ON hr.payroll_run_correction TO hrpro_api;
