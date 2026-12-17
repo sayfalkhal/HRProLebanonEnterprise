@@ -4849,6 +4849,25 @@ void main() {
             'ends_on': '2032-04-03',
             'details': {'note': 'Synthetic leave note only'},
           };
+          final annualBalancePolicy = await call(
+            'POST',
+            '/v1/companies/$firstId/leaves/balance-policies',
+            token: token,
+            body: {
+              'leave_type': 'annual',
+              'effective_from': '2032-04-01',
+              'configuration': {
+                'schema_version': 1,
+                'consumes_balance': false,
+                'rules': <Object>[],
+              },
+            },
+            headers: {
+              'x-operation-id': '45000000-0000-4000-a000-000000000068',
+            },
+          );
+          expect(annualBalancePolicy.status, 201,
+              reason: '${annualBalancePolicy.body}');
           final requestedLeave = await call(
             'POST',
             leavePath,
@@ -12310,6 +12329,25 @@ void main() {
           headers: {'x-operation-id': '46200000-0000-4000-a000-000000000322'},
         );
         expect(archivedImportedPublicHoliday.status, 200);
+        final annualBalancePolicy = await call(
+          'POST',
+          '/v1/companies/$firstId/leaves/balance-policies',
+          token: token,
+          body: {
+            'leave_type': 'annual',
+            'effective_from': '2026-07-06',
+            'configuration': {
+              'schema_version': 1,
+              'consumes_balance': false,
+              'rules': <Object>[],
+            },
+          },
+          headers: {
+            'x-operation-id': '46200000-0000-4000-a000-000000000099',
+          },
+        );
+        expect(annualBalancePolicy.status, 201,
+            reason: '${annualBalancePolicy.body}');
         final leaveRequest = await call(
           'POST',
           '/v1/companies/$firstId/employees/$employeeId/leaves',
@@ -28774,6 +28812,7 @@ void main() {
           String? selectorId,
         }) => {
           'schema_version': 1,
+          'consumes_balance': true,
           'rules': [
             {
               'rule_id': 'f2800000-0000-4000-8000-000000000001',
@@ -29124,7 +29163,11 @@ void main() {
           body: {
             'leave_type': 'other',
             'effective_from': '2042-01-01',
-            'configuration': <String, dynamic>{},
+            'configuration': {
+              'schema_version': 1,
+              'consumes_balance': false,
+              'rules': <Object>[],
+            },
           },
           headers: {'x-operation-id': operation(5)},
         );
@@ -29135,7 +29178,11 @@ void main() {
         );
         expect(
           explicitEmptyConfiguration.body['policy']['configuration'],
-          <String, dynamic>{},
+          {
+            'schema_version': 1,
+            'consumes_balance': false,
+            'rules': <Object>[],
+          },
         );
 
         final annualHistory = await call(
@@ -29567,6 +29614,7 @@ void main() {
             },
           }) => {
             'schema_version': 1,
+            'consumes_balance': true,
             'rules': [
               {
                 'rule_id': ruleId,
@@ -30451,6 +30499,7 @@ void main() {
 
           final policyConfiguration = {
             'schema_version': 1,
+            'consumes_balance': true,
             'rules': [
               {
                 'rule_id': 'f3450000-0000-4000-8000-000000000001',
@@ -31184,6 +31233,7 @@ void main() {
               'effective_from': '2040-01-01',
               'configuration': {
                 'schema_version': 1,
+                'consumes_balance': true,
                 'rules': [
                   {
                     'rule_id': 'f3450000-0000-4000-8000-000000000002',
@@ -31252,6 +31302,7 @@ void main() {
               'effective_from': '2040-01-01',
               'configuration': {
                 'schema_version': 1,
+                'consumes_balance': true,
                 'rules': [
                   {
                     'rule_id': hiddenContractRuleId,
@@ -31377,6 +31428,7 @@ void main() {
               'effective_from': '2042-01-01',
               'configuration': {
                 'schema_version': 1,
+                'consumes_balance': true,
                 'rules': [
                   {
                     'rule_id': postEndContractRuleId,
@@ -31957,6 +32009,7 @@ void main() {
               'effective_from': '2050-01-01',
               'configuration': {
                 'schema_version': 1,
+                'consumes_balance': true,
                 'rules': [
                   {
                     'rule_id': 'f2830000-0000-4000-8000-000000000013',
@@ -32056,6 +32109,7 @@ void main() {
               'effective_from': '2050-01-01',
               'configuration': {
                 'schema_version': 1,
+                'consumes_balance': true,
                 'rules': [
                   {
                     'rule_id': 'f2830000-0000-4000-8000-000000000014',
@@ -32365,6 +32419,7 @@ void main() {
             Map<String, dynamic> negativeBalance = const {'mode': 'forbidden'},
           }) => {
             'schema_version': 1,
+            'consumes_balance': true,
             'rules': [
               {
                 'rule_id': ruleId,
@@ -33870,6 +33925,7 @@ void main() {
                   {required Map<String, dynamic> expiry}) =>
               {
                 'schema_version': 1,
+                'consumes_balance': true,
                 'rules': [
                   {
                     'rule_id': ruleId,
@@ -34772,6 +34828,23 @@ void main() {
           typeAId,
           date(2),
         );
+        final annualBalancePolicy = await call(
+          'POST',
+          '/v1/companies/$company/leaves/balance-policies',
+          token: token,
+          body: {
+            'leave_type': 'annual',
+            'effective_from': date(2),
+            'configuration': {
+              'schema_version': 1,
+              'consumes_balance': false,
+              'rules': <Object>[],
+            },
+          },
+          headers: {'x-operation-id': operation()},
+        );
+        expect(annualBalancePolicy.status, 201,
+            reason: '${annualBalancePolicy.body}');
         final suspendedLeave = await call(
           'POST',
           '/v1/companies/$company/employees/$unbranchedEmployee/leaves',

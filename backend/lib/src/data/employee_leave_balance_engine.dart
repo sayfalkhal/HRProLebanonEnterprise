@@ -25,12 +25,49 @@ final class EmployeeLeaveBalanceEngine {
   static const _maxPeriods = 100;
   static const _maxDays = 36600;
 
+  /// Validates only the explicit effective balance-consumption policy for a
+  /// pending request. This path intentionally avoids attendance, schedule,
+  /// balance, and ledger reads; approval resolves those facts later.
+  Future<bool> validateConsumptionPolicyWithinTransaction(
+    Session tx, {
+    required String company,
+    required String employee,
+    required String leaveType,
+    required String startsOn,
+    required String endsOn,
+  }) async {
+    if (!leaveTypes.contains(leaveType)) {
+      throw const LeaveBalanceUnresolved();
+    }
+    final first = _date(startsOn);
+    final last = _date(endsOn);
+    final dayCount = last.difference(first).inDays + 1;
+    if (dayCount < 1 || dayCount > _maxDays) {
+      throw const LeaveBalanceUnresolved();
+    }
+    await _authorizeEmployee(tx, company, employee, manage: true);
+    final policies = await _policies(tx, company, employee, leaveType);
+    final decisions = <bool>{};
+    for (var day = first;
+        !day.isAfter(last);
+        day = day.add(const Duration(days: 1))) {
+      final policy = _policyAt(policies, _dateKey(day));
+      if (policy == null) throw const LeaveBalanceUnresolved();
+      final consumesBalance = policy.consumesBalance;
+      if (consumesBalance == null) throw const LeaveBalanceUnresolved();
+      decisions.add(consumesBalance);
+    }
+    if (decisions.length != 1) throw const LeaveBalanceUnresolved();
+    return decisions.single;
+  }
+
   /// Resolves a full-day leave request into dated candidate quantities.
   ///
   /// This read-only step shares the caller's transaction so an approval can
-  /// validate facts before changing the request. The balance policy does not
-  /// say whether a leave type consumes balance. Balance deduction and
-  /// consumption booking are performed by the later atomic integration.
+  /// validate the explicit balance-consumption policy before changing the
+  /// request. Leave-pay policy is independent and is never used to infer this
+  /// decision. Balance deduction and booking are performed by the atomic
+  /// approval integration.
   Future<Map<String, dynamic>> previewConsumptionWithinTransaction(
     Session tx, {
     required String company,
@@ -82,6 +119,32 @@ final class EmployeeLeaveBalanceEngine {
     if (attendanceOpen.single[0] != true) throw const OperationConflict();
 
     final policies = await _policies(tx, company, employee, leaveType);
+    final dailyPolicies = <_PolicyVersion>[];
+    for (var day = first;
+        !day.isAfter(last);
+        day = day.add(const Duration(days: 1))) {
+      final policy = _policyAt(policies, _dateKey(day));
+      if (policy == null) throw const LeaveBalanceUnresolved();
+      dailyPolicies.add(policy);
+    }
+    final consumptionDecisions = <bool>{};
+    for (final policy in dailyPolicies) {
+      final consumesBalance = policy.consumesBalance;
+      if (consumesBalance == null) throw const LeaveBalanceUnresolved();
+      consumptionDecisions.add(consumesBalance);
+    }
+    if (consumptionDecisions.length != 1) {
+      // One request cannot combine a debit and a non-debit period.
+      throw const LeaveBalanceUnresolved();
+    }
+    if (consumptionDecisions.single == false) {
+      return {
+        'consumes_balance': false,
+        'unit': null,
+        'quantity': '0',
+        'daily_facts': const <Map<String, dynamic>>[],
+      };
+    }
     final history = await _readHistory(tx, company, employee, endsOn);
     final schedules = await readScheduleTimelines(
       tx,
@@ -190,6 +253,7 @@ final class EmployeeLeaveBalanceEngine {
     }
     if (unit == null) throw const LeaveBalanceUnresolved();
     return {
+      'consumes_balance': true,
       'unit': unit,
       'quantity': _consumptionDecimal(totalMicros),
       'daily_facts': dailyFacts,
@@ -946,13 +1010,38 @@ final class EmployeeLeaveBalanceEngine {
     required Map<String, dynamic> source,
     required String reason,
     List<Map<String, String>>? allocations,
+    bool autoAllocateExpiringLots = false,
+    Session? withinTransaction,
+    String? approvedLeaveId,
+    String? expectedPolicyId,
+    int? expectedPolicyVersion,
+    String? expectedRuleId,
   }) => operations.apply(
     actor: actor,
     company: company,
     operation: operation,
+    withinTransaction: withinTransaction,
     permission: 'employee.manage',
     scopePermissions: const ['employee.manage', 'employee.read_sensitive'],
     resolveScopeBranches: (tx) async {
+      if (approvedLeaveId == null) {
+        if (expectedPolicyId != null || expectedPolicyVersion != null ||
+            expectedRuleId != null) {
+          throw const OperationConflict();
+        }
+      } else if (withinTransaction == null ||
+          !amount.startsWith('-') ||
+          !autoAllocateExpiringLots ||
+          allocations != null ||
+          expectedPolicyId == null ||
+          expectedPolicyVersion == null ||
+          expectedPolicyVersion < 1 ||
+          expectedRuleId == null ||
+          !RegExp(
+            r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
+          ).hasMatch(approvedLeaveId)) {
+        throw const OperationConflict();
+      }
       final scoped = await tx.execute(
         Sql.named('''
           SELECT branch_id::text
@@ -963,17 +1052,42 @@ final class EmployeeLeaveBalanceEngine {
         parameters: {'company': company, 'employee': employee},
       );
       if (scoped.isEmpty) throw const OperationDenied();
-      final active = await tx.execute(
+      final employeeStatus = await tx.execute(
         Sql.named('''
-          SELECT status='active'
+          SELECT status
           FROM hr.employee
           WHERE company_id=CAST(@company AS uuid)
             AND id=CAST(@employee AS uuid) AND archived_at IS NULL
         '''),
         parameters: {'company': company, 'employee': employee},
       );
-      if (active.isEmpty || active.single.first != true) {
+      if (employeeStatus.isEmpty ||
+          (employeeStatus.single[0] != 'active' &&
+              (approvedLeaveId == null ||
+                  employeeStatus.single[0] != 'suspended'))) {
         throw const OperationConflict();
+      }
+      if (approvedLeaveId != null) {
+        final approvedLeave = await tx.execute(
+          Sql.named('''
+            SELECT 1 FROM hr.employee_leave
+            WHERE company_id=CAST(@company AS uuid)
+              AND employee_id=CAST(@employee AS uuid)
+              AND id=CAST(@leave AS uuid) AND leave_type=@leave_type
+              AND status='approved'
+              AND starts_on<=CAST(@effective_on AS date)
+              AND ends_on>=CAST(@effective_on AS date)
+            FOR KEY SHARE
+          '''),
+          parameters: {
+            'company': company,
+            'employee': employee,
+            'leave': approvedLeaveId,
+            'leave_type': leaveType,
+            'effective_on': effectiveOn,
+          },
+        );
+        if (approvedLeave.length != 1) throw const OperationConflict();
       }
       final branch = scoped.single[0] as String?;
       return branch == null ? null : [branch];
@@ -988,6 +1102,10 @@ final class EmployeeLeaveBalanceEngine {
       effectiveOn,
       cipher.fingerprint(jsonEncode(source)),
       cipher.fingerprint(reason),
+      if (autoAllocateExpiringLots) true,
+      if (approvedLeaveId != null)
+        ['approved_leave', approvedLeaveId, expectedPolicyId,
+          expectedPolicyVersion, expectedRuleId],
       (allocations ?? const <Map<String, String>>[])
           .map((item) => [item['lot_id']!, item['amount']!])
           .toList()
@@ -997,7 +1115,8 @@ final class EmployeeLeaveBalanceEngine {
       await _actor(tx, actor);
       await _lockLedger(tx, company, employee, leaveType);
       await _authorizeEmployee(
-        tx, company, employee, manage: true, requireActive: true,
+        tx, company, employee, manage: true,
+        requireActive: approvedLeaveId == null,
       );
       final version = await _ledgerVersion(tx, company, employee, leaveType);
       if (version != ledgerVersion) throw const OperationConflict();
@@ -1044,22 +1163,84 @@ final class EmployeeLeaveBalanceEngine {
       );
       if (selected == null) throw const LeaveBalanceUnresolved();
       if (selected.rule.unit != unit) throw const OperationConflict();
+      if (approvedLeaveId != null &&
+          (policy.id != expectedPolicyId ||
+              policy.version != expectedPolicyVersion ||
+              selected.rule.id != expectedRuleId ||
+              selected.serviceState != 'in_service' ||
+              !selected.rule.eligibleServiceStates.contains('in_service'))) {
+        throw const OperationConflict();
+      }
+      String? approvedLeaveEndsOn;
+      if (approvedLeaveId != null) {
+        final approvedLeave = await tx.execute(
+          Sql.named('''
+            SELECT ends_on::text FROM hr.employee_leave
+            WHERE company_id=CAST(@company AS uuid)
+              AND employee_id=CAST(@employee AS uuid)
+              AND id=CAST(@leave AS uuid) AND leave_type=@leave_type
+              AND status='approved'
+              AND starts_on<=CAST(@effective_on AS date)
+              AND ends_on>=CAST(@effective_on AS date)
+            FOR KEY SHARE
+          '''),
+          parameters: {
+            'company': company,
+            'employee': employee,
+            'leave': approvedLeaveId,
+            'leave_type': leaveType,
+            'effective_on': effectiveOn,
+          },
+        );
+        if (approvedLeave.length != 1) throw const OperationConflict();
+        approvedLeaveEndsOn = approvedLeave.single[0] as String;
+      }
       final requiresAllocations = amount.startsWith('-') &&
           selected.rule.expiryMode == 'after_days';
-      if (requiresAllocations && (allocations == null || allocations.isEmpty)) {
+      if (autoAllocateExpiringLots && allocations != null) {
+        throw const OperationConflict();
+      }
+      if (requiresAllocations &&
+          !autoAllocateExpiringLots &&
+          (allocations == null || allocations.isEmpty)) {
         throw const OperationConflict();
       }
       if (allocations != null && !requiresAllocations) {
         throw const OperationConflict();
       }
+      var ledgerAllocations = allocations;
+      if (requiresAllocations && autoAllocateExpiringLots) {
+        // Compute FIFO allocations after the ledger lock, using only lots
+        // eligible on the debit date. Expiring balances require full coverage.
+        final availableLots = await _eligibleLots(
+          tx,
+          company,
+          employee,
+          leaveType,
+          effectiveOn,
+          mustCoverThrough: approvedLeaveEndsOn,
+        );
+        final absoluteAmount = await _absoluteNumeric(tx, amount);
+        if (await _compareNumeric(tx, absoluteAmount, '0') <= 0) {
+          throw const OperationConflict();
+        }
+        final available = await _sumLotAmounts(tx, availableLots);
+        if (await _compareNumeric(tx, available, absoluteAmount) < 0) {
+          throw const OperationConflict();
+        }
+        ledgerAllocations = await _oldestAllocations(
+          tx,
+          availableLots,
+          absoluteAmount,
+        );
+      }
       if (requiresAllocations) {
-        final allocatedTotal = await _sumAllocationAmounts(tx, allocations!);
+        final allocatedTotal = await _sumAllocationAmounts(tx, ledgerAllocations!);
         final absoluteAmount = await _absoluteNumeric(tx, amount);
         if (await _compareNumeric(tx, allocatedTotal, absoluteAmount) != 0) {
           throw const OperationConflict();
         }
       }
-      var ledgerAllocations = allocations;
       if (amount.startsWith('-') && !requiresAllocations) {
         final availableLots = await _eligibleLots(
           tx,
@@ -1067,6 +1248,7 @@ final class EmployeeLeaveBalanceEngine {
           employee,
           leaveType,
           effectiveOn,
+          mustCoverThrough: approvedLeaveEndsOn,
         );
         final available = await _sumLotAmounts(tx, availableLots);
         final absoluteAmount = await _absoluteNumeric(tx, amount);
@@ -1199,6 +1381,9 @@ final class EmployeeLeaveBalanceEngine {
         version: row[1] as int,
         effectiveFrom: row[2] as String,
         configuration: decoded,
+        // Preserve legacy policies as UNKNOWN for reads. Approval checks the
+        // nullable decision and fails closed before any status or ledger write.
+        consumesBalance: LeaveBalanceRule.consumesBalance(decoded),
         rules: rules,
       ));
     }
@@ -1233,6 +1418,9 @@ final class EmployeeLeaveBalanceEngine {
     _HistoryContext? history,
     bool allowNoMatch = false,
   }) async {
+    if (LeaveBalanceRule.consumesBalance(configuration) != true) {
+      throw const LeaveBalanceUnresolved();
+    }
     final rules = LeaveBalanceRule.parse(configuration);
     if (rules.isEmpty) throw const LeaveBalanceUnresolved();
     final context = history ?? await _readHistory(tx, company, employee, date);
@@ -2342,7 +2530,7 @@ final class EmployeeLeaveBalanceEngine {
     String employee,
     String leaveType,
     String date,
-    {bool accrualOnly = false,}
+    {bool accrualOnly = false, String? mustCoverThrough,}
   ) async {
     final rows = await tx.execute(
       Sql.named('''
@@ -2362,6 +2550,8 @@ final class EmployeeLeaveBalanceEngine {
           AND (NOT CAST(@accrual_only AS boolean) OR source.event_type='accrual')
           AND l.effective_on<=CAST(@date AS date)
           AND (l.expires_on IS NULL OR l.expires_on>CAST(@date AS date))
+          AND (CAST(@through AS date) IS NULL OR l.expires_on IS NULL
+            OR l.expires_on>CAST(@through AS date))
         GROUP BY l.id,l.original_amount,l.effective_on
         HAVING l.original_amount>COALESCE(
           sum(a.amount) FILTER (WHERE r.effective_on<=CAST(@date AS date)),0)
@@ -2373,6 +2563,7 @@ final class EmployeeLeaveBalanceEngine {
         'leave_type': leaveType,
         'date': date,
         'accrual_only': accrualOnly,
+        'through': mustCoverThrough,
       },
     );
     return [
@@ -2772,6 +2963,7 @@ final class _PolicyVersion {
     required this.version,
     required this.effectiveFrom,
     required this.configuration,
+    required this.consumesBalance,
     required this.rules,
   });
 
@@ -2779,6 +2971,7 @@ final class _PolicyVersion {
   final int version;
   final String effectiveFrom;
   final Map<String, dynamic> configuration;
+  final bool? consumesBalance;
   final List<LeaveBalanceRule> rules;
 }
 
