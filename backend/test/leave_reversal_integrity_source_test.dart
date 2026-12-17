@@ -31,6 +31,14 @@ void main() {
       .readAsStringSync();
   final migration = File('../db/migrations/161_leave_reversal_workflow.sql')
       .readAsStringSync();
+  final reconciliationMigration =
+      File('../db/migrations/178_leave_carryover_reconciliation.sql')
+          .readAsStringSync();
+  final allocationReversalGuard = section(
+    reconciliationMigration,
+    'CREATE OR REPLACE FUNCTION hr.guard_employee_leave_balance_allocation_reversal()',
+    '-- The existing deferred checkpoint',
+  );
   final previousMigration = File('../db/migrations/160_leave_consumption_ledger.sql')
       .readAsStringSync();
   final lotMigration = File('../db/migrations/113_employee_leave_balance_lots.sql')
@@ -51,7 +59,7 @@ void main() {
   final reversal = section(
     engine,
     'Future<Map<String, dynamic>?> reverseApprovedLeaveWithinTransaction(',
-    'Future<void> _requireNoInterveningCarryoverReset(',
+    'Future<bool> _requirePostedCarryoverResets(',
   );
 
   group('F28 leave reversal source contract', () {
@@ -235,7 +243,7 @@ void main() {
 
     test('a reversal preserves original lots without restoring expired amounts', () {
       expect(migration, contains('WHEN l.expires_on<=r.effective_on THEN 0 ELSE a.amount END'));
-      expect(reversal, contains('CASE WHEN lot.expires_on<=CAST(@effective_on AS date) THEN 0'));
+      expect(engine, contains('expiresOn != null && expiresOn.compareTo(effectiveOn) <= 0'));
       expect(migration, contains('sum(r.amount-r.restored_amount)'));
       expect(migration, contains('NEW.amount IS DISTINCT FROM -debit_amount-expired_share'));
       expect(migration, contains("amount<>0 OR event_type='leave_reversal'"));
@@ -257,6 +265,55 @@ void main() {
       expect(createLot, isNot(contains('leave_reversal')));
       expect(migration, contains('employee_leave_balance_allocation_reversal_immutable'));
       expect(migration, contains('leave reversal crosses an unresolved carryover reset'));
+      expect(reconciliationMigration, contains(
+        'CREATE OR REPLACE FUNCTION hr.guard_employee_leave_balance_reversal()'));
+    });
+
+    test('bounded reset and surviving lots limit the reversal to provable credits', () {
+      expectInOrder(reversal, [
+        'await _lockLedger(tx, company, employee, leaveType)',
+        'final boundedResetCrossed = await _requirePostedCarryoverResets(',
+        'final restoration = await _provableLeaveReversalAllocations(',
+        'allowLotRestoration: !boundedResetCrossed',
+        'amount: restoration.balanceCredit',
+      ]);
+      expect(engine, contains('debit.allocation_required'));
+      expect(engine, contains('required bool allocationRequired'));
+      expect(engine, contains('if (allocationRequired &&'));
+      expect(engine, contains('hr.employee_leave_balance_lot_allocation_net net'));
+      expect(engine, contains('lot.original_amount-COALESCE(sum(net.amount) FILTER ('));
+      expect(engine, contains('WHERE movement.effective_on<=CAST(@effective_on AS date)'));
+      expect(engine, contains("if (sourceEvent != 'accrual'"));
+      expect(engine, contains('await _minimumNumeric(tx, allocationAmount, capacity)'));
+      expect(engine, contains('balanceCredit: await _addNumeric(tx, unallocatedDebt, restored)'));
+      expect(engine, contains('date.isAtSameMomentAs(_date(debitDate))'));
+      expectInOrder(engine, [
+        'await _requirePostedCarryoverResets(',
+        'allowLotRestoration: !boundedResetCrossed',
+        'boundedResetCrossed = true',
+        "final restorable = !allowLotRestoration || expired",
+      ]);
+      expect(allocationReversalGuard, contains('NEW.restored_amount IS DISTINCT FROM expected_restored'));
+      expect(allocationReversalGuard, contains("reset.ledger_version>debit.ledger_version"));
+      expect(allocationReversalGuard, contains('NOT reset.allocation_required'));
+      expect(allocationReversalGuard, contains('sum(a.amount)'));
+      expect(allocationReversalGuard, contains('l.expires_on IS NOT NULL AND l.expires_on<=r.effective_on'));
+      expect(allocationReversalGuard, contains('movement.effective_on<=r.effective_on'));
+      expect(reconciliationMigration, contains('expected exactly one T051 restored_amount IN (0,amount) check'));
+      expect(reconciliationMigration, contains('pg_get_constraintdef(c.oid)'));
+      expect(reconciliationMigration, contains('DROP CONSTRAINT %I'));
+      expect(reconciliationMigration, contains('restored_amount>=0 AND restored_amount<=amount'));
+      expect(reconciliationMigration, contains('restored_amount=trunc(restored_amount,6)'));
+      expect(reconciliationMigration, isNot(contains(
+        'DROP CONSTRAINT employee_leave_balance_lot_allocation_reversal_restored_amount_check,')));
+    });
+
+    test('malformed legacy policy data remains unresolved during reconciliation', () {
+      expect(engine, contains('raw.keys.any((key) => key is! String)'));
+      expect(engine, contains('on TypeError'));
+      expect(engine, contains('on ArgumentError'));
+      expect(engine, contains('consumesBalance: LeaveBalanceRule.consumesBalance(decoded)'));
+      expect(engine, contains('throw const LeaveBalanceUnresolved()'));
     });
   });
 }
